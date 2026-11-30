@@ -89,9 +89,22 @@ def crate(angle=0,unlock=0,illuminated=False):
     m=Model()
     m.box(0,0,3.12,2.38,.04,.26,'dark',.19,'alloy')
     m.box(0,0,2.78,2.04,.26,.38,'rubber',.12,'dark')
+    # Recessed load bed: a real inner surface, compartment rails and fasteners,
+    # visible only once the lid has cleared it. No billboard or screen-space noise.
+    m.box(0,0,2.48,1.72,.38,.44,'dark',.09,'alloy')
+    for x in (-.76,0,.76):
+        m.box(x,0,.055,1.52,.44,.49,'alloy',.012,'dark')
+    for y in (-.68,.68):
+        m.box(0,y,2.32,.07,.44,.52,'rubber',.012,'alloy')
+        for x in (-1.02,1.02):screw(m,x,y,.52)
     for x in (-1.43,1.43):
         m.box(x,0,.27,2.15,.27,1.20,'armour',.08,'alloy')
         for y in (-.82,.82):m.box(x,y,.36,.44,.21,1.30,'alloy',.07,'edge')
+        side=1 if x>0 else -1
+        # Two mechanically attached carry handles with open negative space.
+        for y in (-.38,.38):m.box(side*1.64,y,.28,.19,.61,.83,'dark',.035,'alloy')
+        m.box(side*1.79,0,.14,.88,.64,.80,'alloy',.035,'edge')
+        m.box(side*1.80,0,.15,.48,.64,.81,'rubber',.025,'dark')
     for y in (-1.02,1.02):
         m.box(0,y,2.74,.27,.27,1.20,'armour',.08,'alloy')
         m.box(0,y+(.15 if y>0 else -.15),2.06,.08,.46,.97,'dark',.035,'alloy')

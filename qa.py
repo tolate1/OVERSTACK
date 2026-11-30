@@ -877,8 +877,9 @@ def multi_loot_475(page, ctx, size):
     page.keyboard.down('d');page.wait_for_timeout(300);page.keyboard.up('d')
     assert page.evaluate('Math.abs(S.x-'+str(before['x'])+')>5')
     assert page.evaluate('S.time')==before['time']
-    page.locator('.worldLoot474').click()
-    page.wait_for_function('__test.worldLoot474().near')
+    if not page.evaluate('__test.worldLoot474().near'):
+        page.locator('.worldLoot474').click()
+        page.wait_for_function('__test.worldLoot474().near&&!__test.worldLoot474().flight')
     page.locator('.worldLoot474').click()
     page.locator('#cargoAccept').wait_for()
     assert page.locator('.lootSlot475').count()==3
@@ -929,6 +930,66 @@ def loot_motion_475(page, ctx, size):
     assert page.locator('#cargoAccept').is_enabled()
     shot(page,'multi-loot-revealed')
 
+def world_loot_press_476(page, ctx, size):
+    # Regression: the shared :active button transform must not move this
+    # absolutely positioned, centre-anchored button away from a live pointer.
+    page.emulate_media(reduced_motion='reduce')
+    page.evaluate("__test.reset(47533);__test.clear();__test.debugOff();take(S.offered[0])")
+    p=page.locator('.worldLoot474')
+    p.wait_for()
+    before=p.bounding_box()
+    x,y=before['x']+before['width']/2,before['y']+before['height']/2
+    assert before['x']>=0 and before['y']>=0
+    assert before['x']+before['width']<=size[0] and before['y']+before['height']<=size[1]
+    page.mouse.move(x,y)
+    page.mouse.down()
+    try:
+        page.wait_for_timeout(160)
+        during=p.bounding_box()
+        assert abs(before['x']-during['x'])<1 and abs(before['y']-during['y'])<1
+        assert page.evaluate("([x,y])=>!!document.elementFromPoint(x,y)?.closest('.worldLoot474')",[x,y])
+    finally:
+        page.mouse.up()
+    page.wait_for_function("__test.worldLoot474().near||!!S.cargo465.pending")
+    if not page.evaluate('!!S.cargo465.pending'):
+        p.click()
+    page.locator('#cargoAccept').wait_for()
+    assert page.evaluate('S.loot474.contents.length===3&&S.loot474.cursor===0&&validSave(read(STORE))')
+    shot(page,'world-crate-press-'+str(size[0]))
+
+def world_loot_touch_476(page, ctx, size):
+    page.emulate_media(reduced_motion='reduce')
+    page.evaluate("__test.reset(47533);__test.clear();__test.debugOff();take(S.offered[0])")
+    p=page.locator('.worldLoot474')
+    if not page.evaluate('__test.worldLoot474().near'):
+        p.tap()
+        page.wait_for_function('__test.worldLoot474().near')
+    p.tap()
+    page.locator('#cargoAccept').wait_for()
+    assert page.evaluate('S.loot474.cursor===0&&S.loot474.contents.length===3')
+    page.locator('#cargoAccept').tap()
+    assert page.evaluate('S.loot474.cursor===1&&S.cargo465.items.length===1&&validSave(read(STORE))')
+
+def loot_skip_476(page, ctx, size):
+    page.evaluate("__test.reset(47533);__test.clear();__test.debugOff();take(S.offered[0])")
+    p=page.locator('.worldLoot474')
+    if not page.evaluate('__test.worldLoot474().near'):
+        p.click()
+        page.wait_for_function('__test.worldLoot474().near&&!__test.worldLoot474().flight')
+    # Synchronous repeated activation exercises the opening token rather than
+    # relying on a wall-clock race in a loaded CI browser.
+    page.evaluate("""()=>{const b=document.querySelector('.worldLoot474');b.click();
+      if(!__test.worldLoot474().opening)throw Error('opening did not start');
+      b.click();b.click()}""")
+    page.locator('.lootTray475').wait_for()
+    page.evaluate("""()=>{const b=document.querySelector('.lootSkip476');if(b&&!b.hidden)b.click()}""")
+    page.wait_for_function("document.querySelectorAll('.lootSlot475[data-state=hidden]').length===0")
+    assert page.locator('#cargoAccept').is_enabled()
+    assert page.evaluate('S.loot474.cursor===0&&S.cargo465.opened.filter(r=>r===S.room).length===1&&validSave(read(STORE))')
+    page.click('#cargoAccept')
+    assert page.evaluate('S.loot474.cursor===1&&S.cargo465.items.length===1')
+    shot(page,'world-crate-skip')
+
 def lab_meta(page, ctx, size):
     page.goto(url+'/Component_Lab_4.67.html',wait_until='load',timeout=45000)
     frame=page.frame_locator('#frame')
@@ -942,7 +1003,7 @@ def check(browser, fn, size):
     name = f'{fn.__name__}-{size[0]}'
     errors = []
     options = {'viewport':{'width':size[0],'height':size[1]},'device_scale_factor':1}
-    if fn.__name__ == 'trade_touch_tap':
+    if fn.__name__ in ('trade_touch_tap','world_loot_touch_476'):
         options['has_touch']=True
     recording = size == (390,844) and fn.__name__ in ('home','cargo','trade','garage','pickup_rearrange','pickup_fragmentation','trade_vfx_capture','natural_combat_capture','evacuation_471','world_loot_474','loot_motion_475')
     if recording:
@@ -985,9 +1046,9 @@ try:
                 for fn in (home,combat,home_hulls):
                     report['cases'].append(check(browser,fn,size))
             for size in [(320,568),(390,844),(430,932)]:
-                for fn in (cargo,cargo_rarity,trade,garage,pickup_overflow_retry,cargo_stability_473,cargo_repeat_473,world_loot_474):
+                for fn in (cargo,cargo_rarity,trade,garage,pickup_overflow_retry,cargo_stability_473,cargo_repeat_473,world_loot_474,world_loot_press_476):
                     report['cases'].append(check(browser,fn,size))
-            for fn in (lab_cargo,reduced_cargo,packing_stress,cargo_cancel,cargo_audio,trade_gestures,trade_touch_tap,catalog_identity,pickup_fragmentation,sale_navigation,pickup_rearrange,pickup_budget,sale_persistence,trade_scaling,trade_vfx_capture,natural_combat_capture,audio_live,performance_probe,trade_transfer_restore,lab_meta,evacuation_471,weapon_vfx_472,expedition_policy_472,trade_write_failure_473,multi_loot_475,loot_motion_475):
+            for fn in (lab_cargo,reduced_cargo,packing_stress,cargo_cancel,cargo_audio,trade_gestures,trade_touch_tap,catalog_identity,pickup_fragmentation,sale_navigation,pickup_rearrange,pickup_budget,sale_persistence,trade_scaling,trade_vfx_capture,natural_combat_capture,audio_live,performance_probe,trade_transfer_restore,lab_meta,evacuation_471,weapon_vfx_472,expedition_policy_472,trade_write_failure_473,multi_loot_475,loot_motion_475,world_loot_touch_476,loot_skip_476):
                 report['cases'].append(check(browser,fn,(390,844)))
         finally:
             browser.close()

@@ -1,6 +1,11 @@
 <style id="loot474-style">
 .worldLoot474{position:absolute;z-index:12;transform:translate(-50%,-50%);width:144px;max-width:calc(100% - 16px);min-height:44px;padding:6px 8px;background:#172720ed;border:1px solid #a2b89e;border-radius:4px;color:#edf0e1;font:650 12px/1.2 system-ui;box-shadow:0 3px 12px #0007;white-space:nowrap;touch-action:manipulation}
+.worldLoot474{box-sizing:border-box;pointer-events:auto;transition:background .12s,box-shadow .12s;color-scheme:dark}
+#game .worldLoot474:active:not(:disabled){transform:translate(-50%,-50%);background:#263a2e;box-shadow:inset 0 1px 4px #0009}
 .worldLoot474[hidden]{display:none!important}.worldLoot474:disabled{opacity:.8}
+.lootSkip476{min-height:36px;padding:0 8px;color:#d0dbcc;font:600 11px/1.2 system-ui;text-decoration:underline;text-underline-offset:3px}
+.lootSkip476[hidden]{display:none!important}
+.lootTrayLabel475{align-items:center;flex-wrap:wrap}
 .worldLoot474 small{display:block;font:10px/1.4 system-ui;color:#b5c4b6;letter-spacing:.03em}
 .cargo467 .cargoReveal[data-revealing474="true"]>svg{filter:brightness(.08) drop-shadow(0 0 3px #bfccb9);opacity:.86;animation:none!important}
 .cargo467 .cargoReveal[data-revealing474="true"] .revealRarity,.cargo467 .cargoReveal[data-revealing474="true"]>span{visibility:hidden}
@@ -24,7 +29,7 @@
 <script id="loot474-script">
 (()=>{
 'use strict';
-let flight=null,opening=null,frame=0,pilot=null;
+let flight=null,opening=null,frame=0,pilot=null,saveFailure=null;
 const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 const button=document.createElement('button');button.type='button';button.className='worldLoot474';button.dataset.loot474='true';button.hidden=true;document.querySelector('#game').append(button);
 const active=()=>S?.phase==='exit'&&S.loot474?.room===S.room&&!feedPreviewDrawing;
@@ -45,7 +50,7 @@ window.startLoot474=()=>{
  if(S.loot474?.room!==S.room)S.loot474=location474();
  save();update()
 };
-function cargo(){if(!visible())return;const run=S;openCargo(()=>{if(S===run){modal(false);hud();update()}})}
+function cargo(){if(!visible())return;const run=S;button.hidden=true;openCargo(()=>{if(S===run){modal(false);hud();update()}})}
 function reveal(){
  if(!$('#cargoPending .cargoReveal')||reduced())return;
  const card=$('#cargoPending .cargoReveal');card.dataset.revealing474='true';
@@ -59,13 +64,18 @@ function update(){
  const z=state(),c=cargoState(),spent=c.opened.includes(S.room)&&!c.pending;
  button.hidden=spent;if(spent)return;
  const currentFlight=flight?.run===S,currentOpen=opening?.run===S;
- button.disabled=currentFlight||currentOpen;
- const title=currentOpen?'Открытие…':currentFlight?'Подлетаю…':c.pending?'Разобрать груз':near(z)?'Открыть контейнер':'Подлететь';
- const caption=currentOpen?'РАЗБЛОКИРОВКА':currentFlight?'СТЫКОВКА':c.pending?'СОДЕРЖИМОЕ':near(z)?'ЗАМОК ГОТОВ':'СИГНАЛ ДОБЫЧИ';
+ button.disabled=currentFlight;
+ const failed=saveFailure?.run===S&&saveFailure?.z===z&&near(z);
+ const title=currentOpen?'Пропустить':currentFlight?'Подлетаю…':c.pending?'Разобрать груз':failed?'Не сохранено':near(z)?'Открыть контейнер':'Подлететь';
+ const caption=currentOpen?'ОТКРЫТИЕ':currentFlight?'СТЫКОВКА':c.pending?'СОДЕРЖИМОЕ':failed?'ПОВТОРИТЬ':near(z)?'ЗАМОК ГОТОВ':'СИГНАЛ ДОБЫЧИ';
  if(button.dataset.label!==title){button.dataset.label=title;button.textContent=title;const small=document.createElement('small');small.textContent=caption;button.append(small)}
  const r=cv.getBoundingClientRect(),g=$('#game').getBoundingClientRect(),fit=dnaFit(r.width,r.height);
- const left=r.left-g.left+fit.ox+z.x*fit.fit,offset=S.y>=z.y?-58:58,top=r.top-g.top+fit.oy+(z.y+offset)*fit.fit;
- button.style.left=Math.max(80,Math.min(g.width-80,left))+'px';button.style.top=top+'px';
+ const left=r.left-g.left+fit.ox+z.x*fit.fit,offset=S.y>=z.y?-58:58,desired=r.top-g.top+fit.oy+(z.y+offset)*fit.fit;
+ const header=$('#game > header'),exit=$('#exit');
+ const topEdge=Math.max(28,header?header.getBoundingClientRect().bottom-g.top+28:28);
+ const bottomEdge=Math.min(g.height-28,exit&&!exit.hidden?exit.getBoundingClientRect().top-g.top-28:g.height-28);
+ const top=clamp(desired,Math.min(topEdge,bottomEdge),Math.max(28,bottomEdge));
+ button.style.left=clamp(left,Math.min(80,g.width/2),Math.max(g.width-80,g.width/2))+'px';button.style.top=top+'px';
 }
 function arrive(run,z){if(S!==run||!visible()||state()!==z)return;save();flight=null;update()}
 function approach(z){
@@ -85,16 +95,17 @@ function open(z){
  const oldOpened=c.opened,manifest=lootManifest475(seed,S.room),item=manifest.contents[0];
  if(!validCargo473(c.items,item,[...oldOpened,S.room]))return;
  Object.assign(z,manifest);c.pending=item;c.opened=[...oldOpened,S.room];
- if(!save()){c.pending=null;c.opened=oldOpened;for(const k of ['budget','contents','cursor','outcomes'])delete z[k];button.textContent='Не сохранено · повторить';button.dataset.label='error';return}
- mirrorRun473();window.cargoCue473?.('open');
+ if(!save()){c.pending=null;c.opened=oldOpened;for(const k of ['budget','contents','cursor','outcomes'])delete z[k];saveFailure={run,z};update();return}
+ saveFailure=null;mirrorRun473();window.cargoCue473?.('open');
  if(reduced()){cargo();return}
  const token={run,z};opening=token;frame=0;const at=performance.now();update();
  function step(now){if(opening!==token||S!==run||!visible()||state()!==z){if(opening===token)opening=null;return}
  const t=Math.min(1,(now-at)/1050);frame=Math.round(t*(window.crateFrames474.length-1));
- if(t<1)requestAnimationFrame(step);else{opening=null;cargo();update()}}
+ if(t<1)requestAnimationFrame(step);else finishOpening(token)}
  requestAnimationFrame(step)
 }
-button.onclick=()=>{if(!visible()||busy())return;releasePilot();const z=state(),c=cargoState();if(c.pending){cargo();return}if(c.opened.includes(S.room))return;if(!near(z))approach(z);else open(z)};
+function finishOpening(token){if(opening!==token||S!==token.run||!visible()||state()!==token.z)return;frame=window.crateFrames474.length-1;opening=null;cargo();update()}
+button.onclick=()=>{if(!visible())return;if(opening?.run===S){finishOpening(opening);return}if(busy())return;releasePilot();const z=state(),c=cargoState();if(c.pending){cargo();return}if(c.opened.includes(S.room))return;if(!near(z))approach(z);else open(z)};
 // Manual salvage piloting uses the existing ship speed and world coordinates; no combat time or attacks.
 const down0=cv.onpointerdown,move0=cv.onpointermove,up0=cv.onpointerup,cancel0=cv.onpointercancel;
 function releasePilot(){if(!pilot)return;const id=pilot.id;pilot=null;try{if(cv.hasPointerCapture(id))cv.releasePointerCapture(id)}catch{}}
@@ -116,13 +127,13 @@ const openCargo0=openCargo;openCargo=function(...args){
  const result=openCargo0.apply(this,args),z=args[1]===true?null:S?.loot474,panel=document.querySelector('.cargo467:not(.trade466)'),grid=panel?.querySelector('#cargoGrid');
  if(!z||z.room!==S.room||!z.contents||!panel||!grid)return result;
  const tray=document.createElement('section');tray.className='lootTray475';tray.setAttribute('aria-label','Содержимое контейнера');
- const label=document.createElement('div');label.className='lootTrayLabel475';const heading=document.createElement('strong'),counter=document.createElement('span');heading.textContent='СОДЕРЖИМОЕ';label.append(heading,counter);tray.append(label);
+ const label=document.createElement('div');label.className='lootTrayLabel475';const heading=document.createElement('strong'),counter=document.createElement('span');heading.textContent='СОДЕРЖИМОЕ';const skip=document.createElement('button');skip.type='button';skip.className='lootSkip476';skip.textContent='Пропустить';skip.setAttribute('aria-label','Пропустить раскрытие предметов');label.append(heading,counter,skip);tray.append(label);
  const slots=document.createElement('div');slots.className='lootSlots475';tray.append(slots);panel.querySelector('#cargoPending').before(tray);
  const items=z.contents.map((p,i)=>{const box=document.createElement('div');box.className='lootSlot475';box.dataset.index=String(i);box.style.setProperty('--slot-rare',['#c1c5c5','#79b68c','#a78bd1','#d8b36b'][p.rarity]);box.innerHTML=cargoArt(p);const text=document.createElement('small');text.textContent='?';box.append(text);slots.append(box);return {box,text,p}});
  let shown=z.cursor>0||reduced()?items.length:0;
- function sync(){if(!panel.isConnected)return;counter.textContent=z.cursor+' / '+items.length+' разобрано';for(let i=0;i<items.length;i++){const {box,text,p}=items[i];box.dataset.state=i<z.cursor?z.outcomes[i]:i<shown?i===z.cursor?'current':'waiting':'hidden';text.textContent=i>=shown?'?':i<z.cursor?(z.outcomes[i]==='taken'?'Взят':'Оставлен'):p.name}
+ function sync(){if(!panel.isConnected)return;skip.hidden=shown>=items.length;counter.textContent=z.cursor+' / '+items.length+' разобрано';for(let i=0;i<items.length;i++){const {box,text,p}=items[i];box.dataset.state=i<z.cursor?z.outcomes[i]:i<shown?i===z.cursor?'current':'waiting':'hidden';text.textContent=i>=shown?'?':i<z.cursor?(z.outcomes[i]==='taken'?'Взят':'Оставлен'):p.name}
  const card=panel.querySelector('.cargoReveal');if(card){card.dataset.revealing474=String(shown<items.length);for(const btn of card.querySelectorAll('button'))btn.disabled=shown<items.length}}
- const guard=e=>{if(shown<items.length&&e.target.closest('#cargoAccept,#cargoReject')){e.preventDefault();e.stopImmediatePropagation()}};panel.addEventListener('click',guard,true);grid.addEventListener('cargo473change',sync);sync();
+ const guard=e=>{if(shown<items.length&&e.target.closest('#cargoAccept,#cargoReject')){e.preventDefault();e.stopImmediatePropagation()}};panel.addEventListener('click',guard,true);grid.addEventListener('cargo473change',sync);skip.onclick=()=>{if(!panel.isConnected||S?.loot474!==z)return;shown=items.length;sync()};sync();
  function stage(){if(!panel.isConnected||S?.loot474!==z)return;if(shown>=items.length)return;const p=items[shown++].p;sync();window.cargoCue473?.('accept',p.rarity);if(shown<items.length)setTimeout(stage,280)}
  if(shown<items.length)setTimeout(stage,300);
  return result
@@ -133,11 +144,15 @@ const draw0=draw;draw=function(...a){
  const c=cargoState(),imgs=window.crateFrames474,index=opening?.run===S?frame:c.opened.includes(S.room)?imgs.length-1:0,img=imgs[index];
  const fit=dnaFit(cv.width,cv.height);ctx.save();try{
  ctx.setTransform(fit.fit,0,0,fit.fit,fit.ox,fit.oy);ctx.beginPath();ctx.rect(0,0,W,H);ctx.clip();
- const x=z.x,y=z.y,opened=c.opened.includes(S.room),light=ctx.createRadialGradient(x,y,4,x,y,52);
- light.addColorStop(0,opened?'#d4c48b33':'#a1d5ad30');light.addColorStop(1,'#0000');ctx.fillStyle=light;ctx.fillRect(x-52,y-52,104,104);
- ctx.fillStyle='#07100e99';ctx.beginPath();ctx.ellipse(x,y+15,30,9,0,0,TAU);ctx.fill();
+ const x=z.x,y=z.y,opened=c.opened.includes(S.room),isOpening=opening?.run===S,spent=opened&&!c.pending;
+ // Stable world-space contact shadow, with a smaller dense core under the actual crate.
+ const shadow=ctx.createRadialGradient(x,y+16,3,x,y+16,35);shadow.addColorStop(0,'#030807b0');shadow.addColorStop(1,'#03080700');
+ ctx.save();ctx.translate(x,y+16);ctx.scale(1,.36);ctx.translate(-x,-y-16);ctx.fillStyle=shadow;ctx.fillRect(x-35,y-19,70,70);ctx.restore();
+ ctx.fillStyle='#07100e70';ctx.beginPath();ctx.ellipse(x,y+16,23,6,0,0,TAU);ctx.fill();
+ const seam=ctx.createRadialGradient(x,y+2,1,x,y+2,38);seam.addColorStop(0,spent?'#0000':opened?'#d4c48b25':'#a1d5ad1c');seam.addColorStop(1,'#0000');ctx.fillStyle=seam;ctx.fillRect(x-38,y-36,76,76);
  if(img?.complete&&img.naturalWidth)ctx.drawImage(img,x-47,y-55,94,94);
- if(!opened||opening?.run===S){ctx.strokeStyle='#c5d2ae88';ctx.lineWidth=1;ctx.beginPath();ctx.arc(x,y,near(z)?36:29,0,TAU);ctx.stroke()}
+ // Four acquisition marks rather than an unexplained glowing circle. No effect on combat.
+ if(!opened&&!isOpening){const close=near(z),r=close?32:36;ctx.strokeStyle=close?'#d7e4bfaa':'#b9cbb96b';ctx.lineWidth=1.2;for(let i=0;i<4;i++){const a=i*Math.PI/2+Math.PI/4;ctx.beginPath();ctx.arc(x,y,r,a-.13,a+.13);ctx.stroke()}}
  if(opening?.run===S&&frame>4&&!reduced()){const f=frame/(imgs.length-1);ctx.globalCompositeOperation='screen';for(let i=0;i<8;i++){const age=(f+i/8)%1;ctx.globalAlpha=(1-age)*.65;ctx.fillStyle='#dce8c6';ctx.fillRect(x+(i%4-1.5)*8*age,y-6-age*26,1.4,2)}}
  }finally{ctx.restore()}update();return result
 };
