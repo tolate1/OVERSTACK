@@ -846,10 +846,13 @@ def world_loot_474(page, ctx, size):
     assert page.locator('.worldLoot474').is_visible()
     assert not page.locator('#cargoGrid').count()
     start=page.evaluate("({x:S.x,y:S.y,loot:__test.worldLoot474().state,rng:lootState})")
+    prompt=page.locator('.worldLoot474').bounding_box()
+    assert prompt['x']>=0 and prompt['x']+prompt['width']<=size[0]
     shot(page,'world-crate-discovery-'+str(size[0]))
     page.locator('.worldLoot474').click()
     page.wait_for_function('__test.worldLoot474().near&&!__test.worldLoot474().flight',timeout=5000)
     assert page.evaluate("Math.hypot(S.x-"+str(start['x'])+",S.y-"+str(start['y'])+")>10")
+    assert page.evaluate('Math.hypot(S.x-S.loot474.x,S.y-S.loot474.y)>=48')
     shot(page,'world-crate-arrival-'+str(size[0]))
     page.locator('.worldLoot474').click()
     page.wait_for_function('S.cargo465.pending!==null&&S.cargo465.opened.includes(S.room)')

@@ -1,5 +1,5 @@
 <style id="loot474-style">
-.worldLoot474{position:absolute;z-index:12;transform:translate(-50%,-50%);min-width:100px;min-height:44px;padding:7px 12px;background:#172720ed;border:1px solid #a2b89e;border-radius:4px;color:#edf0e1;font:650 12px/1.2 system-ui;box-shadow:0 3px 12px #0007;white-space:nowrap;touch-action:manipulation}
+.worldLoot474{position:absolute;z-index:12;transform:translate(-50%,-50%);width:144px;max-width:calc(100% - 16px);min-height:44px;padding:6px 8px;background:#172720ed;border:1px solid #a2b89e;border-radius:4px;color:#edf0e1;font:650 12px/1.2 system-ui;box-shadow:0 3px 12px #0007;white-space:nowrap;touch-action:manipulation}
 .worldLoot474[hidden]{display:none!important}.worldLoot474:disabled{opacity:.8}
 .worldLoot474 small{display:block;font:10px/1.4 system-ui;color:#b5c4b6;letter-spacing:.03em}
 .cargo467 .cargoReveal[data-revealing474="true"]>svg{filter:brightness(.08) drop-shadow(0 0 3px #bfccb9);opacity:.86;animation:none!important}
@@ -30,7 +30,7 @@ const button=document.createElement('button');button.type='button';button.classN
 const active=()=>S?.phase==='exit'&&S.loot474?.room===S.room&&!feedPreviewDrawing;
 const state=()=>active()?S.loot474:null;
 const visible=()=>active()&&$('#modal').hidden&&!feedSettling;
-const near=z=>Math.hypot(S.x-z.x,S.y-z.y)<=43;
+const near=z=>Math.hypot(S.x-z.x,S.y-z.y)<=68;
 const unresolved=()=>active()&&!!cargoState().pending;
 const busy=()=>flight?.run===S||opening?.run===S;
 window.manualLoot475=target=>target===cv&&visible();
@@ -60,19 +60,19 @@ function update(){
  button.hidden=spent;if(spent)return;
  const currentFlight=flight?.run===S,currentOpen=opening?.run===S;
  button.disabled=currentFlight||currentOpen;
- const title=currentOpen?'Открытие…':currentFlight?'Подлетаю…':c.pending?'Разобрать груз':near(z)?'Открыть контейнер':'Подлететь к контейнеру';
+ const title=currentOpen?'Открытие…':currentFlight?'Подлетаю…':c.pending?'Разобрать груз':near(z)?'Открыть контейнер':'Подлететь';
  const caption=currentOpen?'РАЗБЛОКИРОВКА':currentFlight?'СТЫКОВКА':c.pending?'СОДЕРЖИМОЕ':near(z)?'ЗАМОК ГОТОВ':'СИГНАЛ ДОБЫЧИ';
  if(button.dataset.label!==title){button.dataset.label=title;button.textContent=title;const small=document.createElement('small');small.textContent=caption;button.append(small)}
  const r=cv.getBoundingClientRect(),g=$('#game').getBoundingClientRect(),fit=dnaFit(r.width,r.height);
- const left=r.left-g.left+fit.ox+z.x*fit.fit,top=r.top-g.top+fit.oy+(z.y+48)*fit.fit;
- button.style.left=Math.max(72,Math.min(g.width-72,left))+'px';button.style.top=top+'px';
+ const left=r.left-g.left+fit.ox+z.x*fit.fit,offset=S.y>=z.y?-58:58,top=r.top-g.top+fit.oy+(z.y+offset)*fit.fit;
+ button.style.left=Math.max(80,Math.min(g.width-80,left))+'px';button.style.top=top+'px';
 }
 function arrive(run,z){if(S!==run||!visible()||state()!==z)return;save();flight=null;update()}
 function approach(z){
  const run=S,x=S.x,y=S.y,dx=z.x-x,dy=z.y-y,len=Math.hypot(dx,dy)||1;
- const tx=z.x-dx/len*32,ty=z.y-dy/len*32;
+ const tx=z.x-dx/len*59,ty=z.y-dy/len*59;
  if(reduced()){S.x=tx;S.y=ty;arrive(run,z);return}
- const token={run,z};flight=token;const at=performance.now(),duration=Math.max(420,Math.min(1150,(len-32)/Math.max(60,hero().speed)*1000));
+ const token={run,z};flight=token;const at=performance.now(),duration=Math.max(420,Math.min(1150,(len-59)/Math.max(60,hero().speed)*1000));
  update();
  function move(now){if(flight!==token||S!==run||!visible()||state()!==z){if(flight===token)flight=null;return}
  const t=Math.min(1,(now-at)/duration),f=t*t*(3-2*t);S.x=x+(tx-x)*f;S.y=y+(ty-y)*f;S.dx=dx/len;S.dy=dy/len;
@@ -120,7 +120,7 @@ const openCargo0=openCargo;openCargo=function(...args){
  const slots=document.createElement('div');slots.className='lootSlots475';tray.append(slots);panel.querySelector('#cargoPending').before(tray);
  const items=z.contents.map((p,i)=>{const box=document.createElement('div');box.className='lootSlot475';box.dataset.index=String(i);box.style.setProperty('--slot-rare',['#c1c5c5','#79b68c','#a78bd1','#d8b36b'][p.rarity]);box.innerHTML=cargoArt(p);const text=document.createElement('small');text.textContent='?';box.append(text);slots.append(box);return {box,text,p}});
  let shown=z.cursor>0||reduced()?items.length:0;
- function sync(){if(!panel.isConnected)return;counter.textContent=z.cursor+' / '+items.length+' разобрано';for(let i=0;i<items.length;i++){const {box,text,p}=items[i];box.dataset.state=i<z.cursor?z.outcomes[i]:i<shown?i===z.cursor?'current':'waiting':'hidden';text.textContent=i>=shown?'?':i<z.cursor?(z.outcomes[i]==='taken'?'В трюме':'Оставлен'):p.name}
+ function sync(){if(!panel.isConnected)return;counter.textContent=z.cursor+' / '+items.length+' разобрано';for(let i=0;i<items.length;i++){const {box,text,p}=items[i];box.dataset.state=i<z.cursor?z.outcomes[i]:i<shown?i===z.cursor?'current':'waiting':'hidden';text.textContent=i>=shown?'?':i<z.cursor?(z.outcomes[i]==='taken'?'Взят':'Оставлен'):p.name}
  const card=panel.querySelector('.cargoReveal');if(card){card.dataset.revealing474=String(shown<items.length);for(const btn of card.querySelectorAll('button'))btn.disabled=shown<items.length}}
  const guard=e=>{if(shown<items.length&&e.target.closest('#cargoAccept,#cargoReject')){e.preventDefault();e.stopImmediatePropagation()}};panel.addEventListener('click',guard,true);grid.addEventListener('cargo473change',sync);sync();
  function stage(){if(!panel.isConnected||S?.loot474!==z)return;if(shown>=items.length)return;const p=items[shown++].p;sync();window.cargoCue473?.('accept',p.rarity);if(shown<items.length)setTimeout(stage,280)}
@@ -137,7 +137,7 @@ const draw0=draw;draw=function(...a){
  light.addColorStop(0,opened?'#d4c48b33':'#a1d5ad30');light.addColorStop(1,'#0000');ctx.fillStyle=light;ctx.fillRect(x-52,y-52,104,104);
  ctx.fillStyle='#07100e99';ctx.beginPath();ctx.ellipse(x,y+15,30,9,0,0,TAU);ctx.fill();
  if(img?.complete&&img.naturalWidth)ctx.drawImage(img,x-47,y-55,94,94);
- if(!opened||opening?.run===S){ctx.strokeStyle='#c5d2ae88';ctx.lineWidth=1;ctx.beginPath();ctx.arc(x,y,43,0,TAU);ctx.stroke()}
+ if(!opened||opening?.run===S){ctx.strokeStyle='#c5d2ae88';ctx.lineWidth=1;ctx.beginPath();ctx.arc(x,y,near(z)?36:29,0,TAU);ctx.stroke()}
  if(opening?.run===S&&frame>4&&!reduced()){const f=frame/(imgs.length-1);ctx.globalCompositeOperation='screen';for(let i=0;i<8;i++){const age=(f+i/8)%1;ctx.globalAlpha=(1-age)*.65;ctx.fillStyle='#dce8c6';ctx.fillRect(x+(i%4-1.5)*8*age,y-6-age*26,1.4,2)}}
  }finally{ctx.restore()}update();return result
 };
