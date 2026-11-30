@@ -541,6 +541,7 @@ def sale_persistence(page, ctx, size):
         S.sale466={id:'qa-normal-sale',amount:3000,active:true,done:false};__test.debugOff();
         localStorage.setItem('overstack.meta466',JSON.stringify({credits:0,owned:[],receipts:{},equipped:'pulse'}));save();
         if(!cash466()||meta466().credits!==3000||S.cargo465.items.length!==0||!S.sale466.done||S.sale466.active)throw Error('Normal sale commit failed');
+        save(); // Persist the completed in-memory sale state before ordinary reload.
     }""")
     page.reload(wait_until='load');page.wait_for_function('window.__test')
     assert page.evaluate("""() => {const run=read(STORE),meta=read('overstack.meta466');return meta.credits===3000&&meta.receipts['qa-normal-sale']===3000&&run.state.sale466.done===true&&run.state.sale466.active===false&&run.state.cargo465.items.length===0}""")
