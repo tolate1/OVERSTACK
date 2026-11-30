@@ -114,7 +114,7 @@ openCargo=function(...args){
   for(const el of grid.children)if(moved.some(q=>q.id===el.dataset.id))el.dataset.pickupShift='true';
  }
  function queue(){if(!scheduled){scheduled=true;queueMicrotask(preview);}}
- new MutationObserver(queue).observe(grid,{childList:true});new MutationObserver(queue).observe(pending,{childList:true});preview();return result;
+ grid.addEventListener('cargo473change',queue);preview();return result;
 };
 const tradePrevious=trade466;
 trade466=function(...args){

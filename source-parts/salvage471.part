@@ -30,12 +30,13 @@
 (()=>{
 'use strict';
 const baked=__SALVAGE_ASSETS471__,src=k=>'data:image/png;base64,'+k,frames=baked.crate.map(v=>{const img=new Image();img.src=src(v);return img});
+const lootUrls473=Object.fromEntries(Object.keys(baked.bounds).map(k=>{try{const b=Uint8Array.from(atob(baked[k]),c=>c.charCodeAt(0));return [k,URL.createObjectURL(new Blob([b],{type:'image/png'}))]}catch{return [k,src(baked[k])]}}));
 window.lootArt471=(p,kind)=>{
  if(!baked[kind])return null;
  let portrait=kind==='rod',turn=(portrait&&p.w>p.h)||(kind==='drive'&&p.h>p.w);
  // Transparent bounds measured from the actual baked PNGs, with a small safe margin.
  const bounds=baked.bounds[kind],view=(turn?[256-bounds[1]-bounds[3],bounds[0],bounds[3],bounds[2]]:bounds).join(' ');
- return '<svg class="loot467-art" data-render471="'+kind+'" data-turn472="'+(turn?'1':'0')+'" viewBox="'+view+'" aria-hidden="true"><g transform="'+(turn?'rotate(90 128 128)':'')+'"><image width="256" height="256" href="'+src(baked[kind])+'"/></g></svg>';
+ return '<svg class="loot467-art" data-render471="'+kind+'" data-turn472="'+(turn?'1':'0')+'" viewBox="'+view+'" aria-hidden="true"><g transform="'+(turn?'rotate(90 128 128)':'')+'"><image width="256" height="256" href="'+lootUrls473[kind]+'"/></g></svg>';
 };
 const crateBase=window.crateMotion;
 window.crateMotionOverride467=function(el,initialOpen){

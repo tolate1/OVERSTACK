@@ -49,19 +49,19 @@
     ]
   },
   "cargo467.patch.html": {
-    "sha256": "aa98db4b8d56eeb2ece3deea495957d2030690325e2bf6a248050f9916afa79c",
+    "sha256": "bfde551029ce53610599f8062faf5e6ab2f93a9d5143e79e5a2a5297a0cffdc0",
     "parts": [
       "source-parts/cargo467.patch.part"
     ]
   },
   "extraction467.scene.html": {
-    "sha256": "de8866ad8453f06cca1d94d98b62ca68999477279a98384d457948328f6e4a95",
+    "sha256": "71f64376ff94db6d54632b73f15cdf0ccfdd87b13bae2a7371d981ac275c3e5f",
     "parts": [
       "source-parts/extraction467.scene.part"
     ]
   },
   "extraction468.polish.html": {
-    "sha256": "bfdc2e462a8f186642b798eb31df61d8b9fe724f3e137575c8e0d0c76640bd3c",
+    "sha256": "b5bb6b7df02c9207e66d1719bb35fac00f320b1c3fe30f379c9e72873b01aa43",
     "parts": [
       "source-parts/extraction468.polish.part"
     ]
@@ -79,7 +79,7 @@
     ]
   },
   "salvage471.html": {
-    "sha256": "d34cd41f9f233b53e2a250d4966147abe50e00c354e1e0ff671009d5f236a3d7",
+    "sha256": "4b271df4faa0c3b977b035eaeef8a8daa18b56b4ec318deda4b7ba8d799e89a7",
     "parts": [
       "source-parts/salvage471.part"
     ]
@@ -88,6 +88,18 @@
     "sha256": "cc008b81cd7c3efc26317486518b27724b7b59325be21d8fa7a874e5019e4cef",
     "parts": [
       "source-parts/combat472.part"
+    ]
+  },
+  "cargo473.controller.js": {
+    "sha256": "8dff53392a407133abab1a2f1038780657edbfd0963f3e190610dcf806e23d13",
+    "parts": [
+      "source-parts/cargo473.controller.part"
+    ]
+  },
+  "stability473.html": {
+    "sha256": "e6674b8c34d14fa67a7d0becb3266c39017e32d042c89396003e823385502238",
+    "parts": [
+      "source-parts/stability473.part"
     ]
   }
 }

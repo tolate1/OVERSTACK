@@ -326,6 +326,7 @@ function cargoSound467(kind,rarity=0){
   synthCargo467(audio,window.audioBusEnsure468?.()?.ui||audio.destination,kind,rarity);
  }catch{}
 }
+window.cargoCue473=cargoSound467;
 /* Offline-only probe for CI; no live audio side effects. */
 __test.cargoAudio467=async()=>{
  const C=window.OfflineAudioContext||window.webkitOfflineAudioContext;
@@ -465,20 +466,8 @@ function decorate(lab=false){
   inspect.querySelector('.inspectMeta').textContent=p?p.w+' × '+p.h+' · '+(p.w*p.h)+' яч. · '+Math.round(p.value/(p.w*p.h))+' кр./яч.':'Зажми и перемести · автоупаковка';
   const iv=inspect.querySelector('.inspectValue');iv.textContent=p?String(p.value):'';if(p)iv.insertAdjacentHTML('beforeend',credit466());
  }
- new MutationObserver(sync).observe(grid,{childList:true});
- new MutationObserver(sync).observe(pending,{childList:true});
- sync();
- function clearPreview(){delete grid.dataset.preview;for(const item of grid.querySelectorAll('[data-repack]'))delete item.dataset.repack;grip=null;previewKey=''}
- grid.addEventListener('pointerdown',e=>{const target=e.target.closest('[data-id]'),p=state.items.find(i=>i.id===target?.dataset.id);if(!p)return;const rect=grid.getBoundingClientRect();grip={id:p.id,x:e.clientX-rect.left-p.x*rect.width/6,y:e.clientY-rect.top-p.y*rect.height/5,startX:p.x,startY:p.y,cache:new Map(),moved:false};previewKey='';cargoSound467('grab')},true);
- grid.addEventListener('pointermove',e=>{if(!grip)return;const p=state.items.find(i=>i.id===grip.id);if(!p)return;const rect=grid.getBoundingClientRect(),x=Math.round((e.clientX-rect.left-grip.x)/(rect.width/6)),y=Math.round((e.clientY-rect.top-grip.y)/(rect.height/5)),key=x+':'+y;if(key===previewKey)return;previewKey=key;
-  for(const item of grid.querySelectorAll('[data-repack]'))delete item.dataset.repack;
-  if(x<0||y<0||x+p.w>6||y+p.h>5){grip.moved=true;delete grid.dataset.preview;return}
-  grip.moved=grip.moved||x!==grip.startX||y!==grip.startY;const packed=grip.cache.has(key)?grip.cache.get(key):Cargo465.move(state.items,p.id,x,y);grip.cache.set(key,packed);grid.dataset.preview=packed?'valid':'invalid';if(packed&&grip.moved)cargoSound467('slot');
-  for(const [k,v] of Object.entries({px:x,py:y,pw:p.w,ph:p.h}))grid.style.setProperty('--'+k,v);
-  if(packed)for(const q of packed){const old=state.items.find(i=>i.id===q.id);if(q.id!==p.id&&old&&(q.x!==old.x||q.y!==old.y)){const item=Array.from(grid.children).find(i=>i.dataset.id===q.id);if(item)item.dataset.repack='true'}}
- });
- grid.addEventListener('pointerup',()=>{if(grip){const p=state.items.find(i=>i.id===grip.id);if(p&&(p.x!==grip.startX||p.y!==grip.startY))cargoSound467('place');else if(grip.moved&&status.textContent)cargoSound467('blocked')}clearPreview()});
- grid.addEventListener('pointercancel',clearPreview);grid.addEventListener('lostpointercapture',()=>{if(grip){grid.onpointercancel?.();clearPreview()}});
+ grid.addEventListener('cargo473change',sync);sync();
+ // Pointer capture, preview and commit now have one owner.
  let beforeAction=null;
  panel.addEventListener('click',e=>{const id=e.target.closest('button')?.id;beforeAction={id,pending:state.pending,selected:inspected,items:state.items.length}},true);
  panel.addEventListener('click',e=>{

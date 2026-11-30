@@ -1,0 +1,3 @@
+<script id="stability473">
+(()=>{const errors=[],key='overstack.diagnostics473';function record(kind,message){errors.push({at:new Date().toISOString(),kind,message:String(message).slice(0,350),phase:S?.phase||'menu',room:S?.room||0});if(errors.length>20)errors.shift();try{localStorage.setItem(key,JSON.stringify(errors))}catch{}}window.addEventListener('error',e=>record('error',e.message||'resource error'));window.addEventListener('unhandledrejection',e=>record('promise',e.reason?.message||e.reason));__test.stability473=()=>({errors:[...errors],cargoNodes:document.querySelectorAll('#cargoGrid .cargoItem').length})})();
+</script>

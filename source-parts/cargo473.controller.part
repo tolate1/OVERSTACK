@@ -1,0 +1,89 @@
+function openCargo(back=renderPauseMenu,lab=false){let c=lab?window.cargoLab465??={items:[],opened:[],pending:null}:cargoState(),room=lab?c.opened.length+1:S.room;let canOpen=lab||S.resume==='exit'||S.phase==='reward'||S.phase==='exit';let colors=['#c1c5c5','#79b68c','#a78bd1','#d8b36b'];let selected=null,dragging=null;
+ frontScreen('cargo465',`<section class="cargo465"><header><button id="cargoBack">‹</button><div><small>ЭКСПЕДИЦИЯ / ГРУЗ</small><h1>Грузовой отсек</h1></div><strong id="cargoValue"></strong></header><div class="cargoCrate"><div class="crate465"><i></i><b></b><em></em></div><button id="cargoOpen">Открыть контейнер</button></div><div id="cargoPending"></div><div id="cargoGrid" aria-label="Грузовой отсек"></div><div class="cargoCapacity"><span>ЗАНЯТО</span><div><i id="cargoFill"></i></div><strong id="cargoCount"></strong></div><div id="cargoStatus" role="status"></div><footer><button id="cargoRotate">Повернуть</button><button id="cargoDrop">Выбросить</button></footer>${!lab&&(S.resume==='exit'||S.phase==='exit')&&!S.sale466?'<button id="cargoTrade466">Торговый сектор →</button>':''}</section>`);
+ if($('#cargoTrade466'))$('#cargoTrade466').onclick=()=>{if(!value466()||c.pending)return;S.phase='exit';trade466()};const grid=$('#cargoGrid'),status=$('#cargoStatus');
+ const panel=grid.closest('.cargo465'),pendingEl=panel.querySelector('#cargoPending'),nodes=new Map();
+ let pendingKey=null,disposed=false;
+ function valid(items,pending,opened){
+  if(!Array.isArray(items)||items.length>30||!Array.isArray(opened)||opened.some(n=>!Number.isInteger(n)||n<1)||new Set(opened).size!==opened.length)return false;
+  const ids=new Set();let bits=0,total=0;
+  function item(p,placed){if(!p||typeof p.id!=='string'||!p.id||ids.has(p.id)||typeof p.name!=='string'||!Number.isSafeInteger(p.value)||p.value<=0||!Number.isInteger(p.rarity)||p.rarity<0||p.rarity>3||!Number.isInteger(p.w)||!Number.isInteger(p.h)||p.w<1||p.h<1||p.w>6||p.h>5)return false;
+   ids.add(p.id);total+=p.value;if(!Number.isSafeInteger(total))return false;if(!placed)return true;
+   if(!Number.isInteger(p.x)||!Number.isInteger(p.y)||p.x<0||p.y<0||p.x+p.w>6||p.y+p.h>5)return false;
+   for(let y=p.y;y<p.y+p.h;y++)for(let x=p.x;x<p.x+p.w;x++){const bit=1<<(y*6+x);if(bits&bit)return false;bits|=bit}return true
+  }
+  return items.every(p=>item(p,true))&&(!pending||item(pending,false))
+ }
+ const connected=()=>!disposed&&grid.isConnected&&(lab?window.cargoLab465===c:S?.cargo465===c);
+ function cue(kind,rarity=0){window.cargoCue473?.(kind,rarity)}
+ function announce(){grid.dispatchEvent(new CustomEvent('cargo473change',{bubbles:true}))}
+ function commit(items,pending,opened=c.opened){
+  if(!connected()||!valid(items,pending,opened)){status.textContent='Операция отменена: неверное размещение. Груз сохранён.';return false}
+  const previous={items:c.items,pending:c.pending,opened:c.opened};Object.assign(c,{items,pending,opened});
+  if(!lab&&!save()){Object.assign(c,previous);status.textContent='Не удалось сохранить. Груз не изменён. Повтори попытку.';return false}
+  status.textContent='';return true
+ }
+ function select(id){selected=id;for(const [key,b] of nodes)b.classList.toggle('chosen',key===id);announce()}
+ function paint(animate=true){
+  if(!connected())return;
+  const old=new Map();for(const [id,b] of nodes){if(!b.isConnected)continue;old.set(id,b.getBoundingClientRect());b.getAnimations().forEach(a=>a.cancel())}
+  const ids=new Set(c.items.map(p=>p.id));for(const [id,b] of nodes)if(!ids.has(id)){b.remove();nodes.delete(id)}
+  for(const p of c.items){
+   let b=nodes.get(p.id);
+   if(!b){b=document.createElement('button');b.type='button';b.className='cargoItem';b.dataset.id=p.id;nodes.set(p.id,b);grid.append(b)}
+   const key=JSON.stringify([p.name,p.art,p.kind467,p.w,p.h,p.rarity,p.value]);
+   if(b.dataset.renderKey473!==key){b.dataset.renderKey473=key;b.innerHTML=cargoArt(p);const value=document.createElement('small');value.textContent=p.value;b.append(value)}
+   b.setAttribute('aria-label',p.name);b.classList.toggle('chosen',selected===p.id);b.classList.remove('held');b.style.removeProperty('left');b.style.removeProperty('top');
+   for(const [k,v] of Object.entries({x:p.x,y:p.y,w:p.w,h:p.h,rare:colors[p.rarity]}))b.style.setProperty('--'+k,v);
+  }
+  if(animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches)for(const [id,b] of nodes){const prev=old.get(id);if(!prev)continue;const now=b.getBoundingClientRect();if(Math.abs(prev.left-now.left)+Math.abs(prev.top-now.top)>.5)b.animate([{transform:'translate('+(prev.left-now.left)+'px,'+(prev.top-now.top)+'px)'},{transform:'translate(0,0)'}],{duration:220,easing:'cubic-bezier(.2,.8,.2,1)'})}
+  const val=panel.querySelector('#cargoValue'),sum=c.items.reduce((n,p)=>n+p.value,0),used=c.items.reduce((n,p)=>n+p.w*p.h,0);
+  if(val.dataset.value473!==String(sum)){val.dataset.value473=String(sum);val.textContent=sum+' ◈'}
+  panel.querySelector('#cargoFill').style.width=used/30*100+'%';panel.querySelector('#cargoCount').textContent=used+' / 30';
+  panel.querySelector('#cargoOpen').disabled=!canOpen||c.opened.includes(room)||!!c.pending;
+  const key=c.pending?JSON.stringify(c.pending):'';
+  if(key!==pendingKey){
+   pendingKey=key;pendingEl.replaceChildren();
+   if(c.pending){const item=c.pending,card=document.createElement('div');card.className='cargoReveal';card.style.setProperty('--rare',colors[item.rarity]);card.innerHTML=cargoArt(item);
+    const text=document.createElement('span');text.textContent=item.name;const small=document.createElement('small');small.textContent=item.w+' × '+item.h+' · '+item.value+' ◈';text.append(small);card.append(text);
+    const accept=document.createElement('button');accept.id='cargoAccept';accept.textContent='Взять';const reject=document.createElement('button');reject.id='cargoReject';reject.textContent='Оставить';card.append(accept,reject);pendingEl.append(card);
+    accept.onclick=()=>{if(!connected()||dragging||c.pending!==item)return;const packed=Cargo465.pickup467(c.items,item);if(!packed){status.textContent='Нет места. Освободи ячейки.';return}if(commit(packed,null)){combatSfx('confirm');paint()}};
+    reject.onclick=()=>{if(!connected()||dragging||c.pending!==item)return;if(commit(c.items,null))paint(false)};
+   }
+  }announce()
+ }
+ function clearPreview(){delete grid.dataset.preview;for(const b of nodes.values())delete b.dataset.repack}
+ function target(e,d){const r=d.rect;return {x:Math.round((e.clientX-r.left-d.dx)/(r.width/6)),y:Math.round((e.clientY-r.top-d.dy)/(r.height/5))}}
+ function plan(d,x,y){const key=x+':'+y;if(d.cache.has(key))return d.cache.get(key);const out=Cargo465.move(c.items,d.id,x,y);d.cache.set(key,out);return out}
+ function preview(e,d){
+  const b=nodes.get(d.id);if(!b||!connected())return;const r=d.rect;b.style.left=(e.clientX-r.left-d.dx)+'px';b.style.top=(e.clientY-r.top-d.dy)+'px';
+  const {x,y}=target(e,d),key=x+':'+y;if(key===d.key)return;d.key=key;clearPreview();
+  const p=c.items.find(p=>p.id===d.id);if(!p||x<0||y<0||x+p.w>6||y+p.h>5)return;
+  const packed=plan(d,x,y);grid.dataset.preview=packed?'valid':'invalid';for(const [k,v] of Object.entries({px:x,py:y,pw:p.w,ph:p.h}))grid.style.setProperty('--'+k,v);
+  if(packed){for(const n of packed){const old=c.items.find(p=>p.id===n.id);if(n.id!==d.id&&old&&(old.x!==n.x||old.y!==n.y))nodes.get(n.id)?.setAttribute('data-repack','true')}if(x!==p.x||y!==p.y)cue('slot')}
+ }
+ function release(d){const b=nodes.get(d.id);b?.classList.remove('held');b?.style.removeProperty('left');b?.style.removeProperty('top');clearPreview();try{if(grid.hasPointerCapture(d.pointer))grid.releasePointerCapture(d.pointer)}catch{}}
+ function cancel(){if(!dragging)return;const d=dragging;dragging=null;release(d);announce()}
+ grid.onpointerdown=e=>{if(!connected()||dragging||e.isPrimary===false||e.button!==0)return;const b=e.target.closest('.cargoItem[data-id]'),p=c.items.find(p=>p.id===b?.dataset.id);if(!p)return;const r=grid.getBoundingClientRect();if(!r.width||!r.height)return;e.preventDefault();e.stopPropagation();b.getAnimations().forEach(a=>a.cancel());select(p.id);
+  try{grid.setPointerCapture(e.pointerId)}catch{status.textContent='Не удалось захватить предмет. Повтори.';return}
+  dragging={id:p.id,pointer:e.pointerId,rect:r,dx:e.clientX-r.left-p.x*r.width/6,dy:e.clientY-r.top-p.y*r.height/5,startX:e.clientX,startY:e.clientY,key:null,cache:new Map()};b.classList.add('held');cue('grab')
+ };
+ grid.onpointermove=e=>{const d=dragging;if(!d||e.pointerId!==d.pointer)return;e.preventDefault();e.stopPropagation();preview(e,d)};
+ grid.onpointerup=e=>{const d=dragging;if(!d||e.pointerId!==d.pointer)return;e.preventDefault();e.stopPropagation();dragging=null;
+  const {x,y}=target(e,d),p=c.items.find(p=>p.id===d.id),moved=Math.hypot(e.clientX-d.startX,e.clientY-d.startY)>5;
+  release(d);if(!connected()||!p||!moved||(x===p.x&&y===p.y)){announce();return}
+  const packed=plan(d,x,y);if(!packed){status.textContent='Недостаточно места';cue('blocked');announce();return}
+  if(commit(packed,c.pending)){cue('place');paint()}
+ };
+ grid.onpointercancel=e=>{if(dragging&&(!e.pointerId||e.pointerId===dragging.pointer))cancel()};
+ grid.onlostpointercapture=e=>{if(dragging&&e.pointerId===dragging.pointer)cancel()};
+ grid.onclick=e=>{const b=e.target.closest('.cargoItem[data-id]');if(b&&nodes.has(b.dataset.id)&&e.detail===0)select(b.dataset.id)};
+ const abort=new AbortController();
+ window.addEventListener('blur',cancel,{signal:abort.signal});window.addEventListener('resize',cancel,{signal:abort.signal});document.addEventListener('visibilitychange',()=>{if(document.hidden)cancel()},{signal:abort.signal});
+ const lifetime=new MutationObserver(()=>{if(!grid.isConnected){cancel();disposed=true;abort.abort();lifetime.disconnect()}});lifetime.observe(panel.parentElement,{childList:true});
+ panel.querySelector('#cargoBack').onclick=()=>{cancel();back()};
+ panel.querySelector('#cargoOpen').onclick=()=>{if(!connected()||dragging||panel.querySelector('#cargoOpen').disabled)return;const item=Cargo465.roll(lab?465:seed,room);if(commit(c.items,item,[...c.opened,room])){panel.querySelector('.crate465').classList.add('opened');combatSfx('confirm');paint()}};
+ panel.querySelector('#cargoRotate').onclick=()=>{if(dragging)return;const p=c.items.find(p=>p.id===selected);if(!p)return;const packed=Cargo465.move(c.items,p.id,p.x,p.y,true);if(!packed){status.textContent='Недостаточно места для поворота';return}if(commit(packed,c.pending))paint()};
+ panel.querySelector('#cargoDrop').onclick=()=>{if(dragging||!selected)return;if(commit(c.items.filter(p=>p.id!==selected),c.pending)){selected=null;paint()}};
+ if(!valid(c.items,c.pending,c.opened)){status.textContent='Сохранение груза повреждено. Изменения заблокированы.';for(const b of panel.querySelectorAll('button:not(#cargoBack)'))b.disabled=true;return}
+ paint(false);
+}

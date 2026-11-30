@@ -765,6 +765,52 @@ def expedition_policy_472(page, ctx, size):
     (folder/'expedition-policy.json').write_text(json.dumps({'method':'accelerated actual rules; synthetic policy; not human/device evidence','attempts':results},indent=2),encoding='utf-8')
     assert all(v['time']>0 and v['room']>=1 for v in results)
 
+def cargo_stability_473(page, ctx, size):
+    page.emulate_media(reduced_motion='reduce')
+    page.evaluate("""()=>{__test.reset(47301);S.phase='exit';S.cargo465={items:[{...Cargo465.roll(465,1),id:'stable-a',w:1,h:1,x:0,y:0,value:45},{...Cargo465.roll(465,1),id:'stable-b',w:1,h:1,x:2,y:0,value:80}],pending:{...Cargo465.roll(465,1),id:'new-item',w:1,h:1,value:90},opened:[S.room]};__test.debugOff();save();openCargo();window.stableNode473=document.querySelector('[data-id="stable-a"]')}""")
+    before=page.evaluate('JSON.stringify(S.cargo465)')
+    grid=page.locator('#cargoGrid').bounding_box()
+    x,y=grid['x']+grid['width']/12,grid['y']+grid['height']/10
+    page.mouse.move(x,y);page.mouse.down()
+    assert page.evaluate('window.stableNode473===document.querySelector("[data-id=stable-a]")')
+    page.locator('#cargoGrid').dispatch_event('pointerup',{'pointerId':99,'pointerType':'touch','isPrimary':False})
+    assert page.locator('.cargoItem.held').count()==1
+    page.mouse.move(x+grid['width']/3,y,steps=12)
+    page.locator('#cargoGrid').dispatch_event('pointercancel',{'pointerId':1})
+    page.mouse.up()
+    assert page.evaluate('JSON.stringify(S.cargo465)')==before
+    assert page.locator('.held').count()==0
+    page.evaluate("""()=>{window.originalSet473=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k===STORE)throw new DOMException('QA quota','QuotaExceededError');return originalSet473.call(this,k,v)}}""")
+    page.click('#cargoAccept')
+    assert page.evaluate('JSON.stringify(S.cargo465)')==before
+    assert 'Не удалось сохранить' in page.locator('#cargoStatus').inner_text()
+    page.evaluate('Storage.prototype.setItem=window.originalSet473')
+    page.click('#cargoAccept')
+    assert page.evaluate('S.cargo465.items.length===3&&!S.cargo465.pending')
+    assert page.evaluate('window.stableNode473===document.querySelector("[data-id=stable-a]")')
+    saved=page.evaluate('JSON.stringify(S.cargo465)')
+    page.reload(wait_until='load');page.wait_for_function('window.__test');page.evaluate('restore();openCargo()')
+    assert page.evaluate('JSON.stringify(S.cargo465)')==saved
+    page.evaluate("save();localStorage.setItem(STORE,'{bad');")
+    page.reload(wait_until='load');page.wait_for_function('window.__test');page.evaluate('restore();openCargo()')
+    assert page.evaluate('JSON.stringify(S.cargo465)')==saved
+    shot(page,'cargo-stability-'+str(size[0]))
+
+def cargo_repeat_473(page, ctx, size):
+    page.emulate_media(reduced_motion='reduce')
+    page.evaluate("""()=>{__test.reset(47302);S.phase='exit';S.cargo465={items:Array.from({length:24},(_,i)=>({...Cargo465.roll(465,1),id:'repeat-'+i,w:1,h:1,x:i%6,y:Math.floor(i/6),value:45+i})),pending:null,opened:[S.room]};openCargo();window.node473=document.querySelector('[data-id="repeat-0"]')}""")
+    before=page.evaluate('S.cargo465.items.reduce((n,p)=>n+p.value,0)')
+    box=page.locator('#cargoGrid').bounding_box()
+    x,y=box['x']+box['width']/12,box['y']+box['height']/10
+    for _ in range(15):
+        page.mouse.move(x,y);page.mouse.down();page.mouse.move(x+box['width']/6,y,steps=4);page.mouse.up()
+        page.mouse.move(x+box['width']/6,y);page.mouse.down();page.mouse.move(x,y,steps=4);page.mouse.up()
+    assert page.evaluate('S.cargo465.items.length===24&&S.cargo465.items.reduce((n,p)=>n+p.value,0)')==before
+    assert page.evaluate('window.node473===document.querySelector("[data-id=repeat-0]")')
+    assert page.evaluate("S.cargo465.items.every(p=>Cargo465.fits(S.cargo465.items.filter(q=>q.id!==p.id),p.x,p.y,p.w,p.h))")
+    assert page.locator('.held').count()==0
+    shot(page,'cargo-repeat-'+str(size[0]))
+
 def lab_meta(page, ctx, size):
     page.goto(url+'/Component_Lab_4.67.html',wait_until='load',timeout=45000)
     frame=page.frame_locator('#frame')
@@ -787,6 +833,7 @@ def check(browser, fn, size):
     page = context.new_page()
     page.set_default_timeout(10000)
     page.on('pageerror', lambda e: errors.append(str(e)))
+    page.on('crash', lambda _: errors.append('Browser renderer crashed'))
     result = {'case':name, 'size':size, 'status':'failed', 'errors':errors}
     start = time.monotonic()
     try:
@@ -819,7 +866,7 @@ try:
                 for fn in (home,combat,home_hulls):
                     report['cases'].append(check(browser,fn,size))
             for size in [(320,568),(390,844),(430,932)]:
-                for fn in (cargo,cargo_rarity,trade,garage,pickup_overflow_retry):
+                for fn in (cargo,cargo_rarity,trade,garage,pickup_overflow_retry,cargo_stability_473,cargo_repeat_473):
                     report['cases'].append(check(browser,fn,size))
             for fn in (lab_cargo,reduced_cargo,packing_stress,cargo_cancel,cargo_audio,trade_gestures,trade_touch_tap,catalog_identity,pickup_fragmentation,sale_navigation,pickup_rearrange,pickup_budget,sale_persistence,trade_scaling,trade_vfx_capture,natural_combat_capture,audio_live,performance_probe,trade_transfer_restore,lab_meta,evacuation_471,weapon_vfx_472,expedition_policy_472):
                 report['cases'].append(check(browser,fn,(390,844)))
