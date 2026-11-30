@@ -63,3 +63,6 @@ Independent Reviewer at b97086a: [static/component assessment](https://github.co
 
 ## Current checkpoint
 Candidate code SHA 1c69e52309d2fda44834aed0087e50bbab05c10c. PR run 46394647622: Firefox 46/46 confirmed by job logs; WebKit completed with failure. Candidate not accepted. Both jobs passed source assembly and JavaScript syntax check. Current visual/auditory/physical-device scores are not established in this documentation pass. No new screenshots or recordings were inspected in this pass.
+
+## Priority review scope
+Roguelike extraction loop is the active quality program: see ROGUELIKE_AAA_ROADMAP.md. For every action independently inspect anticipation, main action, recovery, physical source, visual and audio evidence, cancel/reload, functional correctness and mobile performance. Whole-game regression gates remain mandatory. No N/A passes.

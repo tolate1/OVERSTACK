@@ -33,3 +33,6 @@ The owner audit suggests value-sensitive pressure without unfairly punishing val
 
 ## 4.71 extraction presentation
 Evacuation now has an in-world launch sequence with reduced-motion fallback. Existing economy unchanged: unbanked cargo does not carry over, even on successful evacuation; the screen now discloses that explicitly. Banking remaining cargo is still a separate unresolved economy decision. No HUD or biome art replacements.
+
+## 4.74 owner priority
+See ROGUELIKE_AAA_ROADMAP.md. Physical crate in the cleared arena, approach and proximity interaction, durable roll, hinge and sequential reveal. Current single item probability stays unchanged until multi-item manifests and economic effects are tested. No automatic remote opening after reward. Existing sale and banking rules preserved.

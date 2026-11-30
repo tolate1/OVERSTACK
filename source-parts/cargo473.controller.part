@@ -42,7 +42,8 @@ function openCargo(back=renderPauseMenu,lab=false){let c=lab?window.cargoLab465?
   const val=panel.querySelector('#cargoValue'),sum=c.items.reduce((n,p)=>n+p.value,0),used=c.items.reduce((n,p)=>n+p.w*p.h,0);
   if(val.dataset.value473!==String(sum)){val.dataset.value473=String(sum);val.textContent=sum+' ◈'}
   panel.querySelector('#cargoFill').style.width=used/30*100+'%';panel.querySelector('#cargoCount').textContent=used+' / 30';
-  panel.querySelector('#cargoOpen').disabled=!canOpen||c.opened.includes(room)||!!c.pending;
+  const physical=!lab&&S?.loot474?.room===room;panel.querySelector('#cargoOpen').disabled=!canOpen||physical||c.opened.includes(room)||!!c.pending;
+  if(physical&&!c.opened.includes(room))panel.querySelector('#cargoOpen').textContent='Контейнер на карте';
   const key=c.pending?JSON.stringify(c.pending):'';
   if(key!==pendingKey){
    pendingKey=key;pendingEl.replaceChildren();

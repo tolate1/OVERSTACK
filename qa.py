@@ -26,7 +26,7 @@ def ready(page, name='OVERSTACK.html'):
     page.wait_for_function('window.__test && dnaGrounds.every(i=>i.complete&&i.naturalWidth)&&Object.values(renderedActors).every(i=>i.complete&&i.naturalWidth)', timeout=30000)
     page.evaluate('document.fonts.ready')
     if name == 'OVERSTACK.html':
-        page.wait_for_function("typeof __test.tradeThreat468==='function'&&typeof __test.startPerf468==='function'&&typeof __test.tradeApproach469==='function'&&typeof __test.transfer470==='function'&&typeof __test.evac471==='function'&&typeof __test.stability473==='function'", timeout=5000)
+        page.wait_for_function("typeof __test.tradeThreat468==='function'&&typeof __test.startPerf468==='function'&&typeof __test.tradeApproach469==='function'&&typeof __test.transfer470==='function'&&typeof __test.evac471==='function'&&typeof __test.stability473==='function'&&typeof __test.worldLoot474==='function'", timeout=5000)
 
 def shot(page, name):
     page.screenshot(path=str(folder / (name + '.png')), timeout=15000)
@@ -790,7 +790,7 @@ def cargo_stability_473(page, ctx, size):
     page.click('#cargoAccept')
     assert page.evaluate('JSON.stringify(S.cargo465)')==before
     assert 'Не удалось сохранить' in page.locator('#cargoStatus').inner_text()
-    page.evaluate('Storage.prototype.setItem=window.originalSet473')
+    page.evaluate('()=>{Storage.prototype.setItem=window.originalSet473}')
     page.click('#cargoAccept')
     assert page.evaluate('S.cargo465.items.length===3&&!S.cargo465.pending')
     assert page.evaluate('window.stableNode473===document.querySelector("[data-id=stable-a]")')
@@ -825,19 +825,46 @@ def trade_write_failure_473(page, ctx, size):
     page.click('#tradeGo')
     assert page.locator('#tradeSaveError473').is_visible()
     assert page.evaluate("S.phase==='exit'&&!S.sale466&&S.cargo465.items.length===1&&meta466().credits===0")
-    page.evaluate('Storage.prototype.setItem=window.originalSet473')
+    page.evaluate('()=>{Storage.prototype.setItem=window.originalSet473}')
     page.click('#tradeGo')
     page.wait_for_function('S.sale466?.active')
     assert page.evaluate("JSON.parse(localStorage.getItem(STORE+'.previous473')).state.sale466.id===S.sale466.id")
     page.evaluate("""()=>{S.sale466.transfer470.complete=true;S.sale466.transfer470.held=S.sale466.transfer470.required;S.enemies=[];window.originalSet473=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k===META466)throw new DOMException('QA quota','QuotaExceededError');return originalSet473.call(this,k,v)};clear()}""")
     assert page.locator('#retrySale473').is_visible()
     assert page.evaluate("S.phase==='pause'&&S.sale466.active&&S.cargo465.items.length===1&&meta466().credits===0")
-    page.evaluate('Storage.prototype.setItem=window.originalSet473')
+    page.evaluate('()=>{Storage.prototype.setItem=window.originalSet473}')
     page.click('#retrySale473')
     assert page.evaluate("S.sale466.done&&S.cargo465.items.length===0&&meta466().credits===3000")
     shot(page,'trade-write-retry-473')
     page.evaluate("localStorage.setItem(META466,'{bad');")
     assert page.evaluate('meta466().credits===3000')
+
+def world_loot_474(page, ctx, size):
+    # Controlled post-combat fixture; genuine normal reward handler creates the crate.
+    page.evaluate("__test.reset(47401);__test.clear();__test.debugOff();take(S.offered[0])")
+    page.wait_for_function("__test.worldLoot474().state!==null")
+    assert page.locator('.worldLoot474').is_visible()
+    assert not page.locator('#cargoGrid').count()
+    start=page.evaluate("({x:S.x,y:S.y,loot:__test.worldLoot474().state,rng:lootState})")
+    shot(page,'world-crate-discovery-'+str(size[0]))
+    page.locator('.worldLoot474').click()
+    page.wait_for_function('__test.worldLoot474().near&&!__test.worldLoot474().flight',timeout=5000)
+    assert page.evaluate("Math.hypot(S.x-"+str(start['x'])+",S.y-"+str(start['y'])+")>10")
+    shot(page,'world-crate-arrival-'+str(size[0]))
+    page.locator('.worldLoot474').click()
+    page.wait_for_function('S.cargo465.pending!==null&&S.cargo465.opened.includes(S.room)')
+    assert page.evaluate('lootState')==start['rng']
+    page.locator('#cargoAccept').wait_for(timeout=5000)
+    shot(page,'world-crate-reveal-'+str(size[0]))
+    page.locator('#cargoAccept').click()
+    assert page.evaluate('S.cargo465.items.length===1&&!S.cargo465.pending')
+    value=page.evaluate('JSON.stringify(S.cargo465)')
+    page.click('#cargoBack')
+    assert not page.locator('.worldLoot474').is_visible()
+    page.reload(wait_until='load');page.wait_for_function('window.__test')
+    page.evaluate('restore();openCargo()')
+    assert page.evaluate('JSON.stringify(S.cargo465)')==value
+    assert page.locator('#cargoOpen').is_disabled()
 
 def lab_meta(page, ctx, size):
     page.goto(url+'/Component_Lab_4.67.html',wait_until='load',timeout=45000)
@@ -854,7 +881,7 @@ def check(browser, fn, size):
     options = {'viewport':{'width':size[0],'height':size[1]},'device_scale_factor':1}
     if fn.__name__ == 'trade_touch_tap':
         options['has_touch']=True
-    recording = size == (390,844) and fn.__name__ in ('home','cargo','trade','garage','pickup_rearrange','pickup_fragmentation','trade_vfx_capture','natural_combat_capture','evacuation_471')
+    recording = size == (390,844) and fn.__name__ in ('home','cargo','trade','garage','pickup_rearrange','pickup_fragmentation','trade_vfx_capture','natural_combat_capture','evacuation_471','world_loot_474')
     if recording:
         options.update(record_video_dir=str(folder/'motion'),record_video_size={'width':390,'height':844})
     context = browser.new_context(**options)
@@ -895,7 +922,7 @@ try:
                 for fn in (home,combat,home_hulls):
                     report['cases'].append(check(browser,fn,size))
             for size in [(320,568),(390,844),(430,932)]:
-                for fn in (cargo,cargo_rarity,trade,garage,pickup_overflow_retry,cargo_stability_473,cargo_repeat_473):
+                for fn in (cargo,cargo_rarity,trade,garage,pickup_overflow_retry,cargo_stability_473,cargo_repeat_473,world_loot_474):
                     report['cases'].append(check(browser,fn,size))
             for fn in (lab_cargo,reduced_cargo,packing_stress,cargo_cancel,cargo_audio,trade_gestures,trade_touch_tap,catalog_identity,pickup_fragmentation,sale_navigation,pickup_rearrange,pickup_budget,sale_persistence,trade_scaling,trade_vfx_capture,natural_combat_capture,audio_live,performance_probe,trade_transfer_restore,lab_meta,evacuation_471,weapon_vfx_472,expedition_policy_472,trade_write_failure_473):
                 report['cases'].append(check(browser,fn,(390,844)))

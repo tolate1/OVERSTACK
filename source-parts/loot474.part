@@ -1,0 +1,101 @@
+<style id="loot474-style">
+.worldLoot474{position:absolute;z-index:12;transform:translate(-50%,-50%);min-width:100px;min-height:44px;padding:7px 12px;background:#172720ed;border:1px solid #a2b89e;border-radius:4px;color:#edf0e1;font:650 12px/1.2 system-ui;box-shadow:0 3px 12px #0007;white-space:nowrap;touch-action:manipulation}
+.worldLoot474[hidden]{display:none!important}.worldLoot474:disabled{opacity:.8}
+.worldLoot474 small{display:block;font:10px/1.4 system-ui;color:#b5c4b6;letter-spacing:.03em}
+.cargo467 .cargoReveal[data-revealing474="true"]>svg{filter:brightness(.08) drop-shadow(0 0 3px #bfccb9);opacity:.86;animation:none!important}
+.cargo467 .cargoReveal[data-revealing474="true"] .revealRarity,.cargo467 .cargoReveal[data-revealing474="true"]>span{visibility:hidden}
+.cargo467 .cargoReveal[data-revealing474="true"]>button{opacity:.4}
+.cargo467 .cargoReveal[data-revealing474="false"]>svg{animation:reveal474 .42s ease-out both}
+@keyframes reveal474{from{filter:brightness(.18);opacity:.6}to{filter:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){.cargo467 .cargoReveal[data-revealing474="false"]>svg{animation:none}}
+</style>
+<script id="loot474-script">
+(()=>{
+'use strict';
+let flight=null,opening=null,frame=0;
+const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+const button=document.createElement('button');button.type='button';button.className='worldLoot474';button.dataset.loot474='true';button.hidden=true;document.querySelector('#game').append(button);
+const active=()=>S?.phase==='exit'&&S.loot474?.room===S.room&&!feedPreviewDrawing;
+const state=()=>active()?S.loot474:null;
+const visible=()=>active()&&$('#modal').hidden&&!feedSettling;
+const near=z=>Math.hypot(S.x-z.x,S.y-z.y)<=43;
+function location474(){
+ const spots=[[W*.24,H*.28],[W*.76,H*.28],[W*.24,H*.62],[W*.76,H*.62],[W*.5,H*.23]];
+ const n=(Math.imul(seed^Math.imul(S.room,0x9e3779b9),0x85ebca6b)>>>0)%spots.length;
+ for(let i=0;i<spots.length;i++){const [x,y]=spots[(n+i)%spots.length];if(Math.hypot(S.x-x,S.y-y)>88)return {room:S.room,x,y}}
+ const [x,y]=spots[n];return {room:S.room,x,y}
+}
+window.startLoot474=()=>{
+ if(S?.phase!=='exit'||cargoState().opened.includes(S.room))return;
+ if(S.loot474?.room!==S.room)S.loot474=location474();
+ save();update()
+};
+function cargo(){if(!visible())return;const run=S;openCargo(()=>{if(S===run){modal(false);hud();update()}})}
+function reveal(){
+ if(!$('#cargoPending .cargoReveal')||reduced())return;
+ const card=$('#cargoPending .cargoReveal');card.dataset.revealing474='true';
+ for(const b of card.querySelectorAll('button'))b.disabled=true;
+ const stop=e=>{if(card.dataset.revealing474==='true'&&e.target.closest('button')){e.preventDefault();e.stopImmediatePropagation()}};
+ card.addEventListener('click',stop,true);
+ setTimeout(()=>{if(!card.isConnected)return;card.dataset.revealing474='false';for(const b of card.querySelectorAll('button'))b.disabled=false;card.removeEventListener('click',stop,true);window.cargoCue473?.('accept',cargoState().pending?.rarity||0)},420)
+}
+function update(){
+ if(!visible()){button.hidden=true;return}
+ const z=state(),c=cargoState(),spent=c.opened.includes(S.room)&&!c.pending;
+ button.hidden=spent;if(spent)return;
+ const currentFlight=flight?.run===S,currentOpen=opening?.run===S;
+ button.disabled=currentFlight||currentOpen;
+ const title=currentOpen?'Открытие…':currentFlight?'Подлетаю…':c.pending?'Разобрать груз':near(z)?'Открыть контейнер':'Подлететь к контейнеру';
+ const caption=currentOpen?'РАЗБЛОКИРОВКА':currentFlight?'СТЫКОВКА':c.pending?'СОДЕРЖИМОЕ':near(z)?'ЗАМОК ГОТОВ':'СИГНАЛ ДОБЫЧИ';
+ if(button.dataset.label!==title){button.dataset.label=title;button.textContent=title;const small=document.createElement('small');small.textContent=caption;button.append(small)}
+ const r=cv.getBoundingClientRect(),g=$('#game').getBoundingClientRect(),fit=dnaFit(r.width,r.height);
+ const left=r.left-g.left+fit.ox+z.x*fit.fit,top=r.top-g.top+fit.oy+(z.y+48)*fit.fit;
+ button.style.left=Math.max(72,Math.min(g.width-72,left))+'px';button.style.top=top+'px';
+}
+function arrive(run,z){if(S!==run||!visible()||state()!==z)return;save();flight=null;update()}
+function approach(z){
+ const run=S,x=S.x,y=S.y,dx=z.x-x,dy=z.y-y,len=Math.hypot(dx,dy)||1;
+ const tx=z.x-dx/len*32,ty=z.y-dy/len*32;
+ if(reduced()){S.x=tx;S.y=ty;arrive(run,z);return}
+ const token={run,z};flight=token;const at=performance.now(),duration=Math.max(420,Math.min(1150,(len-32)/Math.max(60,hero().speed)*1000));
+ update();
+ function move(now){if(flight!==token||S!==run||!visible()||state()!==z){if(flight===token)flight=null;return}
+ const t=Math.min(1,(now-at)/duration),f=t*t*(3-2*t);S.x=x+(tx-x)*f;S.y=y+(ty-y)*f;S.dx=dx/len;S.dy=dy/len;
+ if(t<1)requestAnimationFrame(move);else arrive(run,z)}
+ requestAnimationFrame(move)
+}
+function open(z){
+ const run=S,c=cargoState();
+ if(!near(z)||c.pending||c.opened.includes(S.room))return;
+ const oldOpened=c.opened,item=Cargo465.roll(seed,S.room);
+ if(!validCargo473(c.items,item,[...oldOpened,S.room]))return;
+ c.pending=item;c.opened=[...oldOpened,S.room];
+ if(!save()){c.pending=null;c.opened=oldOpened;button.textContent='Не сохранено · повторить';button.dataset.label='error';return}
+ mirrorRun473();window.cargoCue473?.('open');
+ if(reduced()){cargo();return}
+ const token={run,z};opening=token;frame=0;const at=performance.now();update();
+ function step(now){if(opening!==token||S!==run||!visible()||state()!==z){if(opening===token)opening=null;return}
+ const t=Math.min(1,(now-at)/1050);frame=Math.round(t*(window.crateFrames474.length-1));
+ if(t<1)requestAnimationFrame(step);else{opening=null;cargo();reveal();update()}}
+ requestAnimationFrame(step)
+}
+button.onclick=()=>{if(!visible()||flight?.run===S||opening?.run===S)return;const z=state(),c=cargoState();if(c.pending){cargo();return}if(c.opened.includes(S.room))return;if(!near(z))approach(z);else open(z)};
+const draw0=draw;draw=function(...a){
+ const result=draw0.apply(this,a);if(feedPreviewDrawing)return result;
+ const z=state();if(!z){button.hidden=true;return result}
+ const c=cargoState(),imgs=window.crateFrames474,index=opening?.run===S?frame:c.opened.includes(S.room)?imgs.length-1:0,img=imgs[index];
+ const fit=dnaFit(cv.width,cv.height);ctx.save();try{
+ ctx.setTransform(fit.fit,0,0,fit.fit,fit.ox,fit.oy);ctx.beginPath();ctx.rect(0,0,W,H);ctx.clip();
+ const x=z.x,y=z.y,opened=c.opened.includes(S.room),light=ctx.createRadialGradient(x,y,4,x,y,52);
+ light.addColorStop(0,opened?'#d4c48b33':'#a1d5ad30');light.addColorStop(1,'#0000');ctx.fillStyle=light;ctx.fillRect(x-52,y-52,104,104);
+ ctx.fillStyle='#07100e99';ctx.beginPath();ctx.ellipse(x,y+15,30,9,0,0,TAU);ctx.fill();
+ if(img?.complete&&img.naturalWidth)ctx.drawImage(img,x-47,y-55,94,94);
+ if(!opened||opening?.run===S){ctx.strokeStyle='#c5d2ae88';ctx.lineWidth=1;ctx.beginPath();ctx.arc(x,y,43,0,TAU);ctx.stroke()}
+ if(opening?.run===S&&frame>4&&!reduced()){const f=frame/(imgs.length-1);ctx.globalCompositeOperation='screen';for(let i=0;i<8;i++){const age=(f+i/8)%1;ctx.globalAlpha=(1-age)*.65;ctx.fillStyle='#dce8c6';ctx.fillRect(x+(i%4-1.5)*8*age,y-6-age*26,1.4,2)}}
+ }finally{ctx.restore()}update();return result
+};
+const next0=next;next=function(...a){if(flight?.run===S||opening?.run===S)return;return next0.apply(this,a)};
+const advance0=advanceFeed;advanceFeed=function(...a){if(flight?.run===S||opening?.run===S)return;return advance0.apply(this,a)};
+__test.worldLoot474=()=>({state:state()?{...state()}:null,near:state()?near(state()):false,flight:flight?.run===S,opening:opening?.run===S});
+})();
+</script>
