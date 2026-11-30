@@ -2,3 +2,6 @@ OVERSTACK.html
 baseline.html
 qa-results/
 __pycache__/
+.overstack-bake-cache/
+build-metrics.json
+browser-inputs.sha256

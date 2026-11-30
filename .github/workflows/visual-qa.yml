@@ -10,7 +10,49 @@ concurrency:
   group: visual-qa-${{ github.ref }}
   cancel-in-progress: false
 jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        id: python
+        with:
+          python-version: '3.12'
+      - name: Parse Python build and QA sources
+        run: python -m py_compile assemble.py qa.py syntax_check.py art/*.py
+      - name: Verify cache validation on synthetic assets
+        run: python -m art.bake_cache488
+      - uses: actions/cache@v4
+        with:
+          path: .overstack-bake-cache
+          key: salvage-v1-${{ runner.os }}-${{ runner.arch }}-ubuntu24-${{ steps.python.outputs.python-version }}-${{ hashFiles('art/*.py') }}
+      - name: Verify and assemble original source
+        env:
+          OVERSTACK_BAKE_WORKERS: '2'
+          OVERSTACK_BAKE_CACHE: .overstack-bake-cache
+        run: python -u assemble.py
+      - name: Parse candidate and baseline JavaScript
+        run: python syntax_check.py
+      - name: Seal exact browser inputs
+        run: sha256sum OVERSTACK.html baseline.html Component_Lab_4.67.html build-metrics.json > browser-inputs.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: source-snapshot
+          path: |
+            OVERSTACK.html
+            baseline.html
+            Component_Lab_4.67.html
+            source-parts/manifest.json
+            build-metrics.json
+            browser-inputs.sha256
+            docs/
+            assets/audio/
+            art/
+          if-no-files-found: error
+          retention-days: 30
   browser:
+    needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
@@ -22,14 +64,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Parse Python build and QA sources
-        run: python -m py_compile assemble.py qa.py syntax_check.py art/*.py
-      - name: Verify and assemble original source
-        env:
-          OVERSTACK_BAKE_WORKERS: '2'
-        run: python -u assemble.py
-      - name: Parse candidate and baseline JavaScript
-        run: python syntax_check.py
+      - uses: actions/download-artifact@v4
+        with:
+          name: source-snapshot
+          path: .
+      - name: Verify identical assembled browser inputs
+        run: |
+          sha256sum -c browser-inputs.sha256
+          python syntax_check.py
       - name: Install pinned Playwright
         run: pip install -r requirements.txt
       - name: Install browser and OS dependencies
@@ -51,19 +93,3 @@ jobs:
           path: qa-results/
           if-no-files-found: warn
           retention-days: 14
-      - name: Save assembled game for reproducible handoff
-        if: matrix.browser == 'firefox' && always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: source-snapshot
-          path: |
-            OVERSTACK.html
-            baseline.html
-            Component_Lab_4.67.html
-            source-parts/manifest.json
-            build-metrics.json
-            docs/
-            assets/audio/
-            art/
-          if-no-files-found: warn
-          retention-days: 30
