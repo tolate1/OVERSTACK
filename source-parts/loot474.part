@@ -207,21 +207,32 @@ function open(z){
  if(!validCargo473(c.items,item,[...oldOpened,S.room]))return;
  Object.assign(z,manifest);c.pending=item;c.opened=[...oldOpened,S.room];
  if(!save()){c.pending=null;c.opened=oldOpened;for(const k of ['budget','contents','cursor','outcomes'])delete z[k];saveFailure={run,z};update();return}
- saveFailure=null;mirrorRun473();window.cargoCue473?.('open');
- if(reduced()){cargo();return}
- const token={run,z,frames:null};opening=token;frame=0;update();
+ saveFailure=null;mirrorRun473();
+ if(reduced()){window.cargoCue473?.('seat486');cargo();return}
+ const token={run,z,frames:null,soundPhase:-1};opening=token;frame=0;update();
  const loaded=window.crateOpening483?.(z);
  // The manifest is already durable. Hold the closed pose while decoding.
  // If a supported sequence fails/timeout, finish safely without an empty
  // hinge animation. A skip, pause or old run may not restart this token.
  function start(ok){
   if(opening!==token||S!==run||!visible()||state()!==z){if(opening===token)opening=null;return}
-  if(reduced()||!ok){finishOpening(token);return}
+  if(reduced()||!ok){window.cargoCue473?.('seat486');finishOpening(token);return}
   token.frames=loaded?.sequence||window.crateFrames474;
+  // Only live token transitions emit audio. No independent scheduled callbacks.
+  function phaseSound486(i){
+   const phase=i>=15?2:i>=4?1:0;
+   if(phase<=token.soundPhase)return;
+   token.soundPhase=phase;
+   window.cargoCue473?.(['latch486','hinge486','seat486'][phase]);
+  }
+  phaseSound486(0);
   const at=performance.now();
   function step(now){
    if(opening!==token||S!==run||!visible()||state()!==z){if(opening===token)opening=null;return}
+   if(reduced()){finishOpening(token);return}
    const t=Math.min(1,(now-at)/1050);frame=Math.round(t*(token.frames.length-1));
+   // If rendering stalls, play only the current phase, never a burst of past cues.
+   phaseSound486(frame);
    if(t<1)requestAnimationFrame(step);else finishOpening(token)
   }
   requestAnimationFrame(step)

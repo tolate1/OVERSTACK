@@ -49,7 +49,7 @@
     ]
   },
   "cargo467.patch.html": {
-    "sha256": "07a097bf6224fe5da6748d535ffda41bd05ed0b8bacfd6ef803c471db538a344",
+    "sha256": "8a907fc26691b7170fa461bf6a3a53737c1cdc66a2cade2c18ff9189d3221b73",
     "parts": [
       "source-parts/cargo467.patch.part"
     ]
@@ -103,7 +103,7 @@
     ]
   },
   "loot474.html": {
-    "sha256": "17c456c633ed3ffb90b311d75c0ad8a688228ed17f791d4c5c7df943dc5ce430",
+    "sha256": "98e501df77bc5e82e17723471abbe6bc9ea7cabad59b4741ff73fef5c2eedb3b",
     "parts": [
       "source-parts/loot474.part"
     ]

@@ -389,7 +389,7 @@ def cargo_cancel(page, ctx, size):
 
 def cargo_audio(page, ctx, size):
     stats = page.evaluate('window.__test.cargoAudio467()')
-    assert len(stats)==14
+    assert len(stats)==17
     (folder/'audio').mkdir(exist_ok=True)
     for name, value in stats.items():
         pcm=base64.b64decode(value.pop('pcm16'))
@@ -403,7 +403,8 @@ def cargo_audio(page, ctx, size):
         assert value['tail'] < 0.0001, (name,value)
         assert 0 < value['duration'] < 0.8, (name,value)
     assert stats['accept-0']['weighted'] != stats['accept-3']['weighted']
-    assert len(set(round(v['weighted'],5) for v in stats.values()))==14
+    assert len(set(round(v['weighted'],5) for v in stats.values()))==17
+    assert all(stats[k+'-0']['duration']<.3 for k in ('latch486','hinge486','seat486'))
     assert len({round(stats[f'reveal-{t}']['duration'],3) for t in range(4)})==4
     (folder/'cargo-audio.json').write_text(json.dumps(stats,indent=2),encoding='utf-8')
 
@@ -1300,6 +1301,9 @@ def physical_crate_contents_482(page, ctx, size):
 def loaded_hinge_483(page, ctx, size):
     # Real opening, not a mock. Inspect exact decoded sequence and runtime pose.
     page.evaluate("__test.reset(47533);__test.clear();__test.debugOff();take(S.offered[0])")
+    page.evaluate("""()=>{window.qaCues486=[];const original=window.cargoCue473;
+      window.cargoCue473=(kind,tier)=>{if(kind.endsWith('486')){const t=__test.worldLoot474();
+        qaCues486.push({kind,frame:t.openingFrame,loaded:t.openingLoaded})}return original(kind,tier)}}""")
     p=page.locator('.worldLoot474')
     if not page.evaluate('__test.worldLoot474().near'):
         p.click()
@@ -1314,6 +1318,10 @@ def loaded_hinge_483(page, ctx, size):
     page.locator('.lootTrayLabel475 > img').evaluate("img=>img.decode()")
     page.wait_for_function("""()=>[...document.querySelectorAll('.lootSlot475 svg,.cargoReveal > svg')].every(e=>e.getAnimations().every(a=>a.playState!=='running'&&a.playState!=='pending'))""")
     shot(page,'loaded-hinge-final-483')
+    cues=page.evaluate('qaCues486')
+    assert [c['kind'] for c in cues]==['latch486','hinge486','seat486'], cues
+    assert cues[0]['frame']==0 and 4<=cues[1]['frame']<15 and 15<=cues[2]['frame']<=17, cues
+    assert all(c['loaded'] for c in cues)
     # Every supported opening reuses its final occupancy sprite and contains
     # thirteen distinct authored intermediate frames. Only decode this sequence.
     assert page.evaluate("""async()=>{
@@ -1324,7 +1332,7 @@ def loaded_hinge_483(page, ctx, size):
     }""")
     assert page.evaluate("S.loot474.cursor===0&&S.cargo465.opened.filter(r=>r===S.room).length===1")
     # Explicit skip remains valid even while decoded assets are being prepared.
-    page.evaluate("__test.reset(47533);__test.clear();__test.debugOff();take(S.offered[0])")
+    page.evaluate("qaCues486.length=0;__test.reset(47533);__test.clear();__test.debugOff();take(S.offered[0])")
     p=page.locator('.worldLoot474')
     if not page.evaluate('__test.worldLoot474().near'):
         p.click()
@@ -1333,6 +1341,8 @@ def loaded_hinge_483(page, ctx, size):
     page.locator('.lootTray475').wait_for()
     page.wait_for_function("document.querySelectorAll('.lootSlot475[data-state=hidden]').length===0")
     assert page.evaluate("!__test.worldLoot474().opening&&S.loot474.cursor===0&&validSave(read(STORE))")
+    page.wait_for_timeout(1100)
+    assert page.evaluate("qaCues486.length===0"), page.evaluate('qaCues486')
 
 def crate_scene_485(page, ctx, size):
     # Physical occupancy must be present even before slot identification.

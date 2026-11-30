@@ -295,6 +295,11 @@ const cargoVoices467={
  rotate:[[0,.055,290,180,.023,'triangle'],[.058,.044,480,260,.015,'sine']],
  discard:[[0,.14,180,60,.033,'triangle'],[.025,.075,540,160,.012,'sine']],
  open:[[0,.13,135,72,.047,'triangle'],[.065,.07,720,360,.017,'triangle'],[.15,.22,95,58,.039,'sine'],[.36,.12,480,240,.014,'triangle']],
+ // Phase-local mechanical cues: two latch contacts, damped hinge motor, final seating.
+ // Short envelopes, no delayed sample queue or additional randomness.
+ latch486:[[0,.042,770,330,.026,'triangle'],[.003,.063,184,98,.040,'triangle'],[.057,.043,590,240,.017,'triangle'],[.061,.058,210,112,.027,'sine']],
+ hinge486:[[0,.18,116,152,.025,'triangle'],[.015,.22,231,183,.012,'triangle'],[.04,.095,390,270,.010,'sine'],[.135,.10,148,82,.016,'sine']],
+ seat486:[[0,.11,143,61,.047,'triangle'],[.004,.055,510,195,.019,'triangle'],[.018,.075,88,56,.026,'sine']],
  accept:[[0,.09,200,112,.039,'triangle'],[.055,.16,420,520,.023,'sine'],[.11,.16,630,740,.017,'sine']],
  reject:[[0,.085,250,104,.024,'triangle'],[.045,.055,520,180,.009,'sine']]
 };
