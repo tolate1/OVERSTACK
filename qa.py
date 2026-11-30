@@ -289,7 +289,8 @@ def garage(page, ctx, size):
     shot(page, f'garage-{size[0]}')
     motion_hold(page,size,'garage-equipped')
     page.locator('.weaponBench467 button').click()
-    page.wait_for_timeout(520)
+    # Video captures motion at 390; other sizes capture the settled state.
+    page.wait_for_timeout(520 if size==(390,844) else 1300)
     shot(page,f'garage-weapon-demo-{size[0]}')
     page.locator('.weaponBench467 button').click()
     motion_hold(page,size,'garage-preview',ms=800)
