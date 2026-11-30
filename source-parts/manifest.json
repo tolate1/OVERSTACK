@@ -59,5 +59,11 @@
     "parts": [
       "source-parts/extraction467.scene.part"
     ]
+  },
+  "extraction468.polish.html": {
+    "sha256": "23b09838f6c1929dd8e5f191c748121c9bb65853320be1e92fa0812b6d2b7f73",
+    "parts": [
+      "source-parts/extraction468.polish.part"
+    ]
   }
 }
