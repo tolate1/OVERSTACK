@@ -103,6 +103,30 @@
 .cargo467 .cargoInspect .inspectArt{background:radial-gradient(ellipse at 50% 64%,color-mix(in srgb,var(--inspect-rare,#a8b1aa),transparent 62%),transparent 74%)}
 @media(prefers-reduced-motion:reduce){.cargo467 #cargoGrid .cargoItem[data-arrival="true"]>svg{animation:none!important}}
 
+
+/* Reviewer pass: readable physical objects, compact spent crate, distinct states. */
+.cargo467.cargo-spent .cargoCrate{min-height:54px;height:54px;grid-template-columns:64px minmax(0,1fr);margin:7px 0 10px;padding:3px 8px;align-items:center}
+.cargo467.cargo-spent .crate465{width:60px;height:48px;aspect-ratio:auto}
+.cargo467.cargo-spent .crate-copy{display:flex;align-items:center;justify-content:space-between;gap:7px}
+.cargo467.cargo-spent .crate-copy>span{font-size:10px;letter-spacing:.04em}
+.cargo467.cargo-spent #cargoOpen{min-height:36px;font-size:10px;background:none;border-color:transparent;padding:4px;opacity:.66}
+.cargo467.cargo-spent .cargoInspect{margin-top:8px}
+.cargo467 #cargoGrid .cargoItem:after{display:none}
+.cargo467 #cargoGrid .cargoItem .cargoTier{position:absolute;z-index:2;left:3px;top:3px;font-size:9px;line-height:13px;font-weight:750;color:var(--rare);text-shadow:0 1px 2px #000;background:#101718d9;border-radius:2px;padding:0 3px}
+.cargo467 #cargoGrid .cargoItem small{font-size:10px;line-height:13px;bottom:2px;right:3px;background:#111719d9;border-radius:2px;padding:0 2px;font-variant-numeric:tabular-nums}
+.cargo467 #cargoGrid .cargoItem[data-art="rod"] svg{inset:15px 3px 15px;height:calc(100% - 30px)}
+.cargo467 #cargoGrid .cargoItem.chosen:not(.held){outline:2px solid #dfe5d6;outline-offset:-2px}
+.cargo467 #cargoGrid .cargoItem.held{outline:2px solid #e8eedf;outline-offset:-2px;box-shadow:0 12px 20px #000c;scale:1.04}
+.cargo467 #cargoGrid .cargoItem[data-repack]:not(.held){outline:1px dashed #cbd9c4;outline-offset:-3px}
+.cargo467 .cargoReveal>svg{animation-delay:.19s}
+.cargo467 .cargoReveal:before{animation-delay:.12s}
+#tradeGo{position:relative;display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:48px;white-space:nowrap;touch-action:none;overflow:hidden}
+#tradeGo>span{position:relative;z-index:1}
+#tradeGo:before{content:"";position:absolute;inset:0;transform-origin:left;transform:scaleX(var(--swipe-progress,0));background:#a3bc9333;pointer-events:none}
+#tradeGo .tradeSwipe467{font-size:21px;line-height:1;flex:none}
+@media(max-width:350px){.cargo467.cargo-spent .crate-copy>span{font-size:9px}.cargo467 #cargoGrid .cargoItem .cargoTier{font-size:8px;padding:0 2px;left:2px;top:2px}.cargo467 #cargoGrid .cargoItem small{font-size:9px;right:2px;bottom:1px}}
+@media(prefers-reduced-motion:reduce){.cargo467 .cargoReveal>svg,.cargo467 .cargoReveal:before{animation:none!important}}
+
 </style>
 <script id="cargo467-script">
 (()=>{
@@ -184,20 +208,21 @@ __test.cargoAudio467=async()=>{
   const ctx=new C(1,32000,32000);const duration=synthCargo467(ctx,ctx.destination,kind,tier,.01);const buffer=await ctx.startRendering(),data=buffer.getChannelData(0);
   let peak=0,energy=0,tail=0,weighted=0;
   for(let i=0;i<data.length;i++){const a=Math.abs(data[i]);peak=Math.max(peak,a);energy+=a*a;weighted+=a*i;if(i>data.length*.9)tail=Math.max(tail,a)}
-  out[kind+'-'+tier]={peak,rms:Math.sqrt(energy/data.length),tail,weighted,duration};
+  const pcm=new Uint8Array(data.length*2),view=new DataView(pcm.buffer);for(let i=0;i<data.length;i++)view.setInt16(i*2,Math.round(Math.max(-1,Math.min(1,data[i]))*32767),true);let raw='';for(let i=0;i<pcm.length;i+=4096)raw+=String.fromCharCode(...pcm.subarray(i,i+4096));
+  out[kind+'-'+tier]={peak,rms:Math.sqrt(energy/data.length),tail,weighted,duration,pcm16:btoa(raw),sampleRate:buffer.sampleRate};
  }
  return out;
 };
 
 let serial=0;
-const originalArt=cargoArt, originalOpen=openCargo;
+const originalArt=cargoArt, originalOpen=openCargo, originalTrade=trade466;
 function art(p){
  const id='loot467-'+(++serial), metal='url(#'+id+'m)',dark='url(#'+id+'d)', glass='url(#'+id+'g)';
  const defs='<defs><linearGradient id="'+id+'m" x2=".8" y2="1"><stop stop-color="#b6b9b1"/><stop offset=".34" stop-color="#737e7b"/><stop offset=".65" stop-color="#3e494a"/><stop offset="1" stop-color="#222b2e"/></linearGradient><linearGradient id="'+id+'d" x2="0" y2="1"><stop stop-color="#424e4b"/><stop offset="1" stop-color="#151e21"/></linearGradient><radialGradient id="'+id+'g" cx=".35" cy=".28"><stop stop-color="#bdc9c4"/><stop offset=".25" stop-color="#607b79"/><stop offset=".58" stop-color="#293c42"/><stop offset="1" stop-color="#10181e"/></radialGradient></defs>';
  let shape='',view='0 0 100 80',transform='';
  const screw=(x,y)=>'<circle cx="'+x+'" cy="'+y+'" r="2.4" fill="#222b2c" stroke="#969c94" stroke-width=".7"/><path d="M'+(x-1.4)+' '+y+'h2.8" stroke="#b1b5ab" stroke-width=".7"/>';
  if(p.art==='chip'){
- if(p.w*p.h===4){shape='<path d="M12 19 70 11 89 26 89 62 32 72 12 55Z" fill="#101819"/><path d="M12 19 70 11 89 26 31 35Z" fill="'+metal+'" stroke="#b1b5ad"/><path d="M31 35 89 26 89 62 32 72Z" fill="'+dark+'" stroke="#79847c"/><path d="M17 25 26 37 26 60 17 51Z" fill="#4a5552"/><path d="M38 40 77 34 77 55 38 62Z" fill="#192426" stroke="#65736f"/>'+[0,1,2,3,4].map(i=>'<path d="M'+(42+i*7)+' '+(41-i)+'v16" stroke="#899891" stroke-width="3"/>').join('')+screw(35,38)+screw(84,58)+'<path d="M24 18 62 13 73 20 34 26Z" fill="#424d47"/>'}
+ if(p.name==='Блок питания'||p.w*p.h===4){shape='<path d="M11 28 49 9 91 25 91 58 54 77 11 59Z" fill="#192521" stroke="#718278"/><path d="M11 28 49 9 91 25 54 44Z" fill="'+metal+'" stroke="#b6beb1"/><path d="M11 28 54 44 54 77 11 59Z" fill="'+dark+'" stroke="#9ca69a"/><path d="M54 44 91 25 91 58 54 77Z" fill="#48564e" stroke="#8a9b8c"/><path d="M17 33 49 45 49 67 17 55Z" fill="#111e19" stroke="#697c6e"/><ellipse cx="33" cy="50" rx="12" ry="13" transform="rotate(-20 33 50)" fill="#253b31" stroke="#acb6a8" stroke-width="2"/><path d="M25 42q11 0 15 13M23 51q9-8 20-5M33 37v26" stroke="#91a193" stroke-width="1.2"/><ellipse cx="33" cy="50" rx="3" ry="3" fill="#bac5b5"/><path d="M60 44 85 31 85 48 60 61Z" fill="#18251e" stroke="#7e8f80"/>'+Array.from({length:5},(_,i)=>'<path d="M'+(63+i*4)+' '+(44-i*2)+'v11" stroke="#819486" stroke-width="2"/>').join('')+'<path d="M25 27 49 15 75 25 51 37Z" fill="#27382f" stroke="#a9b6a6"/><path d="M33 27 49 19 63 25 48 33Z" fill="#b5ac8d"/><path d="M61 65 72 59v8l-11 6Z" fill="#121d18" stroke="#a6b1a3"/><path d="M64 65v4m4-6v4" stroke="#d7bb88" stroke-width="1.5"/>'+screw(16,31)+screw(50,72)+screw(86,55)}
  else{shape='<path d="M9 29 66 13 91 30 91 47 34 65 9 48Z" fill="#172223" stroke="#64736c"/><path d="M9 29 66 13 91 30 34 48Z" fill="#536758" stroke="#a2ad96"/><path d="M29 28 62 19 76 29 42 39Z" fill="#a0a494" stroke="#c3c4b8"/><path d="M33 29 61 22 70 29 42 36Z" fill="#1e2929"/>'+Array.from({length:6},(_,i)=>'<path d="M'+(13+i*3)+' '+(33+i*2)+'v8l-4 1" stroke="#b2a581" stroke-width="2"/>').join('')+Array.from({length:7},(_,i)=>'<path d="M'+(38+i*7)+' '+(49-i*2.1)+'v6" stroke="#b8ab85" stroke-width="2.5"/>').join('')+screw(14,29)+screw(84,30)}
  } else if(p.art==='servo'){
  if(p.w*p.h===1){shape='<ellipse cx="50" cy="61" rx="33" ry="12" fill="#080d0e"/><path d="M20 34v18c0 25 60 25 60 0V34" fill="'+dark+'" stroke="#79837d"/><ellipse cx="50" cy="34" rx="30" ry="23" fill="'+metal+'" stroke="#c5c6b8"/><ellipse cx="50" cy="34" rx="20" ry="15" fill="#111a1b" stroke="#a0a79b" stroke-width="2"/>'+Array.from({length:8},(_,i)=>'<circle cx="'+(50+24*Math.cos(i*Math.PI/4))+'" cy="'+(34+18*Math.sin(i*Math.PI/4))+'" r="2.1" fill="#243333" stroke="#b4b8ac" stroke-width=".5"/>').join('')}
@@ -238,10 +263,10 @@ function decorate(lab=false){
  function sync(){
   const chosen=grid.querySelector('.chosen'),p=state.items.find(i=>i.id===chosen?.dataset.id);inspected=p||null;
   rotate.disabled=!p;drop.disabled=!p;if(trade)trade.disabled=!state.items.length||!!state.pending;
-  for(const item of grid.children){const entry=state.items.find(i=>i.id===item.dataset.id);if(entry)item.dataset.rarity=String(entry.rarity);if(item.dataset.id===arrivalId)item.dataset.arrival='true'}
+  for(const item of grid.children){const entry=state.items.find(i=>i.id===item.dataset.id);if(entry){item.dataset.rarity=String(entry.rarity);item.dataset.art=entry.art;item.dataset.tier=['I','II','III','IV'][entry.rarity];item.setAttribute('aria-label',entry.name+', '+names[entry.rarity]+', '+entry.value);if(!item.querySelector('.cargoTier')){const mark=document.createElement('span');mark.className='cargoTier';mark.textContent=item.dataset.tier;mark.setAttribute('aria-hidden','true');item.append(mark)}}if(item.dataset.id===arrivalId)item.dataset.arrival='true'}
   arrivalId=null;
   const isOpen=!!state.pending||(!lab&&state.opened.includes(S.room));el.classList.toggle('opened',isOpen);updateCrate(isOpen);
-  panel.classList.toggle('cargo-pending',!!state.pending);panel.classList.toggle('cargo-has-selection',!!p);
+  panel.classList.toggle('cargo-pending',!!state.pending);panel.classList.toggle('cargo-spent',isOpen&&!state.pending);panel.classList.toggle('cargo-has-selection',!!p);
   const labelText=state.pending?'НАЙДЕН ПРЕДМЕТ':isOpen?'ГРУЗ ИЗВЛЕЧЁН':'ГРУЗОВОЙ МОДУЛЬ';
   if(label.textContent!==labelText)label.textContent=labelText;
   const buttonText=isOpen?'Контейнер открыт':'Открыть контейнер';
@@ -286,5 +311,17 @@ function decorate(lab=false){
 
 }
 openCargo=function(...args){const result=originalOpen.apply(this,args);decorate(args[1]===true);return result};
+trade466=function(...args){
+ const result=originalTrade.apply(this,args),button=document.querySelector('#tradeGo');if(!button)return result;
+ const go=button.onclick;let grip=null,suppress=false;
+ button.innerHTML='<span>Вступить в бой</span><span class="tradeSwipe467" aria-hidden="true">→</span>';button.setAttribute('aria-label','Свайп вправо или нажатие: вступить в бой');
+ button.onpointerdown=e=>{if(e.button!==0||!e.isPrimary)return;grip={id:e.pointerId,x:e.clientX,y:e.clientY};suppress=false;button.setPointerCapture(e.pointerId)};
+ button.onpointermove=e=>{if(!grip||e.pointerId!==grip.id)return;const dx=e.clientX-grip.x,dy=e.clientY-grip.y;if(Math.hypot(dx,dy)>8)suppress=true;button.style.setProperty('--swipe-progress',Math.max(0,Math.min(1,dx/70)))};
+ button.onpointerup=e=>{if(!grip||e.pointerId!==grip.id)return;const dx=e.clientX-grip.x,dy=e.clientY-grip.y;grip=null;button.style.removeProperty('--swipe-progress');if(dx>45&&dx>Math.abs(dy)*1.5){suppress=true;go()}else if(Math.hypot(dx,dy)>8)suppress=true};
+ button.onpointercancel=()=>{grip=null;suppress=true;button.style.removeProperty('--swipe-progress')};
+ button.onlostpointercapture=()=>{if(grip){grip=null;suppress=true;button.style.removeProperty('--swipe-progress')}};
+ button.onclick=e=>{if(e.detail!==0&&suppress){suppress=false;return}go()};
+ return result;
+};
 })();
 </script>

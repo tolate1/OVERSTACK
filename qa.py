@@ -1,4 +1,4 @@
-import argparse, base64, json, threading, traceback, time
+import argparse, base64, json, threading, traceback, time, wave
 from PIL import Image, ImageChops
 from pathlib import Path
 from functools import partial
@@ -22,6 +22,14 @@ def ready(page, name='OVERSTACK.html'):
 
 def shot(page, name):
     page.screenshot(path=str(folder / (name + '.png')), timeout=15000)
+
+def motion_hold(page, size, label, ms=1000):
+    if size != (390,844):
+        return
+    marks = page.evaluate("""label => {window.__qaMarks ??= [];window.__qaMarks.push({label,ms:performance.now()});return window.__qaMarks}""",label)
+    (folder/'motion').mkdir(exist_ok=True)
+    (folder/'motion'/f'{label}.json').write_text(json.dumps(marks,indent=2),encoding='utf-8')
+    page.wait_for_timeout(ms)
 
 def home(page, ctx, size):
     assert page.get_by_role('heading', name='OVERSTACK', exact=True).is_visible()
@@ -90,6 +98,7 @@ def cargo(page, ctx, size):
     assert page.locator('.crate465').get_attribute('data-motion') == 'closed'
     closed_pose = page.locator('.crate-lid-real').get_attribute('transform')
     shot(page, f'crate-closed-{size[0]}')
+    motion_hold(page,size,'crate-before')
     page.click('#cargoOpen')
     assert page.locator('.crate465.opened').count()==1
     shot(page, f'crate-open-early-{size[0]}')
@@ -102,10 +111,14 @@ def cargo(page, ctx, size):
         box = page.locator(control).bounding_box()
         assert box and box['y'] >= 0 and box['y'] + box['height'] <= size[1] + 1, (control, box, size)
     shot(page, f'crate-open-{size[0]}')
+    motion_hold(page,size,'crate-opened')
     page.click('#cargoAccept')
+    motion_hold(page,size,'cargo-accepted')
     assert page.evaluate('S.cargo465.items.length') == 1
     assert page.locator('#cargoOpen').is_disabled()
+    assert page.locator('.cargo467.cargo-spent').count()==1
     page.evaluate("S.cargo465.items=[{...Cargo465.roll(465,1),id:'a',x:0,y:0,w:2,h:2},{...Cargo465.roll(465,2),id:'b',x:2,y:0,w:2,h:2}];openCargo()")
+    motion_hold(page,size,'repack-before')
     r = page.locator('#cargoGrid').bounding_box()
     page.mouse.move(r['x']+15,r['y']+15)
     page.mouse.down()
@@ -123,6 +136,7 @@ def cargo(page, ctx, size):
     b = page.locator('[data-id="b"]').bounding_box()
     assert a and b and (a['x'] >= b['x'] + b['width'] - 1 or b['x'] >= a['x'] + a['width'] - 1 or a['y'] >= b['y'] + b['height'] - 1 or b['y'] >= a['y'] + a['height'] - 1), 'Loot overlaps after animation'
     shot(page, f'cargo-{size[0]}')
+    motion_hold(page,size,'repack-after')
     assert page.locator('.cargoInspect .inspectCopy strong').inner_text() != 'Выбери предмет'
     assert page.locator('#cargoRotate').is_enabled()
     page.click('#cargoRotate')
@@ -153,6 +167,7 @@ def cargo_rarity(page, ctx, size):
     page.wait_for_timeout(500)
     assert page.locator('#cargoGrid .loot467-art').count()==4
     assert sorted(page.locator('#cargoGrid .cargoItem').evaluate_all('(nodes)=>nodes.map(n=>n.dataset.rarity)')) == ['0','1','2','3']
+    assert sorted(page.locator('#cargoGrid .cargoTier').all_text_contents()) == ['I','II','III','IV']
     assert page.locator('#cargoValue .credit466').count()==1
     assert page.locator('#cargoRotate').is_disabled()
     assert page.locator('#cargoDrop').is_disabled()
@@ -164,6 +179,7 @@ def trade(page, ctx, size):
     page.evaluate("__test.reset(461);debugMeta466={credits:0,owned:[],receipts:{},equipped:'pulse'};S.phase='exit';S.cargo465={items:[{...Cargo465.roll(465,1),id:'sale-item',value:3000,x:0,y:0}],pending:null,opened:[]};trade466()")
     page.locator('#tradeGo').wait_for()
     shot(page, f'trade-{size[0]}')
+    motion_hold(page,size,'trade-before')
     # Exercise the actual horizontal swipe gesture, not only the click fallback.
     box = page.locator('#tradeGo').bounding_box()
     page.mouse.move(box['x']+16,box['y']+box['height']/2)
@@ -172,6 +188,7 @@ def trade(page, ctx, size):
     page.mouse.up()
     assert page.evaluate('S.sale466.active && S.enemies.length===2')
     shot(page, f'trade-fight-{size[0]}')
+    motion_hold(page,size,'trade-started')
     page.evaluate('__test.damageAll()')
     page.locator('#saleContinue').wait_for()
     assert page.evaluate('meta466().credits===3000 && S.cargo465.items.length===0 && S.sale466.done')
@@ -179,6 +196,7 @@ def trade(page, ctx, size):
     shot(page, f'sale-early-{size[0]}')
     page.wait_for_timeout(750)
     shot(page, f'sale-{size[0]}')
+    motion_hold(page,size,'sale-settled')
     page.click('#saleContinue')
     page.evaluate('trade466()')
     assert page.locator('#tradeGo').count() == 0
@@ -186,13 +204,16 @@ def trade(page, ctx, size):
 def garage(page, ctx, size):
     page.evaluate("__test.reset(461);debugMeta466={credits:3000,owned:[],receipts:{},equipped:'pulse'};garage466()")
     shot(page, f'garage-before-{size[0]}')
+    motion_hold(page,size,'garage-before')
     assert page.locator('[data-weapon466="tesla"]').is_disabled()
     page.click('[data-weapon466="rail"]')
     assert page.evaluate("meta466().credits===500 && meta466().equipped==='rail'")
+    motion_hold(page,size,'garage-purchased')
     page.click('[data-weapon466="pulse"]')
     page.click('[data-weapon466="rail"]')
     assert page.evaluate('meta466().credits===500')
     shot(page, f'garage-{size[0]}')
+    motion_hold(page,size,'garage-equipped')
 
 def lab_cargo(page, ctx, size):
     page.goto(url + '/Component_Lab_4.67.html', wait_until='load', timeout=45000)
@@ -284,7 +305,14 @@ def cargo_cancel(page, ctx, size):
 def cargo_audio(page, ctx, size):
     stats = page.evaluate('window.__test.cargoAudio467()')
     assert len(stats)==10
+    (folder/'audio').mkdir(exist_ok=True)
     for name, value in stats.items():
+        pcm=base64.b64decode(value.pop('pcm16'))
+        with wave.open(str(folder/'audio'/f'{name}.wav'),'wb') as out:
+            out.setnchannels(1)
+            out.setsampwidth(2)
+            out.setframerate(value['sampleRate'])
+            out.writeframes(pcm)
         assert 0.001 < value['peak'] < 0.25, (name,value)
         assert value['rms'] > 0.0001, (name,value)
         assert value['tail'] < 0.0001, (name,value)
@@ -293,10 +321,32 @@ def cargo_audio(page, ctx, size):
     assert len(set(round(v['weighted'],5) for v in stats.values()))==10
     (folder/'cargo-audio.json').write_text(json.dumps(stats,indent=2),encoding='utf-8')
 
+def trade_gestures(page, ctx, size):
+    setup="__test.reset(461);S.phase='exit';S.cargo465={items:[{...Cargo465.roll(465,1),id:'sale-item',value:3000,x:0,y:0}],pending:null,opened:[]};trade466()"
+    page.evaluate(setup)
+    box=page.locator('#tradeGo').bounding_box()
+    x,y=box['x']+16,box['y']+box['height']/2
+    page.mouse.move(x,y);page.mouse.down();page.mouse.move(x+24,y,steps=4);page.mouse.up()
+    assert page.evaluate('!S.sale466')
+    page.mouse.move(x,y);page.mouse.down();page.mouse.move(x+60,y,steps=6)
+    page.locator('#tradeGo').dispatch_event('pointercancel',{'pointerId':1})
+    page.mouse.up()
+    assert page.evaluate('!S.sale466')
+    page.click('#tradeGo')
+    assert page.evaluate('S.sale466.active')
+
+def trade_touch_tap(page, ctx, size):
+    page.evaluate("__test.reset(461);S.phase='exit';S.cargo465={items:[{...Cargo465.roll(465,1),id:'sale-item',value:3000,x:0,y:0}],pending:null,opened:[]};trade466();window.__touchSeen=false;document.querySelector('#tradeGo').addEventListener('pointerdown',e=>{window.__touchSeen=e.pointerType==='touch'})")
+    box=page.locator('#tradeGo').bounding_box()
+    page.touchscreen.tap(box['x']+box['width']/2,box['y']+box['height']/2)
+    assert page.evaluate('window.__touchSeen&&S.sale466.active')
+
 def check(browser, fn, size):
     name = f'{fn.__name__}-{size[0]}'
     errors = []
     options = {'viewport':{'width':size[0],'height':size[1]},'device_scale_factor':1}
+    if fn.__name__ == 'trade_touch_tap':
+        options['has_touch']=True
     recording = size == (390,844) and fn.__name__ in ('home','cargo','trade','garage')
     if recording:
         options.update(record_video_dir=str(folder/'motion'),record_video_size={'width':390,'height':844})
@@ -338,7 +388,7 @@ try:
             for size in [(320,568),(390,844),(430,932)]:
                 for fn in (cargo,cargo_rarity,trade,garage):
                     report['cases'].append(check(browser,fn,size))
-            for fn in (lab_cargo,reduced_cargo,packing_stress,cargo_cancel,cargo_audio):
+            for fn in (lab_cargo,reduced_cargo,packing_stress,cargo_cancel,cargo_audio,trade_gestures,trade_touch_tap):
                 report['cases'].append(check(browser,fn,(390,844)))
         finally:
             browser.close()
