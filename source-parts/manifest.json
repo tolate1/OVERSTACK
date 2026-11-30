@@ -65,5 +65,11 @@
     "parts": [
       "source-parts/extraction468.polish.part"
     ]
+  },
+  "extraction469.redesign.html": {
+    "sha256": "4c4a34d242193e869ae58601453ca4a869c1943b8824654e99160903aa078fe4",
+    "parts": [
+      "source-parts/extraction469.redesign.part"
+    ]
   }
 }
