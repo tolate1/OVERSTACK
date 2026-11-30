@@ -47,5 +47,11 @@
       "source-parts/018.part",
       "source-parts/024.part"
     ]
+  },
+  "cargo467.patch.html": {
+    "sha256": "2da43793ea82080a8d19917ef61d33a036316a55ea19f8072dcd020b51dc713e",
+    "parts": [
+      "source-parts/cargo467.patch.part"
+    ]
   }
 }

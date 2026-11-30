@@ -45,6 +45,7 @@ jobs:
           path: |
             OVERSTACK.html
             baseline.html
+            Component_Lab_4.67.html
             source-parts/manifest.json
             docs/
           if-no-files-found: warn

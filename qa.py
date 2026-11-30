@@ -65,12 +65,12 @@ def combat(page, ctx, size):
 def cargo(page, ctx, size):
     page.evaluate('__test.reset(461);__test.clear();__test.pick();__test.pause()')
     page.click('#cargoAccess')
-    shot(page, 'crate-closed')
+    assert page.locator('.crate467-art').count()==1\n    assert page.locator('#cargoValue .credit466').count()==1\n    shot(page, f'crate-closed-{size[0]}')
     page.click('#cargoOpen')
-    shot(page, 'crate-open-early')
+    assert page.locator('.crate465.opened').count()==1\n    shot(page, f'crate-open-early-{size[0]}')
     page.wait_for_timeout(500)
     assert page.locator('#cargoAccept').is_visible()
-    shot(page, 'crate-open')
+    shot(page, f'crate-open-{size[0]}')
     page.click('#cargoAccept')
     assert page.evaluate('S.cargo465.items.length') == 1
     assert page.locator('#cargoOpen').is_disabled()
@@ -82,12 +82,12 @@ def cargo(page, ctx, size):
     page.mouse.up()
     assert page.evaluate("S.cargo465.items.find(p=>p.id==='a').x") == 2
     assert page.evaluate("S.cargo465.items.find(p=>p.id==='b').x") == 0
-    shot(page, 'cargo-repack-early')
+    shot(page, f'cargo-repack-early-{size[0]}')
     page.wait_for_timeout(350)
     a = page.locator('[data-id="a"]').bounding_box()
     b = page.locator('[data-id="b"]').bounding_box()
     assert a and b and (a['x'] >= b['x'] + b['width'] - 1 or b['x'] >= a['x'] + a['width'] - 1 or a['y'] >= b['y'] + b['height'] - 1 or b['y'] >= a['y'] + a['height'] - 1), 'Loot overlaps after animation'
-    shot(page, 'cargo')
+    shot(page, f'cargo-{size[0]}')
     page.click('#cargoRotate')
     page.click('#cargoDrop')
     assert page.evaluate('S.cargo465.items.length') == 1
@@ -114,7 +114,7 @@ def cargo_rarity(page, ctx, size):
     assert page.evaluate('new Set(S.cargo465.items.map(p=>p.rarity)).size===4')
     assert page.locator('#cargoGrid .cargoItem').count()==4
     page.wait_for_timeout(500)
-    shot(page,'cargo-four-rarities')
+    assert page.locator('#cargoGrid .loot467-art').count()==4\n    assert page.locator('#cargoValue .credit466').count()==1\n    shot(page,f'cargo-four-rarities-{size[0]}')
 
 def trade(page, ctx, size):
     page.evaluate("__test.reset(461);debugMeta466={credits:0,owned:[],receipts:{},equipped:'pulse'};S.phase='exit';S.cargo465={items:[{...Cargo465.roll(465,1),id:'sale-item',value:3000,x:0,y:0}],pending:null,opened:[]};trade466()")
