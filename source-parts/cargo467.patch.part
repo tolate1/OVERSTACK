@@ -350,6 +350,7 @@ Cargo465.roll=(...args)=>{const p=oldRoll467(...args);return {...p,kind467:kind4
 __test.cargoKind467=kind467;
 const originalArt=cargoArt, originalOpen=openCargo, originalTrade=trade466, originalSale=saleResult466, originalGarage=garage466;
 function art(p){
+ const baked=window.lootArt471?.(p,kind467(p));if(baked)return baked;
  const id='loot467-'+(++serial), metal='url(#'+id+'m)',dark='url(#'+id+'d)', glass='url(#'+id+'g)';
  const defs='<defs><linearGradient id="'+id+'m" x2=".8" y2="1"><stop stop-color="#b6b9b1"/><stop offset=".34" stop-color="#737e7b"/><stop offset=".65" stop-color="#3e494a"/><stop offset="1" stop-color="#222b2e"/></linearGradient><linearGradient id="'+id+'d" x2="0" y2="1"><stop stop-color="#424e4b"/><stop offset="1" stop-color="#151e21"/></linearGradient><radialGradient id="'+id+'g" cx=".35" cy=".28"><stop stop-color="#bdc9c4"/><stop offset=".25" stop-color="#607b79"/><stop offset=".58" stop-color="#293c42"/><stop offset="1" stop-color="#10181e"/></radialGradient></defs>';
  let shape='',view='0 0 100 80',transform='';

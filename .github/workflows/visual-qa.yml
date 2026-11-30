@@ -30,6 +30,14 @@ jobs:
         run: pip install -r requirements.txt
       - name: Install browser and OS dependencies
         run: python -m playwright install --with-deps ${{ matrix.browser }}
+      - name: Provide a real audio output sink for Linux browser tests
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends pulseaudio pulseaudio-utils
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=overstack_ci
+          pactl set-default-sink overstack_ci
+          pactl info
       - name: Run visual and functional regression tests
         run: python qa.py --browser ${{ matrix.browser }}
       - uses: actions/upload-artifact@v4

@@ -26,7 +26,7 @@ def ready(page, name='OVERSTACK.html'):
     page.wait_for_function('window.__test && dnaGrounds.every(i=>i.complete&&i.naturalWidth)&&Object.values(renderedActors).every(i=>i.complete&&i.naturalWidth)', timeout=30000)
     page.evaluate('document.fonts.ready')
     if name == 'OVERSTACK.html':
-        page.wait_for_function("typeof __test.tradeThreat468==='function'&&typeof __test.startPerf468==='function'&&typeof __test.tradeApproach469==='function'&&typeof __test.transfer470==='function'", timeout=5000)
+        page.wait_for_function("typeof __test.tradeThreat468==='function'&&typeof __test.startPerf468==='function'&&typeof __test.tradeApproach469==='function'&&typeof __test.transfer470==='function'&&typeof __test.evac471==='function'", timeout=5000)
 
 def shot(page, name):
     page.screenshot(path=str(folder / (name + '.png')), timeout=15000)
@@ -122,6 +122,8 @@ def cargo(page, ctx, size):
     page.evaluate('__test.reset(461);__test.clear();__test.pick();__test.pause()')
     page.click('#cargoAccess')
     assert page.locator('.crate467-art').count()==1
+    assert page.locator('.crateRender471').count()==1
+    assert page.locator('.crate465').get_attribute('data-frame471')=='0'
     assert page.locator('#cargoValue .credit466').count()==1
     assert page.locator('.crate465').get_attribute('data-motion') == 'closed'
     closed_pose = page.locator('.crate-lid-real').get_attribute('transform')
@@ -132,6 +134,7 @@ def cargo(page, ctx, size):
     shot(page, f'crate-open-early-{size[0]}')
     page.wait_for_function("document.querySelector('.crate465')?.dataset.motion==='open'", timeout=3000)
     assert page.locator('.crate-lid-real').get_attribute('transform') != closed_pose
+    assert page.locator('.crate465').get_attribute('data-frame471')=='17'
     assert page.locator('.cargoReveal .revealRarity').is_visible()
     assert page.locator('#cargoAccept').is_visible()
     assert not page.locator('#cargoTrade466').is_visible()
@@ -246,6 +249,7 @@ def trade(page, ctx, size):
     assert page.evaluate('meta466().credits===3000 && S.cargo465.items.length===0 && S.sale466.done')
     assert page.evaluate('cash466()') is False
     assert page.locator('.settlementFx468').count()==1
+    assert page.locator('.machineRender471').count()==1
     shot(page, f'sale-early-{size[0]}')
     page.wait_for_function("document.querySelector('.saleAmount')?.dataset.settled==='true' && document.querySelector('.saleAmount').textContent==='+3000'", timeout=4000)
     assert page.locator('.saleAmount').inner_text()=='+3000'
@@ -301,6 +305,7 @@ def reduced_cargo(page, ctx, size):
     page.click('#cargoAccess')
     page.click('#cargoOpen')
     assert page.locator('.crate465').get_attribute('data-motion') == 'open'
+    assert page.locator('.crate465').get_attribute('data-frame471')=='17'
     assert page.locator('.cargoReveal .revealRarity').is_visible()
     assert page.evaluate("getComputedStyle(document.querySelector('.cargoReveal>svg')).animationName==='none'")
     page.click('#cargoAccept')
@@ -431,6 +436,8 @@ def catalog_identity(page, ctx, size):
     }""")
     assert len(result)==6
     assert page.locator('#cargoGrid [data-kind]').count()==6
+    assert page.locator('#cargoGrid [data-render471]').count()==6
+    assert len(set(page.locator('#cargoGrid [data-render471]').evaluate_all('(nodes)=>nodes.map(n=>n.dataset.render471)')))==6
     shot(page,'cargo-catalog-all')
     page.locator('[data-kind="power"]').click()
     assert page.locator('.cargoInspect').is_visible()
@@ -673,11 +680,27 @@ def trade_transfer_restore(page, ctx, size):
     assert abs(page.evaluate('S.sale466.transfer470.held')-before)<0.15
     shot(page,'trade-transfer-restored')
 
+def evacuation_471(page, ctx, size):
+    for reduced in (True,False):
+        page.emulate_media(reduced_motion='reduce' if reduced else 'no-preference')
+        page.evaluate("__test.reset(471);debugMeta466={credits:700,owned:[],receipts:{},equipped:'pulse'};S.cargo465={items:[{...Cargo465.roll(465,1),id:'evac-salvage',x:0,y:0,value:3000}],pending:null,opened:[]};__test.evac471()")
+        assert page.locator('.evacVisual471 img').is_visible()
+        assert '3000' in page.locator('.evacLoss471').inner_text()
+        shot(page,f'evac-ready-{size[0]}-{reduced}')
+        page.click('#evac')
+        if not reduced:
+            page.wait_for_timeout(400)
+            assert page.evaluate("S.phase==='evac'")
+            shot(page,f'evac-launch-{size[0]}')
+        page.locator('.debrief-scene.success-run').wait_for(timeout=5000)
+        assert page.evaluate("S.phase==='dead'&&meta466().credits===700")
+        shot(page,f'evac-result-{size[0]}-{reduced}')
+
 def lab_meta(page, ctx, size):
     page.goto(url+'/Component_Lab_4.67.html',wait_until='load',timeout=45000)
     frame=page.frame_locator('#frame')
     frame.locator('.cargo467').wait_for(timeout=30000)
-    for name,selector in [('trade','.meta-trade .tradeArt466[data-ready="true"]'),('sale','.meta-sale .settlementMachine467'),('garage','.meta-garage .weaponBench467')]:
+    for name,selector in [('trade','.meta-trade .tradeArt466[data-ready="true"]'),('sale','.meta-sale .settlementMachine467'),('garage','.meta-garage .weaponBench467'),('evac','.evacVisual471')]:
         page.click('#'+name)
         frame.locator(selector).wait_for(timeout=15000)
         shot(page,'lab-'+name)
@@ -688,7 +711,7 @@ def check(browser, fn, size):
     options = {'viewport':{'width':size[0],'height':size[1]},'device_scale_factor':1}
     if fn.__name__ == 'trade_touch_tap':
         options['has_touch']=True
-    recording = size == (390,844) and fn.__name__ in ('home','cargo','trade','garage','pickup_rearrange','pickup_fragmentation','trade_vfx_capture','natural_combat_capture')
+    recording = size == (390,844) and fn.__name__ in ('home','cargo','trade','garage','pickup_rearrange','pickup_fragmentation','trade_vfx_capture','natural_combat_capture','evacuation_471')
     if recording:
         options.update(record_video_dir=str(folder/'motion'),record_video_size={'width':390,'height':844})
     context = browser.new_context(**options)
@@ -729,7 +752,7 @@ try:
             for size in [(320,568),(390,844),(430,932)]:
                 for fn in (cargo,cargo_rarity,trade,garage,pickup_overflow_retry):
                     report['cases'].append(check(browser,fn,size))
-            for fn in (lab_cargo,reduced_cargo,packing_stress,cargo_cancel,cargo_audio,trade_gestures,trade_touch_tap,catalog_identity,pickup_fragmentation,sale_navigation,pickup_rearrange,pickup_budget,sale_persistence,trade_scaling,trade_vfx_capture,natural_combat_capture,audio_live,performance_probe,trade_transfer_restore,lab_meta):
+            for fn in (lab_cargo,reduced_cargo,packing_stress,cargo_cancel,cargo_audio,trade_gestures,trade_touch_tap,catalog_identity,pickup_fragmentation,sale_navigation,pickup_rearrange,pickup_budget,sale_persistence,trade_scaling,trade_vfx_capture,natural_combat_capture,audio_live,performance_probe,trade_transfer_restore,lab_meta,evacuation_471):
                 report['cases'].append(check(browser,fn,(390,844)))
         finally:
             browser.close()

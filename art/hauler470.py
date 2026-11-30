@@ -120,9 +120,9 @@ def png(width,height,data):
     raw=b''.join(b'\0'+data[y*width*4:(y+1)*width*4] for y in range(height))
     return b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',width,height,8,6,0,0,0))+chunk(b'IDAT',zlib.compress(raw,9))+chunk(b'IEND',b'')
 
-def render(view='top',size=384,weapon=None):
-    model=build_weapon(weapon) if weapon else build();camera=unit((.08,-.23,1) if view=='top' else (1.0,-1.55,1.85));right=unit(cross((0,1,0),camera));up=unit(cross(camera,right));right,up=(tuple(-x for x in right),tuple(-x for x in up)) if view=='top' else (right,up);light=unit((-.65,-.75,1.5));half=unit(tuple(a+b for a,b in zip(light,camera)))
-    w=h=size*2;points=[v for tri in model.tris for v in tri[:3]];xx=[dot(v,right) for v in points];yy=[-dot(v,up) for v in points];scale=min(w*.91/(max(xx)-min(xx)),h*.91/(max(yy)-min(yy)));ox=w/2-(max(xx)+min(xx))/2*scale;oy=h/2-(max(yy)+min(yy))/2*scale
+def render(view='top',size=384,weapon=None,model=None,framing=None):
+    model=model if model is not None else (build_weapon(weapon) if weapon else build());camera=unit((.08,-.23,1) if view=='top' else (1.0,-1.55,1.85));right=unit(cross((0,1,0),camera));up=unit(cross(camera,right));right,up=(tuple(-x for x in right),tuple(-x for x in up)) if view=='top' else (right,up);light=unit((-.65,-.75,1.5));half=unit(tuple(a+b for a,b in zip(light,camera)))
+    w=h=size*2;points=[v for tri in model.tris for v in tri[:3]];xx=[dot(v,right) for v in (framing or points)];yy=[-dot(v,up) for v in (framing or points)];scale=min(w*.91/(max(xx)-min(xx)),h*.91/(max(yy)-min(yy)));ox=w/2-(max(xx)+min(xx))/2*scale;oy=h/2-(max(yy)+min(yy))/2*scale
     depth=[-1e9]*(w*h);pix=bytearray(w*h*4)
     lr=unit(cross((0,1,0),light));lu=unit(cross(light,lr));sw=sh=512;lx=[dot(v,lr) for v in points];ly=[-dot(v,lu) for v in points];ls=min(sw*.91/(max(lx)-min(lx)),sh*.91/(max(ly)-min(ly)));lo=sw/2-(max(lx)+min(lx))/2*ls;lp=sh/2-(max(ly)+min(ly))/2*ls;shadow=[-1e9]*(sw*sh)
     def lproject(v):return (dot(v,lr)*ls+lo,-dot(v,lu)*ls+lp,dot(v,light))

@@ -49,7 +49,7 @@
     ]
   },
   "cargo467.patch.html": {
-    "sha256": "769cbb2148cda73e366b10ea2067067661eb78e6162cf769f6c5fb9f0303547b",
+    "sha256": "0239c149a68aefa79ffa9ff32b979224a4b101188d5433ea68e3e70a3fb10e3b",
     "parts": [
       "source-parts/cargo467.patch.part"
     ]
@@ -61,7 +61,7 @@
     ]
   },
   "extraction468.polish.html": {
-    "sha256": "87ceeeab80270ae250f8af897d8d1f29bcf08931a55542a6935dab6787ed6dfc",
+    "sha256": "cde01184ffe4f78c2ae67abb12e3030bfda10b28930fe857a8c605dec9de8b8d",
     "parts": [
       "source-parts/extraction468.polish.part"
     ]
@@ -76,6 +76,12 @@
     "sha256": "8b8ad6f53137764bfce8ac3b2d2c074406091dcfe06444e12c6c567f673294f3",
     "parts": [
       "source-parts/trade470.part"
+    ]
+  },
+  "salvage471.html": {
+    "sha256": "62499f97a8694a5f6177fcad2a53137362c9c1933e94e4fb48b89c229253799a",
+    "parts": [
+      "source-parts/salvage471.part"
     ]
   }
 }
