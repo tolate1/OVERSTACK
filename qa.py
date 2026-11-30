@@ -520,28 +520,50 @@ def pickup_overflow_retry(page, ctx, size):
     shot(page,f'overflow-retry-{size[0]}')
 
 def sale_persistence(page, ctx, size):
-    # Controlled transaction fixture, not a naturally won encounter.
+    # A. Ordinary successful sale. pagehide must persist done/inactive, not pre-sale active.
     page.evaluate("""() => {
-        __test.reset(461);S.phase='exit';S.cargo465={items:[{...Cargo465.roll(465,1),id:'credit-fixture',value:3000,x:0,y:0}],pending:null,opened:[]};
-        S.sale466={id:'qa-interrupted-sale',amount:3000,active:true};__test.debugOff();save();
-        if(!cash466()||meta466().credits!==3000)throw Error('First credit failed');
+        __test.reset(46801);S.phase='exit';S.cargo465={items:[{...Cargo465.roll(465,1),id:'qa-normal-sale',value:3000,x:0,y:0}],pending:null,opened:[]};
+        S.sale466={id:'qa-normal-sale',amount:3000,active:true,done:false};__test.debugOff();
+        localStorage.setItem('overstack.meta466',JSON.stringify({credits:0,owned:[],receipts:{},equipped:'pulse'}));save();
+        if(!cash466()||meta466().credits!==3000||S.cargo465.items.length!==0||!S.sale466.done||S.sale466.active)throw Error('Normal sale commit failed');
     }""")
-    page.reload(wait_until='load')
-    page.wait_for_function('window.__test')
-    assert page.evaluate('meta466().credits===3000 && read(STORE).state.sale466.active')
-    page.evaluate('restore();if(!cash466()||cash466())throw Error("Receipt replay failed");save();')
-    assert page.evaluate('meta466().credits===3000 && S.sale466.done && S.cargo465.items.length===0')
-    page.reload(wait_until='load')
-    page.wait_for_function('window.__test')
-    page.evaluate('restore()')
-    assert page.evaluate('meta466().credits===3000 && S.sale466.done && !cash466()')
-    page.evaluate('garage466()')
-    page.click('[data-weapon466="rail"]')
-    page.reload(wait_until='load')
-    page.wait_for_function('window.__test')
-    assert page.evaluate('meta466().credits===500 && meta466().equipped==="rail"')
+    page.reload(wait_until='load');page.wait_for_function('window.__test')
+    assert page.evaluate("""() => {const run=read(STORE),meta=read('overstack.meta466');return meta.credits===3000&&meta.receipts['qa-normal-sale']===3000&&run.state.sale466.done===true&&run.state.sale466.active===false&&run.state.cargo465.items.length===0}""")
+    page.evaluate('restore();if(!cash466()||cash466())throw Error("Normal reload receipt replay failed");save()')
+    assert page.evaluate('meta466().credits===3000&&S.sale466.done&&!S.sale466.active&&S.cargo465.items.length===0')
+
+    # B. Interrupted commit. Metadata receipt is durable while the run snapshot is stale/active.
+    page.evaluate("""() => {
+        __test.reset(46802);S.phase='exit';S.cargo465={items:[{...Cargo465.roll(465,1),id:'qa-crash-sale',value:3000,x:0,y:0}],pending:null,opened:[]};
+        S.sale466={id:'qa-crash-sale',amount:3000,active:true,done:false};__test.debugOff();save();
+        localStorage.setItem('overstack.meta466',JSON.stringify({credits:3000,owned:[],receipts:{'qa-crash-sale':3000},equipped:'pulse'}));
+        const stale=read(STORE).state;if(!stale.sale466.active||stale.sale466.done||stale.cargo465.items.length!==1)throw Error('Crash-window fixture not stale');
+    }""")
+    page.reload(wait_until='load');page.wait_for_function('window.__test');page.evaluate('restore()')
+    assert page.evaluate('cash466()===true&&cash466()===false&&meta466().credits===3000&&S.sale466.done&&!S.sale466.active&&S.cargo465.items.length===0')
+    page.evaluate('save()');page.reload(wait_until='load');page.wait_for_function('window.__test');page.evaluate('restore()')
+    assert page.evaluate('meta466().credits===3000&&S.sale466.done&&!S.sale466.active&&!cash466()')
+
+    # C. Failed metadata write and mismatched receipt cannot consume cargo.
+    page.evaluate("""() => {
+        __test.reset(46803);S.phase='exit';S.cargo465={items:[{...Cargo465.roll(465,1),id:'qa-write-failure',value:3000,x:0,y:0}],pending:null,opened:[]};
+        S.sale466={id:'qa-write-failure',amount:3000,active:true,done:false};__test.debugOff();
+        localStorage.setItem('overstack.meta466',JSON.stringify({credits:0,owned:[],receipts:{},equipped:'pulse'}));save();
+        const original=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k==='overstack.meta466')throw new DOMException('Quota test','QuotaExceededError');return original.call(this,k,v)};
+        const result=cash466();Storage.prototype.setItem=original;
+        if(result||S.cargo465.items.length!==1||!S.sale466.active||S.sale466.done||meta466().credits!==0)throw Error('Write failure consumed sale');
+        S.sale466.id='qa-invalid-receipt';localStorage.setItem('overstack.meta466',JSON.stringify({credits:0,owned:[],receipts:{'qa-invalid-receipt':2500},equipped:'pulse'}));
+        if(cash466()||S.cargo465.items.length!==1||!S.sale466.active)throw Error('Mismatched receipt consumed sale');
+        localStorage.setItem('overstack.meta466',JSON.stringify({credits:0,owned:[],receipts:{},equipped:'pulse'}));
+    }""")
+    assert page.evaluate('cash466()===true&&meta466().credits===3000&&S.cargo465.items.length===0&&S.sale466.done')
+    page.evaluate('save()')
+
+    # Purchase/reload/defeat remains covered after all transaction scenarios.
+    page.evaluate('garage466()');page.click('[data-weapon466="rail"]');page.reload(wait_until='load');page.wait_for_function('window.__test')
+    assert page.evaluate('meta466().credits===500&&meta466().equipped==="rail"')
     page.evaluate('restore();S.cargo465={items:[{...Cargo465.roll(465,1),id:"unsold",x:0,y:0}],pending:null,opened:[]};end(false)')
-    assert page.evaluate('read(STORE)===null && meta466().credits===500')
+    assert page.evaluate('read(STORE)===null&&meta466().credits===500')
     shot(page,'persistence-defeat')
 
 def lab_meta(page, ctx, size):
