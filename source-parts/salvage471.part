@@ -31,6 +31,15 @@
 'use strict';
 const baked=__SALVAGE_ASSETS471__,src=k=>'data:image/png;base64,'+k,frames=baked.crate.map(v=>{const img=new Image();img.src=src(v);return img});
 window.crateFrames474=frames;
+// Lazily decode only used variants; identical manifest/outcomes share one image.
+const crateLoads482=new Map(),lootKinds482={'Микросхема':'microchip','Блок питания':'power','Сервопривод':'drive','Подшипник':'bearing','Оптический блок':'optic','Энергостержень':'rod'};
+window.crateLoad482=z=>{
+ if(!Array.isArray(z?.contents)||!z.contents.length)return null;
+ const kinds=z.contents.map(p=>p.kind467||lootKinds482[p.name]||''),mask=z.contents.reduce((n,p,i)=>n|(z.outcomes?.[i]==='taken'?0:1<<i),0),key=kinds.join('+')+'/'+mask;
+ const data=baked.crateLoads482?.[key];if(!data)return null;
+ if(!crateLoads482.has(key)){const image=new Image();image.src=src(data);crateLoads482.set(key,{key,mask,image})}
+ return crateLoads482.get(key)
+};
 const lootUrls473=Object.fromEntries(Object.keys(baked.bounds).map(k=>{try{const b=Uint8Array.from(atob(baked[k]),c=>c.charCodeAt(0));return [k,URL.createObjectURL(new Blob([b],{type:'image/png'}))]}catch{return [k,src(baked[k])]}}));
 window.lootArt471=(p,kind)=>{
  if(!baked[kind])return null;

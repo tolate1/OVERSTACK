@@ -169,6 +169,30 @@ def alpha_bounds(png):
     x0=max(0,x0-4);y0=max(0,y0-4);x1=min(width,x1+4);y1=min(height,y1+4)
     return [x0,y0,x1-x0,y1-y0]
 
+# Stable moulded insert: original models are resized in object space and
+# rendered with the crate in the same camera, depth buffer and lighting.
+def place_crate_item482(m,kind,x,y,w,l,h,turn=False):
+    obj=salvage(kind)
+    def rot(v):return (-v[1],v[0],v[2]) if turn else v
+    pts=[rot(v) for tri in obj.tris for v in tri[:3]]
+    lo=[min(v[i] for v in pts) for i in range(3)];hi=[max(v[i] for v in pts) for i in range(3)]
+    scale=min(w/(hi[0]-lo[0]),l/(hi[1]-lo[1]),h/(hi[2]-lo[2]))
+    center=((lo[0]+hi[0])/2,(lo[1]+hi[1])/2,lo[2])
+    def v(p):
+        a,b,c=rot(p);return (x+(a-center[0])*scale,y+(b-center[1])*scale,.93+(c-center[2])*scale)
+    for a,b,c,n,mat in obj.tris:m.tris.append((v(a),v(b),v(c),rot(n),mat))
+
+def loaded_crate482(kinds,mask):
+    m=crate(pi*.56,1,True)
+    if len(kinds)==1:positions=[(0,0,2.05,1.40,.68,kinds[0]=='rod')]
+    elif len(kinds)==2:positions=[(-.61,0,1.02,1.40,.55,False),(.61,0,1.02,1.40,.66,kinds[1]=='rod')]
+    else:positions=[(-.61,-.40,1.02,.66,.48,False),(.61,-.40,1.02,.66,.48,False),(0,.41,2.13,.58,.55,True)]
+    m.box(0,0,2.39,1.60,.75,.91,'dark',.09,'alloy')
+    for i,(kind,(x,y,w,l,h,turn)) in enumerate(zip(kinds,positions)):
+        m.box(x,y,w+.045,l+.045,.91,.93,'rubber',.035,'dark')
+        if mask&(1<<i):place_crate_item482(m,kind,x,y,w,l,h,turn)
+    return m
+
 def bake():
     models={k:render('catalog' if k in ('rod','drive') else 'isometric',size=256,model=salvage(k)) for k in KINDS}
     # Uniform temporal frames; first three frames unlock, then damped rotation.
@@ -181,4 +205,8 @@ def bake():
         poses.append(crate(angle,unlock,t>.24))
     framing=[v for mesh in poses for tri in mesh.tris for v in tri[:3]]
     frames=[render('isometric',size=176,model=mesh,framing=framing) for mesh in poses]
-    return models,frames,render('isometric',size=320,model=settlement())
+    # Full bitmask coverage includes noncontiguous leftovers after explicit leave.
+    combinations=[(k,) for k in KINDS]+[('microchip','optic'),('microchip','bearing','rod')]
+    loads={'+'.join(kinds)+'/'+str(mask):render('isometric',size=176,model=loaded_crate482(kinds,mask),framing=framing)
+           for kinds in combinations for mask in range(1<<len(kinds))}
+    return models,frames,render('isometric',size=320,model=settlement()),loads

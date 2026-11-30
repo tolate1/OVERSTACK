@@ -1243,6 +1243,52 @@ def valuable_discard_481(page, ctx, size):
     page.evaluate('restore();openCargo()')
     assert page.evaluate("!S.cargo465.items.some(p=>p.id==='protected481')&&S.cargo465.items.some(p=>p.id==='retry481')&&validSave(read(STORE))")
 
+def physical_crate_contents_482(page, ctx, size):
+    page.emulate_media(reduced_motion='reduce')
+    page.evaluate("__test.reset(47533);__test.clear();__test.debugOff();take(S.offered[0])")
+    p=page.locator('.worldLoot474')
+    if not page.evaluate('__test.worldLoot474().near'):
+        p.click()
+        page.wait_for_function('__test.worldLoot474().near')
+    p.click()
+    model=page.locator('.lootTrayLabel475 > img')
+    model.wait_for()
+    prefix='microchip+bearing+rod/'
+    def check_load(mask):
+        key=prefix+str(mask)
+        assert model.get_attribute('data-load482')==key
+        model.evaluate("img=>img.decode()")
+        assert page.evaluate("window.crateLoad482(S.loot474).mask")==mask
+        assert page.evaluate("window.crateLoad482(S.loot474)===window.crateLoad482(S.loot474)")
+        return model.get_attribute('src')
+    initial=check_load(7)
+    shot(page,'physical-crate-full-482')
+    page.click('#cargoAccept')
+    second=check_load(6)
+    assert second!=initial
+    page.click('#cargoReject')
+    assert check_load(6)==second # explicitly left remains in original recess
+    page.click('#cargoAccept')
+    remaining=check_load(2)
+    assert remaining not in (initial,second)
+    assert page.evaluate("S.loot474.outcomes.join(',')==='taken,left,taken'&&validSave(read(STORE))")
+    shot(page,'physical-crate-leftover-482')
+    page.reload(wait_until='load');page.wait_for_function('window.__test')
+    page.evaluate('restore();openCargo()')
+    assert check_load(2)==remaining
+    # All valid supported variants decode, including sparse bitmasks and empty.
+    assert page.evaluate("""async()=>{
+      const lists=[['microchip'],['power'],['drive'],['bearing'],['optic'],['rod'],['microchip','optic'],['microchip','bearing','rod']];
+      const all=[];
+      for(const kinds of lists)for(let mask=0;mask<(1<<kinds.length);mask++){
+        const z={contents:kinds.map(kind467=>({kind467})),outcomes:kinds.map((k,i)=>mask&(1<<i)?'left':'taken')};
+        const item=window.crateLoad482(z);if(!item||item.mask!==mask)return false;
+        await item.image.decode();if(item.image.naturalWidth!==176)return false;
+        all.push(item.key)
+      }
+      return all.length===24&&new Set(all).size===24
+    }""")
+
 def lab_meta(page, ctx, size):
     page.goto(url+'/Component_Lab_4.67.html',wait_until='load',timeout=45000)
     frame=page.frame_locator('#frame')
@@ -1301,7 +1347,7 @@ try:
             for size in [(320,568),(390,844),(430,932)]:
                 for fn in (cargo,cargo_rarity,trade,garage,pickup_overflow_retry,cargo_stability_473,cargo_repeat_473,world_loot_474,world_loot_press_476,manifest_layout_477,valuable_discard_481):
                     report['cases'].append(check(browser,fn,size))
-            for fn in (lab_cargo,reduced_cargo,packing_stress,cargo_cancel,cargo_audio,trade_gestures,trade_touch_tap,catalog_identity,pickup_fragmentation,sale_navigation,pickup_rearrange,pickup_budget,sale_persistence,trade_scaling,trade_vfx_capture,natural_combat_capture,audio_live,performance_probe,trade_transfer_restore,lab_meta,evacuation_471,weapon_vfx_472,expedition_policy_472,trade_write_failure_473,multi_loot_475,loot_motion_475,world_loot_touch_476,loot_skip_476,manifest_transfer_478,direct_pickup_479,rotate_pending_480):
+            for fn in (lab_cargo,reduced_cargo,packing_stress,cargo_cancel,cargo_audio,trade_gestures,trade_touch_tap,catalog_identity,pickup_fragmentation,sale_navigation,pickup_rearrange,pickup_budget,sale_persistence,trade_scaling,trade_vfx_capture,natural_combat_capture,audio_live,performance_probe,trade_transfer_restore,lab_meta,evacuation_471,weapon_vfx_472,expedition_policy_472,trade_write_failure_473,multi_loot_475,loot_motion_475,world_loot_touch_476,loot_skip_476,manifest_transfer_478,direct_pickup_479,rotate_pending_480,physical_crate_contents_482):
                 report['cases'].append(check(browser,fn,(390,844)))
         finally:
             browser.close()

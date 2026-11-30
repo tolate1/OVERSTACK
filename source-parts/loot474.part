@@ -104,6 +104,12 @@
 .cargo467 .discardActions481 button{min-height:44px;border:1px solid #a7b0a066;border-radius:4px;font:600 12px/1.2 system-ui;padding:5px}
 .cargo467 .discardActions481 #discardConfirm481{color:#f2dfd7;background:#603b32;border-color:#bd9184}
 .cargo467 .discardActions481 #discardCancel481{color:#dce8d9;background:#344237}
+
+/* Physical cargo model, not an additional duplicated status panel. */
+@media(min-height:740px){
+ .lootManifest477 .lootTrayLabel475{grid-template-columns:80px minmax(0,1fr) auto}
+ .lootManifest477 .lootTrayLabel475>img{width:80px;height:72px}
+}
 </style>
 <script id="loot474-script">
 (()=>{
@@ -254,7 +260,7 @@ const openCargo0=openCargo;openCargo=function(...args){
  panel.classList.add('lootManifest477');
  const tray=document.createElement('section');tray.className='lootTray475';tray.setAttribute('aria-label','Содержимое контейнера');
  const label=document.createElement('div');label.className='lootTrayLabel475';
- const model=document.createElement('img');model.alt='';model.src=window.crateFrames474.at(-1).src;
+ const model=document.createElement('img');model.alt='Открытый грузовой контейнер';model.src=window.crateFrames474.at(-1).src;model.dataset.load482='unrevealed';
  const header=document.createElement('div');header.className='lootHeader477';
  const heading=document.createElement('strong'),counter=document.createElement('span');heading.textContent='Грузовой контейнер';counter.setAttribute('role','status');header.append(heading,counter);
  const skip=document.createElement('button');skip.type='button';skip.className='lootSkip476';skip.textContent='Пропустить';skip.setAttribute('aria-label','Пропустить раскрытие предметов');label.append(model,header,skip);tray.append(label);
@@ -266,6 +272,9 @@ const openCargo0=openCargo;openCargo=function(...args){
   if(!panel.isConnected||S?.loot474!==z)return;
   const complete=z.cursor===items.length,ready=shown>=items.length;
   skip.hidden=ready;heading.textContent=complete?'Контейнер разобран':'Грузовой контейнер';
+  const load=ready?window.crateLoad482?.(z):null,loadKey=load?.key||'unrevealed';
+  if(model.dataset.load482!==loadKey){model.dataset.load482=loadKey;model.src=load?.image.src||window.crateFrames474.at(-1).src}
+  if(ready){const left=z.contents.filter((p,i)=>z.outcomes?.[i]!=='taken').length;model.alt=left?'Открытый контейнер: предметов внутри '+left:'Пустой открытый контейнер'}
   const rest=z.contents.slice(z.cursor).reduce((sum,p)=>sum+p.value,0);
   const count=z.cursor+' / '+items.length+' разобрано';
   counter.textContent=ready&&!complete?count+' · '+rest+' кр. осталось':count;
@@ -303,7 +312,9 @@ const openCargo0=openCargo;openCargo=function(...args){
 const draw0=draw;draw=function(...a){
  const result=draw0.apply(this,a);if(feedPreviewDrawing)return result;
  const z=state();if(!z){button.hidden=true;return result}
- const c=cargoState(),imgs=window.crateFrames474,index=opening?.run===S?frame:c.opened.includes(S.room)?imgs.length-1:0,img=imgs[index];
+ const c=cargoState(),imgs=window.crateFrames474,index=opening?.run===S?frame:c.opened.includes(S.room)?imgs.length-1:0;
+ const load=index===imgs.length-1?window.crateLoad482?.(z):null;
+ const img=load?.image.complete&&load.image.naturalWidth?load.image:imgs[index];
  const fit=dnaFit(cv.width,cv.height);ctx.save();try{
  ctx.setTransform(fit.fit,0,0,fit.fit,fit.ox,fit.oy);ctx.beginPath();ctx.rect(0,0,W,H);ctx.clip();
  const x=z.x,y=z.y,opened=c.opened.includes(S.room),isOpening=opening?.run===S,spent=opened&&!c.pending;
