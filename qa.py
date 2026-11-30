@@ -1013,7 +1013,15 @@ def manifest_layout_477(page, ctx, size):
     model=page.locator('.lootTrayLabel475 > img')
     model.evaluate("img=>img.decode()")
     model_box=model.bounding_box()
-    assert model_box and model_box['width']>=(120 if size[1]>=780 and size[0]>=365 else 38)
+    expected=120 if size[1]>=780 and size[0]>=365 else 80 if size[1]>=740 else 38 if size[1]<=650 else 48
+    geometry=model.evaluate("""e=>({offsetWidth:e.offsetWidth,computedWidth:getComputedStyle(e).width,
+      minWidth:getComputedStyle(e).minWidth,rectWidth:e.getBoundingClientRect().width,
+      viewport:[innerWidth,innerHeight],devicePixelRatio,ancestors:[e.parentElement,e.closest('.cargo467'),document.querySelector('#panel')].map(p=>({width:p.getBoundingClientRect().width,transform:getComputedStyle(p).transform,zoom:getComputedStyle(p).zoom||'normal',overflow:getComputedStyle(p).overflow}))})""")
+    (folder/('crate-geometry-'+str(size[0])+'.json')).write_text(json.dumps(geometry,indent=2),encoding='utf-8')
+    # Exact layout width remains mandatory. Allow at most one CSS pixel of
+    # subpixel/viewport rounding in the actual screen bounding box.
+    assert geometry['offsetWidth']>=expected and float(geometry['computedWidth'].removesuffix('px'))>=expected, geometry
+    assert model_box and model_box['width']>=expected-1, geometry
     assert page.evaluate("""()=>[...document.querySelectorAll('.lootSlot475 small,.lootMeta477,.lootSlot475')].every(e=>e.scrollWidth<=e.clientWidth+1)""")
     for selector in ['#cargoAccept','#cargoReject','.lootTray475','#cargoGrid']:
         box=page.locator(selector).bounding_box()
@@ -1033,6 +1041,13 @@ def manifest_layout_477(page, ctx, size):
     assert page.locator('.lootHeader477 strong').inner_text()=='Контейнер разобран'
     assert page.locator('.lootOccupancy485').inner_text()=='Внутри: 1 из 3'
     shot(page,'manifest-complete-477-'+str(size[0]))
+    # Short screens can scroll, but both cargo actions must actually be reachable.
+    for selector in ('#cargoRotate','#cargoDrop'):
+        control=page.locator(selector)
+        control.scroll_into_view_if_needed()
+        box=control.bounding_box()
+        assert box and box['y']>=-1 and box['y']+box['height']<=size[1]+1 and box['height']>=43, (selector,box,size)
+        assert control.evaluate("""b=>{const r=b.getBoundingClientRect(),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return hit===b||b.contains(hit)}"""), selector
 
 def manifest_transfer_478(page, ctx, size):
     # Actual normal encounter. Transfer only after the synchronous save commits.
