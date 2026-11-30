@@ -1,0 +1,39 @@
+name: OVERSTACK visual QA
+on:
+  push:
+    branches: [main, 'qa/**', 'dev/**']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: visual-qa-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify and assemble original source
+        run: python assemble.py
+      - name: Install pinned Playwright
+        run: pip install -r requirements.txt
+      - name: Install browser and OS dependencies
+        run: python -m playwright install --with-deps ${{ matrix.browser }}
+      - name: Run visual and functional regression tests
+        run: python qa.py --browser ${{ matrix.browser }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qa-${{ matrix.browser }}
+          path: qa-results/
+          if-no-files-found: warn
+          retention-days: 14
