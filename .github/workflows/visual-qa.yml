@@ -24,6 +24,8 @@ jobs:
           python-version: '3.12'
       - name: Verify and assemble original source
         run: python assemble.py
+      - name: Parse candidate and baseline JavaScript
+        run: python syntax_check.py
       - name: Install pinned Playwright
         run: pip install -r requirements.txt
       - name: Install browser and OS dependencies

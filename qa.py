@@ -25,6 +25,8 @@ def ready(page, name='OVERSTACK.html'):
     page.goto(url + '/' + name, wait_until='load', timeout=45000)
     page.wait_for_function('window.__test && dnaGrounds.every(i=>i.complete&&i.naturalWidth)&&Object.values(renderedActors).every(i=>i.complete&&i.naturalWidth)', timeout=30000)
     page.evaluate('document.fonts.ready')
+    if name == 'OVERSTACK.html':
+        page.wait_for_function("typeof __test.tradeThreat468==='function'&&typeof __test.startPerf468==='function'&&typeof __test.tradeApproach469==='function'", timeout=5000)
 
 def shot(page, name):
     page.screenshot(path=str(folder / (name + '.png')), timeout=15000)
@@ -378,6 +380,7 @@ def trade_gestures(page, ctx, size):
     page.mouse.up()
     assert page.evaluate('!S.sale466')
     page.click('#tradeGo')
+    page.wait_for_function('S.sale466?.active', timeout=5000)
     assert page.evaluate('S.sale466.active')
 
 def trade_touch_tap(page, ctx, size):
@@ -453,6 +456,7 @@ def sale_navigation(page, ctx, size):
         page.emulate_media(reduced_motion='reduce' if reduced else 'no-preference')
         page.evaluate(setup)
         page.click('#tradeGo')
+        page.wait_for_function('S.sale466?.active', timeout=5000)
         page.evaluate('__test.damageAll()')
         page.locator('#saleContinue').wait_for()
         assert page.evaluate('meta466().credits===3000 && S.sale466.done && !cash466()')
@@ -584,12 +588,14 @@ def trade_scaling(page, ctx, size):
     assert result['late']['count']>result['early']['count'] and result['late']['hpScale']>result['early']['hpScale']
     assert result['powered']['power']>result['late']['power'] and result['lowCargo']['power']==result['highCargo']['power']
     page.evaluate("""() => {S.phase='exit';S.room=16;S.cargo465={items:[{...Cargo465.roll(465,1),id:'trade-scale',value:3000,x:0,y:0}],pending:null,opened:[]};trade466()}""")
-    page.click('#tradeGo');assert page.evaluate("S.encounter.id==='trade466'&&S.enemies.length===S.encounter.total&&S.encounter.total===5")
+    page.click('#tradeGo');page.wait_for_function('S.sale466?.active',timeout=5000)
+    assert page.evaluate("S.encounter.id==='trade466'&&S.enemies.length===S.encounter.total&&S.encounter.total===5")
     shot(page,'trade-scaled-late-sector')
 
 def trade_vfx_capture(page, ctx, size):
     page.evaluate("""() => {__test.reset(46811);__test.debugOff();S.phase='exit';S.room=12;S.cargo465={items:[{...Cargo465.roll(465,1),id:'vfx-trade',value:3000,x:0,y:0}],pending:null,opened:[]};trade466()}""")
     page.locator('.tradeMotion468').wait_for();shot(page,'trade-preview-animation');page.click('#tradeGo')
+    page.wait_for_function('S.sale466?.active',timeout=5000)
     assert page.evaluate("S.encounter.id==='trade466'&&S.enemies.length>=4")
     page.keyboard.down('d');page.wait_for_timeout(700);page.keyboard.up('d');page.keyboard.down('s');page.wait_for_timeout(650);page.keyboard.up('s');page.keyboard.press('Space');page.wait_for_timeout(2800)
     shot(page,'trade-combat-lighting');assert page.evaluate("S.time>0&&S.encounter.id==='trade466'")
