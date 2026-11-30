@@ -77,6 +77,10 @@ def cargo(page, ctx, size):
     assert page.locator('.crate-lid-real').get_attribute('transform') != closed_pose
     assert page.locator('.cargoReveal .revealRarity').is_visible()
     assert page.locator('#cargoAccept').is_visible()
+    assert not page.locator('#cargoTrade466').is_visible()
+    for control in ('#cargoAccept','#cargoReject','#cargoRotate','#cargoDrop'):
+        box = page.locator(control).bounding_box()
+        assert box and box['y'] >= 0 and box['y'] + box['height'] <= size[1] + 1, (control, box, size)
     shot(page, f'crate-open-{size[0]}')
     page.click('#cargoAccept')
     assert page.evaluate('S.cargo465.items.length') == 1
@@ -189,6 +193,68 @@ def reduced_cargo(page, ctx, size):
     assert page.evaluate('S.cargo465.items.length') == 1
     shot(page,'cargo-reduced')
 
+def packing_stress(page, ctx, size):
+    stats = page.evaluate("""() => {
+        const assert=(ok,msg)=>{if(!ok)throw new Error(msg)};
+        let random=467;const next=n=>{random=(Math.imul(random,1664525)+1013904223)>>>0;return random%n};
+        const near=[{id:'a',x:0,y:0,w:1,h:1,value:20},{id:'b',x:4,y:3,w:1,h:1,value:90}];
+        const moved=Cargo465.move(near,'a',4,3);
+        assert(moved&&Math.abs(moved.find(p=>p.id==='b').x-4)+Math.abs(moved.find(p=>p.id==='b').y-3)===1,'Neighbour not moved to nearest cell');
+        let success=0,rejected=0,cases=0,maxMs=0;
+        const sizes=[[1,1],[2,1],[1,2],[2,2],[1,4],[4,1]];
+        for(let trial=0;trial<80;trial++){
+            let items=[];
+            for(let i=0;i<18;i++){
+                const [w,h]=sizes[next(sizes.length)],slot=Cargo465.slot(items,w,h);
+                if(slot)items.push({id:'i'+i,...slot,w,h,value:i+1,rarity:i%4});
+            }
+            if(!items.length)continue;
+            for(let attempt=0;attempt<8;attempt++){
+                const p=items[next(items.length)],x=next(6),y=next(5),rotate=next(2)===1;
+                const original=JSON.stringify(items),start=performance.now(),out=Cargo465.move(items,p.id,x,y,rotate);
+                maxMs=Math.max(maxMs,performance.now()-start);cases++;
+                assert(JSON.stringify(items)===original,'Input mutation');
+                if(!out){rejected++;continue}
+                success++;
+                assert(out.length===items.length,'Lost item');
+                assert(new Set(out.map(i=>i.id)).size===items.length,'Duplicate item');
+                for(const item of out){
+                    const before=items.find(i=>i.id===item.id);
+                    assert(before&&before.value===item.value&&before.rarity===item.rarity,'Changed value or rarity');
+                    assert(Cargo465.fits(out.filter(i=>i.id!==item.id),item.x,item.y,item.w,item.h),'Overlap or bounds');
+                    assert(item.id===p.id?item.w===(rotate?p.h:p.w)&&item.h===(rotate?p.w:p.h):item.w===before.w&&item.h===before.h,'Unexpected dimensions');
+                }
+                const fixed=out.find(i=>i.id===p.id);
+                assert(fixed.x===x&&fixed.y===y,'Dragged item not at target');
+                assert(JSON.stringify(Cargo465.move(items,p.id,x,y,rotate))===JSON.stringify(out),'Non-deterministic packing');
+                items=out;
+            }
+        }
+        assert(cases===640&&success>0&&rejected>0,'Incomplete test coverage');
+        return {cases,success,rejected,maxMs};
+    }""")
+    (folder/'packing-stress.json').write_text(json.dumps(stats,indent=2),encoding='utf-8')
+
+def cargo_cancel(page, ctx, size):
+    page.evaluate("""() => {
+        __test.reset(461);S.phase='exit';
+        S.cargo465={items:[{...Cargo465.roll(465,1),id:'a',x:0,y:0,w:2,h:2},{...Cargo465.roll(465,2),id:'b',x:2,y:0,w:2,h:2}],pending:null,opened:[S.room]};
+        openCargo();
+    }""")
+    before=page.evaluate('JSON.stringify(S.cargo465.items)')
+    r=page.locator('#cargoGrid').bounding_box()
+    page.mouse.move(r['x']+15,r['y']+15)
+    page.mouse.down()
+    page.mouse.move(r['x']+r['width']/3+15,r['y']+15,steps=6)
+    assert page.locator('#cargoGrid').get_attribute('data-preview')=='valid'
+    page.locator('#cargoGrid').dispatch_event('pointercancel',{'pointerId':1})
+    page.mouse.up()
+    assert page.evaluate('JSON.stringify(S.cargo465.items)')==before
+    assert page.locator('#cargoGrid').get_attribute('data-preview') is None
+    assert page.locator('#cargoGrid .held').count()==0
+    assert page.locator('#cargoGrid [data-repack]').count()==0
+    shot(page,'cargo-cancel')
+
 def check(browser, fn, size):
     name = f'{fn.__name__}-{size[0]}'
     errors = []
@@ -226,7 +292,7 @@ try:
             for size in [(320,568),(390,844),(430,932)]:
                 for fn in (cargo,cargo_rarity):
                     report['cases'].append(check(browser,fn,size))
-            for fn in (trade,garage,lab_cargo,reduced_cargo):
+            for fn in (trade,garage,lab_cargo,reduced_cargo,packing_stress,cargo_cancel):
                 report['cases'].append(check(browser,fn,(390,844)))
         finally:
             browser.close()

@@ -66,10 +66,57 @@
 @media(max-width:350px){.cargo467 .cargoCrate{min-height:100px}.cargo467 .cargoReveal{grid-template-columns:44px minmax(0,1fr) auto auto;gap:4px;min-height:66px;padding:5px}.cargo467 .cargoReveal>svg{width:44px;height:54px}.cargo467 .cargoReveal button{padding:5px;font-size:10px}.cargo467 .cargoReveal .revealRarity{font-size:7px}}
 @media(prefers-reduced-motion:reduce){.cargo467 .cargoReveal:before,.cargo467 .cargoReveal>svg{animation:none!important}}
 
+
+/* Pass 4 — keep all essential cargo controls visible during reward decisions. */
+.cargo467 .crate-copy>span{line-height:1.35}
+.cargo467 .cargoCrate{background:linear-gradient(100deg,#15201f09,#121819d8 77%),var(--cargo-world) center 44%/cover}
+.cargo467 .cargo-pending-placeholder{display:none}
+.cargo467.cargo-pending .cargoInspect{display:none}
+.cargo467.cargo-pending #cargoTrade466{display:none}
+.cargo467.cargo-pending .cargoCrate{margin-bottom:7px}
+.cargo467.cargo-pending .cargoReveal{margin-bottom:7px}
+.cargo467.cargo-pending #cargoStatus{min-height:14px}
+.cargo467.cargo-pending .cargoCapacity{margin-top:7px}
+.cargo467.cargo-pending footer{margin-top:0}
+.cargo467 .cargoReveal>svg{filter:drop-shadow(0 5px 5px #000b)}
+.cargo467 .cargoReveal:before{background:radial-gradient(ellipse at 12% 50%,color-mix(in srgb,var(--rare),transparent 25%),color-mix(in srgb,var(--rare),transparent 78%) 25%,transparent 63%)}
+.cargo467 #cargoGrid .cargoItem[data-repack]{outline:1px dashed #d4dfc4;outline-offset:-3px}
+.cargo467 #cargoGrid[data-preview="valid"]::after{border-color:#dbe5d2;box-shadow:inset 0 0 12px #a9c39c38}
+.cargo467 footer button:focus-visible,.cargo467 #cargoOpen:focus-visible,.cargo467 #cargoAccept:focus-visible,.cargo467 #cargoReject:focus-visible,.cargo467 #cargoTrade466:focus-visible{outline:2px solid #e0e9d8;outline-offset:-3px}
+@media(max-height:650px){.cargo467.cargo-pending .cargoCrate{min-height:80px;grid-template-columns:37% 1fr;padding:3px 8px;margin-top:5px}.cargo467.cargo-pending .crate465{max-width:90px;justify-self:center}.cargo467.cargo-pending .cargoReveal{min-height:59px;margin-bottom:6px}.cargo467.cargo-pending .cargoReveal>svg{height:46px}.cargo467.cargo-pending .cargoCapacity{margin-top:5px}.cargo467.cargo-pending #cargoStatus{padding:1px 0;min-height:12px}}
+
 </style>
 <script id="cargo467-script">
 (()=>{
 'use strict';
+
+/* Preserve all inventory state on a failed move. Prefer the shortest move of
+   affected neighbours; only use the original bounded full search if needed. */
+const fallbackMove467=Cargo465.move;
+Cargo465.move=function(items,id,x,y,rotate=false){
+ const p=items.find(i=>i.id===id);
+ if(!p||!Number.isInteger(x)||!Number.isInteger(y))return null;
+ const w=rotate?p.h:p.w,h=rotate?p.w:p.h;
+ if(!Cargo465.fits([],x,y,w,h))return null;
+ const fixed={...p,x,y,w,h},others=items.filter(i=>i.id!==id);
+ const keep=others.filter(i=>Cargo465.fits([fixed],i.x,i.y,i.w,i.h));
+ const displaced=others.filter(i=>!keep.includes(i)).sort((a,b)=>b.w*b.h-a.w*a.h);
+ const result=[fixed,...keep];
+ for(const item of displaced){
+  const spots=[];
+  for(let yy=0;yy<Cargo465.H;yy++)for(let xx=0;xx<Cargo465.W;xx++){
+   if(!Cargo465.fits(result,xx,yy,item.w,item.h))continue;
+   const distance=Math.abs(xx-item.x)+Math.abs(yy-item.y);
+   const swap=Math.abs(xx-p.x)+Math.abs(yy-p.y);
+   spots.push({x:xx,y:yy,distance,swap});
+  }
+  spots.sort((a,b)=>a.distance-b.distance||a.swap-b.swap||a.y-b.y||a.x-b.x);
+  if(!spots.length)return fallbackMove467(items,id,x,y,rotate);
+  const t=spots[0];result.push({...item,x:t.x,y:t.y});
+ }
+ return result;
+};
+
 let serial=0;
 const originalArt=cargoArt, originalOpen=openCargo;
 function art(p){
@@ -120,6 +167,11 @@ function decorate(lab=false){
   const chosen=grid.querySelector('.chosen'),p=state.items.find(i=>i.id===chosen?.dataset.id);inspected=p||null;
   rotate.disabled=!p;drop.disabled=!p;if(trade)trade.disabled=!state.items.length||!!state.pending;
   const isOpen=!!state.pending||(!lab&&state.opened.includes(S.room));el.classList.toggle('opened',isOpen);updateCrate(isOpen);
+  panel.classList.toggle('cargo-pending',!!state.pending);panel.classList.toggle('cargo-has-selection',!!p);
+  const labelText=state.pending?'НАЙДЕН ПРЕДМЕТ':isOpen?'ГРУЗ ИЗВЛЕЧЁН':'ГРУЗОВОЙ МОДУЛЬ';
+  if(label.textContent!==labelText)label.textContent=labelText;
+  const buttonText=isOpen?'Контейнер открыт':'Открыть контейнер';
+  if(b.textContent!==buttonText)b.textContent=buttonText;
   const revealCard=pending.querySelector('.cargoReveal');
   if(revealCard&&state.pending&&!revealCard.dataset.rarity){revealCard.dataset.rarity=String(state.pending.rarity);const title=document.createElement('span');title.className='revealRarity';title.textContent=names[state.pending.rarity];revealCard.querySelector('span').prepend(title)}
   const reveal=pending.querySelector('.cargoReveal span small');
@@ -146,7 +198,7 @@ function decorate(lab=false){
   if(packed)for(const q of packed){const old=state.items.find(i=>i.id===q.id);if(q.id!==p.id&&old&&(q.x!==old.x||q.y!==old.y)){const item=Array.from(grid.children).find(i=>i.dataset.id===q.id);if(item)item.dataset.repack='true'}}
  });
  grid.addEventListener('pointerup',()=>{if(grip){const p=state.items.find(i=>i.id===grip.id);if(p&&(p.x!==grip.startX||p.y!==grip.startY))tone(148,.075,.014)}clearPreview()});
- grid.addEventListener('pointercancel',clearPreview);grid.addEventListener('lostpointercapture',clearPreview);
+ grid.addEventListener('pointercancel',clearPreview);grid.addEventListener('lostpointercapture',()=>{if(grip){grid.onpointercancel?.();clearPreview()}});
  b.addEventListener('click',()=>{if(state.pending){tone(105,.14,.018);setTimeout(()=>{if(el.isConnected)tone(310,.10,.012)},95)}});
  panel.addEventListener('click',e=>{const id=e.target.closest('button')?.id;if(id==='cargoAccept'&&!state.pending){tone(330,.12,.016);setTimeout(()=>{if(panel.isConnected)tone(495,.08,.011)},70)}else if(id==='cargoRotate'&&inspected)tone(180,.065,.012);else if(id==='cargoDrop')tone(95,.13,.012)});
 
