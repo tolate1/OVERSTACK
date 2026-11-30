@@ -1,5 +1,5 @@
 # OVERSTACK — Extraction & Permanent Progression
-Status: planned extension, not implemented. Baseline: 4.64. Existing roadmap remains intact.
+Status: evolving candidate, not accepted. Original design baseline: 4.64. Cargo, sale and garage implementations exist on the 4.69 draft branch; this document also contains unimplemented proposals. Existing roadmap remains intact.
 
 ## Design contract
 Preserve approved combat HUD, arena backgrounds, existing artifacts and dash. Loot is separate from run artifacts. Permanent purchases unlock equipment choices, not compulsory stat inflation.
@@ -26,3 +26,7 @@ P6: paired full runs, economy pacing, device performance, visual audit; continue
 
 ## Acceptance
 No HUD/background changes. Old combat seeds match with feature inactive. Grid bounds/overlap/rotation/full cargo tests; rarity distribution tests; sale once, defeat, reload and duplicate credit tests; garage purchase/equip and insufficient funds tests. Screenshots at existing four control resolutions; reduced motion; no fabricated AAA score. Every menu update synchronized with Component Lab. No release claim until actual checks.
+
+## 4.69 proposed trade objective — design hypothesis, not implemented by this documentation commit
+Preserve single trade opportunity per expedition, lost unsold cargo on death and durable banked currency. Make the merchant a physical presence. Approach → explicit accept/decline decision → docking/transfer zone → hold against interceptor pressure → confirmed transfer/settlement → return to expedition. Define explicit interruption, failure, retry and save/recovery behavior before implementing. Test the same encounter seeds with different loadouts and cargo values.
+The owner audit suggests value-sensitive pressure without unfairly punishing valuable drops. Retain current sector/build scaling as the baseline; if experimenting with cargo-value influence, use a disclosed, bounded optional risk/reward tier chosen by the player rather than hidden automatic scaling. Test both designs for early-sale dominance, late-sale incentives, actual win rate, loss distribution and pacing. No decision yet to replace current battle objective or change final extraction banking. Do not alter protected HUD or original arena textures; use world-space telegraphs and an accessible reduced-motion route.
