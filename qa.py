@@ -11,7 +11,13 @@ parser.add_argument('--browser', choices=['firefox', 'webkit'], required=True)
 args = parser.parse_args()
 folder = root / 'qa-results' / args.browser
 folder.mkdir(parents=True, exist_ok=True)
-server = ThreadingHTTPServer(('127.0.0.1', 0), partial(SimpleHTTPRequestHandler, directory=str(root)))
+class QAHandler(SimpleHTTPRequestHandler):
+    def end_headers(self):
+        self.send_header('Access-Control-Allow-Origin', '*')
+        self.send_header('Cross-Origin-Resource-Policy', 'cross-origin')
+        super().end_headers()
+
+server = ThreadingHTTPServer(('127.0.0.1', 0), partial(QAHandler, directory=str(root)))
 threading.Thread(target=server.serve_forever, daemon=True).start()
 url = f'http://127.0.0.1:{server.server_port}'
 
@@ -526,7 +532,7 @@ def pickup_overflow_retry(page, ctx, size):
     shot(page,f'overflow-retry-{size[0]}')
 
 def sale_persistence(page, ctx, size):
-    # A. Ordinary successful sale. pagehide must persist done/inactive, not pre-sale active.
+    # Normal reload: the sale is already committed and must stay done/inactive.
     page.evaluate("""() => {
         __test.reset(46801);S.phase='exit';S.cargo465={items:[{...Cargo465.roll(465,1),id:'qa-normal-sale',value:3000,x:0,y:0}],pending:null,opened:[]};
         S.sale466={id:'qa-normal-sale',amount:3000,active:true,done:false};__test.debugOff();
@@ -535,10 +541,10 @@ def sale_persistence(page, ctx, size):
     }""")
     page.reload(wait_until='load');page.wait_for_function('window.__test')
     assert page.evaluate("""() => {const run=read(STORE),meta=read('overstack.meta466');return meta.credits===3000&&meta.receipts['qa-normal-sale']===3000&&run.state.sale466.done===true&&run.state.sale466.active===false&&run.state.cargo465.items.length===0}""")
-    page.evaluate('restore();if(!cash466()||cash466())throw Error("Normal reload receipt replay failed");save()')
-    assert page.evaluate('meta466().credits===3000&&S.sale466.done&&!S.sale466.active&&S.cargo465.items.length===0')
+    page.evaluate('restore()')
+    assert page.evaluate('meta466().credits===3000&&S.sale466.done&&!S.sale466.active&&S.cargo465.items.length===0&&!cash466()')
 
-    # B. Interrupted commit. Metadata receipt is durable while the run snapshot is stale/active.
+    # Interrupted commit: metadata receipt exists but persisted expedition still has active sale + cargo.
     page.evaluate("""() => {
         __test.reset(46802);S.phase='exit';S.cargo465={items:[{...Cargo465.roll(465,1),id:'qa-crash-sale',value:3000,x:0,y:0}],pending:null,opened:[]};
         S.sale466={id:'qa-crash-sale',amount:3000,active:true,done:false};__test.debugOff();save();
@@ -550,11 +556,10 @@ def sale_persistence(page, ctx, size):
     page.evaluate('save()');page.reload(wait_until='load');page.wait_for_function('window.__test');page.evaluate('restore()')
     assert page.evaluate('meta466().credits===3000&&S.sale466.done&&!S.sale466.active&&!cash466()')
 
-    # C. Failed metadata write and mismatched receipt cannot consume cargo.
+    # A failed metadata write or a mismatched receipt cannot consume the cargo.
     page.evaluate("""() => {
         __test.reset(46803);S.phase='exit';S.cargo465={items:[{...Cargo465.roll(465,1),id:'qa-write-failure',value:3000,x:0,y:0}],pending:null,opened:[]};
-        S.sale466={id:'qa-write-failure',amount:3000,active:true,done:false};__test.debugOff();
-        localStorage.setItem('overstack.meta466',JSON.stringify({credits:0,owned:[],receipts:{},equipped:'pulse'}));save();
+        S.sale466={id:'qa-write-failure',amount:3000,active:true,done:false};__test.debugOff();localStorage.setItem('overstack.meta466',JSON.stringify({credits:0,owned:[],receipts:{},equipped:'pulse'}));save();
         const original=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k==='overstack.meta466')throw new DOMException('Quota test','QuotaExceededError');return original.call(this,k,v)};
         const result=cash466();Storage.prototype.setItem=original;
         if(result||S.cargo465.items.length!==1||!S.sale466.active||S.sale466.done||meta466().credits!==0)throw Error('Write failure consumed sale');
@@ -564,8 +569,6 @@ def sale_persistence(page, ctx, size):
     }""")
     assert page.evaluate('cash466()===true&&meta466().credits===3000&&S.cargo465.items.length===0&&S.sale466.done')
     page.evaluate('save()')
-
-    # Purchase/reload/defeat remains covered after all transaction scenarios.
     page.evaluate('garage466()');page.click('[data-weapon466="rail"]');page.reload(wait_until='load');page.wait_for_function('window.__test')
     assert page.evaluate('meta466().credits===500&&meta466().equipped==="rail"')
     page.evaluate('restore();S.cargo465={items:[{...Cargo465.roll(465,1),id:"unsold",x:0,y:0}],pending:null,opened:[]};end(false)')
