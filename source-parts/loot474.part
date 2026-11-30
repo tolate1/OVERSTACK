@@ -200,6 +200,13 @@
 @media(prefers-reduced-motion:reduce){
  .lootDrag479>svg,.cargo467.lootManifest477 #cargoGrid .cargoItem.held>svg{transform:none}
 }
+
+/* 4.91: exact source-to-destination paths, not a decorative particle effect. */
+.cargo467 #cargoGrid .repackRoutes491{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;pointer-events:none;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:4 3;opacity:.92;filter:drop-shadow(0 1px 1px #000)}
+.cargo467.lootManifest477 #cargoStatus[data-feedback491]{position:relative;color:transparent}
+.cargo467.lootManifest477 #cargoStatus .cargoPreviewFeedback491{position:absolute;inset:0;display:flex;align-items:center;white-space:nowrap;overflow:hidden;color:#d0dec8;font-size:10px;font-weight:600;letter-spacing:0;pointer-events:none}
+.cargo467.lootManifest477 #cargoStatus[data-feedback491="invalid"] .cargoPreviewFeedback491{color:#e0a195}
+.cargo467.lootManifest477 #cargoStatus[data-feedback491="outside"] .cargoPreviewFeedback491{color:#aeb9ae}
 </style>
 <script id="loot474-script">
 (()=>{

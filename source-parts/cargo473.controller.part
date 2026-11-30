@@ -131,6 +131,29 @@ function openCargo(back=renderPauseMenu,lab=false){let c=lab?window.cargoLab465?
  const rotate=card.querySelector('#lootRotate480');if(rotate)rotate.setAttribute('aria-pressed',String(turn));card.dataset.turn480=String(turn);
  }
  function clearPreview(){delete grid.dataset.preview;repackLayer.replaceChildren();for(const b of nodes.values())delete b.dataset.repack}
+ // The message occupies the existing status line; it must not resize the grid
+ // while the pointer owner holds its measured rect. Existing errors survive cancellation.
+ let feedback491=null;
+ function previewFeedback491(text,mode){
+  if(!panel.classList.contains('lootManifest477'))return;
+  if(!feedback491){feedback491=document.createElement('span');feedback491.className='cargoPreviewFeedback491';status.append(feedback491)}
+  if(feedback491.textContent!==text)feedback491.textContent=text;
+  status.dataset.feedback491=mode;
+ }
+ function clearFeedback491(){feedback491?.remove();feedback491=null;delete status.dataset.feedback491}
+ const svgNS491='http://www.w3.org/2000/svg';
+ function repackPath491(layer,old,next){
+  const a=[(old.x+old.w/2)*100,(old.y+old.h/2)*100],b=[(next.x+next.w/2)*100,(next.y+next.h/2)*100];
+  const dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy);
+  if(!length)return;
+  // Direction arrow terminates just inside the destination; line endpoints
+  // come from the authoritative old and planned footprint centers.
+  const ux=dx/length,uy=dy/length,tip=[b[0]-ux*12,b[1]-uy*12],base=[tip[0]-ux*15,tip[1]-uy*15];
+  const path=document.createElementNS(svgNS491,'path');path.dataset.item=next.id;
+  path.dataset.from=old.x+','+old.y;path.dataset.to=next.x+','+next.y;
+  path.setAttribute('d','M'+a.join(' ')+' L'+tip.join(' ')+' M'+[base[0]-uy*8,base[1]+ux*8].join(' ')+' L'+tip.join(' ')+' L'+[base[0]+uy*8,base[1]-ux*8].join(' '));
+  path.setAttribute('stroke',colors[next.rarity]);path.setAttribute('vector-effect','non-scaling-stroke');layer.append(path);
+ }
  function target(e,d){const r=d.rect;return {x:Math.round((e.clientX-r.left-d.dx)/(r.width/6)),y:Math.round((e.clientY-r.top-d.dy)/(r.height/5))}}
  function plan(d,x,y){const key=x+':'+y;if(d.cache.has(key))return d.cache.get(key);const out=d.pending?planPickup479(c.items,d.pending,x,y,d.turn):Cargo465.move(c.items,d.id,x,y);d.cache.set(key,out);return out}
  function preview(e,d){
@@ -144,22 +167,36 @@ function openCargo(back=renderPauseMenu,lab=false){let c=lab?window.cargoLab465?
   }
   const {x,y}=target(e,d),key=x+':'+y;if(key===d.key)return;d.key=key;clearPreview();
   const p=d.pending?orientedLoot480(d.pending,d.turn):c.items.find(p=>p.id===d.id);
-  if(!p||x<0||y<0||x+p.w>6||y+p.h>5){if(d.ghost)d.ghost.dataset.valid='false';return}
+  if(!p||x<0||y<0||x+p.w>6||y+p.h>5){if(d.ghost)d.ghost.dataset.valid='false';previewFeedback491('За пределами отсека','outside');d.valid491=null;return}
   const packed=plan(d,x,y);if(d.ghost)d.ghost.dataset.valid=String(!!packed);
+  if(!packed){
+   previewFeedback491('Не помещается','invalid');
+   const now=performance.now();
+   if(panel.classList.contains('lootManifest477')&&d.valid491!==false&&now-(d.rejectAt491??-Infinity)>=160){d.rejectAt491=now;cue('blocked')}
+  }
+  d.valid491=!!packed;
   grid.dataset.preview=packed?'valid':'invalid';for(const [k,v] of Object.entries({px:x,py:y,pw:p.w,ph:p.h}))grid.style.setProperty('--'+k,v);
   if(packed){
+   let count491=0;
+   const physical491=panel.classList.contains('lootManifest477');
+   const routes491=physical491?document.createElementNS(svgNS491,'svg'):null;
+   if(routes491){routes491.setAttribute('class','repackRoutes491');routes491.setAttribute('viewBox','0 0 600 500');routes491.setAttribute('preserveAspectRatio','none');repackLayer.append(routes491)}
    for(const n of packed){
     const old=c.items.find(p=>p.id===n.id);
     if(n.id===d.id||!old||old.x===n.x&&old.y===n.y)continue;
+    count491++;
     nodes.get(n.id)?.setAttribute('data-repack','true');
+    if(routes491)repackPath491(routes491,old,n);
     const mark=document.createElement('span');mark.className='repackDestination481';mark.dataset.item=n.id;mark.dataset.x=String(n.x);mark.dataset.y=String(n.y);
     Object.assign(mark.style,{left:n.x*100/6+'%',top:n.y*20+'%',width:n.w*100/6+'%',height:n.h*20+'%'});
     mark.style.setProperty('--rare',colors[n.rarity]);repackLayer.append(mark);
    }
+   if(routes491&&!count491)routes491.remove();
+   previewFeedback491(count491?'Автоупаковка · сдвиг: '+count491:'Можно разместить','valid');
    if(x!==p.x||y!==p.y)cue('slot')
   }
  }
- function release(d){const b=nodes.get(d.id);b?.classList.remove('held');b?.style.removeProperty('left');b?.style.removeProperty('top');d.ghost?.remove();if(d.card)delete d.card.dataset.dragging479;clearPreview();delete panel.dataset.dragActive481;try{if(grid.hasPointerCapture(d.pointer))grid.releasePointerCapture(d.pointer)}catch{}}
+ function release(d){const b=nodes.get(d.id);b?.classList.remove('held');b?.style.removeProperty('left');b?.style.removeProperty('top');d.ghost?.remove();if(d.card)delete d.card.dataset.dragging479;clearPreview();clearFeedback491();delete panel.dataset.dragActive481;try{if(grid.hasPointerCapture(d.pointer))grid.releasePointerCapture(d.pointer)}catch{}}
  function cancel(){if(!dragging)return;const d=dragging;dragging=null;release(d);announce()}
  function sizePendingGhost480(d){
   const p=orientedLoot480(d.pending,d.turn),r=d.rect;

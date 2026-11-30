@@ -1119,7 +1119,9 @@ def direct_pickup_479(page, ctx, size):
     # Outside-grid drop and cancellation are non-destructive.
     grid=begin()
     page.mouse.move(grid['x']+grid['width']/2,grid['y']-15,steps=5)
+    assert page.locator('.cargoPreviewFeedback491').inner_text()=='За пределами отсека'
     page.mouse.up()
+    assert page.locator('.cargoPreviewFeedback491,.repackRoutes491').count()==0
     assert page.evaluate("S.loot474.cursor===0&&S.cargo465.items.length===0")
     assert page.locator('.lootDrag479').count()==0
     grid=begin()
@@ -1154,17 +1156,25 @@ def direct_pickup_479(page, ctx, size):
     move(grid,4,2)
     assert page.locator('#cargoGrid').get_attribute('data-preview')=='valid'
     assert page.locator('#cargoGrid [data-repack]').count()==1
+    assert page.locator('.cargoPreviewFeedback491').inner_text()=='Автоупаковка · сдвиг: 1'
+    route=page.locator('.repackRoutes491 path')
+    assert route.count()==1
     dest=page.locator('.repackDestination481')
     assert dest.count()==1
     displaced=next(p for p in expected if p['id']!=page.evaluate('S.cargo465.pending.id'))
     assert dest.get_attribute('data-item')==displaced['id']
     assert int(dest.get_attribute('data-x'))==displaced['x']
     assert int(dest.get_attribute('data-y'))==displaced['y']
+    old=next(p for p in page.evaluate("S.cargo465.items") if p['id']==displaced['id'])
+    assert route.get_attribute('data-item')==displaced['id']
+    assert route.get_attribute('data-from')==f"{old['x']},{old['y']}"
+    assert route.get_attribute('data-to')==f"{displaced['x']},{displaced['y']}"
+    assert page.locator('.repackRoutes491').evaluate("e=>getComputedStyle(e).pointerEvents==='none'")
     shot(page,'direct-pickup-repack-479')
     page.mouse.up()
     assert page.evaluate("S.cargo465.items")==expected
     assert page.evaluate("S.loot474.cursor===2&&validSave(read(STORE))")
-    assert page.locator('.lootDrag479,[data-dragging479],[data-repack]').count()==0
+    assert page.locator('.lootDrag479,[data-dragging479],[data-repack],.cargoPreviewFeedback491,.repackRoutes491').count()==0
     shot(page,'direct-pickup-complete-479')
     page.reload(wait_until='load');page.wait_for_function('window.__test')
     page.evaluate('restore();openCargo()')
