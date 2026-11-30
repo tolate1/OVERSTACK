@@ -117,7 +117,7 @@ def cargo(page, ctx, size):
     assert page.evaluate('S.cargo465.items.length') == 1
     assert page.locator('#cargoOpen').is_disabled()
     assert page.locator('.cargo467.cargo-spent').count()==1
-    page.evaluate("S.cargo465.items=[{...Cargo465.roll(465,1),id:'a',x:0,y:0,w:2,h:2},{...Cargo465.roll(465,2),id:'b',x:2,y:0,w:2,h:2}];openCargo()")
+    page.evaluate("S.cargo465.items=[{...Array.from({length:4096},(_,i)=>Cargo465.roll(465,i+1)).find(p=>p.kind467==='power'),id:'a',x:0,y:0},{...Array.from({length:4096},(_,i)=>Cargo465.roll(465,i+1)).find(p=>p.kind467==='optic'),id:'b',x:2,y:0}];openCargo()")
     motion_hold(page,size,'repack-before')
     r = page.locator('#cargoGrid').bounding_box()
     page.mouse.move(r['x']+15,r['y']+15)
@@ -178,6 +178,8 @@ def cargo_rarity(page, ctx, size):
 def trade(page, ctx, size):
     page.evaluate("__test.reset(461);debugMeta466={credits:0,owned:[],receipts:{},equipped:'pulse'};S.phase='exit';S.cargo465={items:[{...Cargo465.roll(465,1),id:'sale-item',value:3000,x:0,y:0}],pending:null,opened:[]};trade466()")
     page.locator('#tradeGo').wait_for()
+    assert page.locator('.meta-trade .encounterTag').count()==1
+    assert page.locator('.meta-trade .tradeSummary').count()==1
     shot(page, f'trade-{size[0]}')
     motion_hold(page,size,'trade-before')
     # Exercise the actual horizontal swipe gesture, not only the click fallback.
@@ -195,6 +197,8 @@ def trade(page, ctx, size):
     assert page.evaluate('cash466()') is False
     shot(page, f'sale-early-{size[0]}')
     page.wait_for_timeout(750)
+    assert page.locator('.saleAmount').inner_text()=='+3000'
+    assert page.locator('.saleLedger strong').inner_text().strip()=='3000'
     shot(page, f'sale-{size[0]}')
     motion_hold(page,size,'sale-settled')
     page.click('#saleContinue')
@@ -203,6 +207,9 @@ def trade(page, ctx, size):
 
 def garage(page, ctx, size):
     page.evaluate("__test.reset(461);debugMeta466={credits:3000,owned:[],receipts:{},equipped:'pulse'};garage466()")
+    assert page.locator('.meta-garage [data-status="equipped"]').count()==1
+    assert page.locator('.weaponModel466 svg').count()==3
+    assert page.locator('[data-weapon466="tesla"]').get_attribute('data-status')=='locked'
     shot(page, f'garage-before-{size[0]}')
     motion_hold(page,size,'garage-before')
     assert page.locator('[data-weapon466="tesla"]').is_disabled()
@@ -212,6 +219,7 @@ def garage(page, ctx, size):
     page.click('[data-weapon466="pulse"]')
     page.click('[data-weapon466="rail"]')
     assert page.evaluate('meta466().credits===500')
+    assert page.locator('[data-weapon466="rail"]').get_attribute('data-status')=='equipped'
     shot(page, f'garage-{size[0]}')
     motion_hold(page,size,'garage-equipped')
 
@@ -285,7 +293,7 @@ def packing_stress(page, ctx, size):
 def cargo_cancel(page, ctx, size):
     page.evaluate("""() => {
         __test.reset(461);S.phase='exit';
-        S.cargo465={items:[{...Cargo465.roll(465,1),id:'a',x:0,y:0,w:2,h:2},{...Cargo465.roll(465,2),id:'b',x:2,y:0,w:2,h:2}],pending:null,opened:[S.room]};
+        S.cargo465={items:[{...Array.from({length:4096},(_,i)=>Cargo465.roll(465,i+1)).find(p=>p.kind467==='power'),id:'a',x:0,y:0},{...Array.from({length:4096},(_,i)=>Cargo465.roll(465,i+1)).find(p=>p.kind467==='optic'),id:'b',x:2,y:0}],pending:null,opened:[S.room]};
         openCargo();
     }""")
     before=page.evaluate('JSON.stringify(S.cargo465.items)')
@@ -341,6 +349,27 @@ def trade_touch_tap(page, ctx, size):
     page.touchscreen.tap(box['x']+box['width']/2,box['y']+box['height']/2)
     assert page.evaluate('window.__touchSeen&&S.sale466.active')
 
+def catalog_identity(page, ctx, size):
+    result=page.evaluate("""() => {
+        const types=new Map();
+        for(let i=1;i<=4096;i++){const p=Cargo465.roll(465,i);types.set(p.kind467,p)}
+        const expected=['microchip','power','drive','bearing','optic','rod'];
+        if(expected.some(k=>!types.has(k)))throw Error('Missing catalog type');
+        for(const [kind,p] of types){
+            const legacy={...p};delete legacy.kind467;
+            if(__test.cargoKind467(legacy)!==kind)throw Error('Legacy identity');
+            const changed={...p,name:'Translated',w:p.h,h:p.w};
+            if(__test.cargoKind467(changed)!==kind)throw Error('Rotation/locale changed identity');
+        }
+        __test.reset(461);S.phase='exit';
+        const items=[];for(const p of types.values()){const slot=Cargo465.slot(items,p.w,p.h);if(!slot)throw Error('Missing space');items.push({...p,...slot,id:p.kind467})}
+        S.cargo465={items,pending:null,opened:[S.room]};openCargo();
+        return Array.from(types.keys());
+    }""")
+    assert len(result)==6
+    assert page.locator('#cargoGrid [data-kind]').count()==6
+    shot(page,'cargo-catalog-all')
+
 def check(browser, fn, size):
     name = f'{fn.__name__}-{size[0]}'
     errors = []
@@ -388,7 +417,7 @@ try:
             for size in [(320,568),(390,844),(430,932)]:
                 for fn in (cargo,cargo_rarity,trade,garage):
                     report['cases'].append(check(browser,fn,size))
-            for fn in (lab_cargo,reduced_cargo,packing_stress,cargo_cancel,cargo_audio,trade_gestures,trade_touch_tap):
+            for fn in (lab_cargo,reduced_cargo,packing_stress,cargo_cancel,cargo_audio,trade_gestures,trade_touch_tap,catalog_identity):
                 report['cases'].append(check(browser,fn,(390,844)))
         finally:
             browser.close()
