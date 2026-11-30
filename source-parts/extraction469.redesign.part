@@ -36,6 +36,17 @@
 .meta467 .weaponBenchLabel467{border-top:1px solid #75877955;letter-spacing:.04em}
 @media(max-width:350px){.meta467 .tradeApproach469{padding:9px}.meta467 .approachCopy469 strong{font-size:15px}.meta467 .approachThreat469{font-size:9px}}
 @media(prefers-reduced-motion:reduce){.meta467 .approachShip469{animation:none!important}.meta467 .tradeApproach469{animation:none!important}}
+
+/* Cargo material pass: machined edges, recessed tray and restrained tier engraving. */
+.cargo467 .cargoCrate{border:1px solid #77877b66;border-radius:3px;background:linear-gradient(112deg,#111a18d9,#202b26aa 43%,#0d1515ed),var(--cargo-world) center/cover;box-shadow:inset 0 1px #dce5d51c,inset 0 -12px 20px #050b0a88,0 8px 18px #0006}
+.cargo467 .cargoCrate:after{content:"";position:absolute;inset:5px;pointer-events:none;border:1px solid #aeb9a51c;background:linear-gradient(90deg,transparent 0 47%,#d1d9c70c 47.2% 47.6%,transparent 47.8%),linear-gradient(180deg,#dce5d50b,transparent 18%);z-index:2}
+.cargo467 .crate465{filter:drop-shadow(0 8px 7px #000b) contrast(1.04)}
+.cargo467 #cargoGrid{border:1px solid #8a9a8b88;background-color:#101716;background-image:linear-gradient(90deg,#dce6d90b 1px,transparent 1px),linear-gradient(180deg,#dce6d90b 1px,transparent 1px),radial-gradient(ellipse at 50% 35%,#34453b66,transparent 72%);box-shadow:inset 0 3px 14px #000d,inset 0 0 0 3px #070d0c,0 3px 8px #0006}
+.cargo467 #cargoGrid .cargoItem{border-radius:2px;background:linear-gradient(145deg,#39443d 0%,#202a26 22%,#111918 72%,#26332c 100%);box-shadow:inset 0 1px #e1e9d51c,inset 1px 0 #d9e3d20b,inset 0 -2px 4px #000b,0 2px 4px #0007}
+.cargo467 #cargoGrid .cargoItem.chosen{border-color:#e0e5d5;box-shadow:inset 0 0 0 1px #e4e9dc66,0 0 0 1px #d9e4ce55,0 3px 9px #0009}
+.cargo467 #cargoGrid .cargoItem.held{background:linear-gradient(145deg,#4a594b,#25342c 35%,#111918);box-shadow:inset 0 1px #eef2df55,0 12px 22px #000c}
+.cargo467 .cargoReveal{border-radius:3px;border-top:1px solid #a8b39c66;border-bottom:1px solid #64756866;background:linear-gradient(100deg,#27332c,#18211f 60%,#111918);box-shadow:inset 0 1px #e3eadc16,0 4px 10px #0005}
+.cargo467 .cargoReveal[data-rarity="3"]{border-color:#c5a36d99;box-shadow:inset 0 1px #f2dfb466,0 0 16px #b58b4b22}
 </style>
 <script id="extraction469-redesign-script">
 (()=>{
