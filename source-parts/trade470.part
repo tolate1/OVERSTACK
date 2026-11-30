@@ -5,6 +5,10 @@
 .meta467 .tradeArt466 .tradeDock470{position:absolute;z-index:4;left:50%;bottom:9px;transform:translateX(-50%);font-size:10px;letter-spacing:.06em;background:#152724e8;border:1px solid #86a99a;padding:4px 9px;color:#e0ead9;white-space:nowrap}
 @media(max-height:650px){.meta467 .tradeObjective470{padding:3px 0;gap:2px 8px}.meta467 .tradeObjective470 small{font-size:10px}}
 .weaponRender470{width:100%;height:100%;object-fit:contain;display:block;filter:drop-shadow(0 5px 6px #0007)}.weaponBenchModel467 .weaponRender470{max-height:100%;min-height:0;min-width:0}.tradeApproach469 img.approachShip469{object-fit:contain;width:85%;max-height:100%}
+.weaponFacts471{border-top:1px solid #667b6c66;display:grid;gap:5px;padding:10px 4px 5px;margin:4px 0;color:#cdd7cb;font-size:12px;line-height:1.35}
+.weaponFacts471 small{font-size:10px;color:#a5b6aa;letter-spacing:.08em}
+.weaponFacts471 strong{font-size:14px;color:#e1e7d9;font-weight:650}
+@media(max-height:650px){.weaponFacts471{padding:4px 0;gap:2px;margin:0;font-size:10px}.weaponFacts471 strong{font-size:12px}.weaponFacts471 small{font-size:9px}}
 </style>
 <script id="trade470-script">
 (()=>{
@@ -42,7 +46,27 @@ const trade0=trade466;trade466=function(...a){
 const merchant=new Image(),merchantIso=new Image();merchant.src='data:image/png;base64,__HAULER_TOP470__';merchantIso.src='data:image/png;base64,__HAULER_ISO470__';window.merchantArt470={top:merchant,iso:merchantIso};
 const weaponArt470={pulse:'data:image/png;base64,__WEAPON_PULSE470__',rail:'data:image/png;base64,__WEAPON_RAIL470__',tesla:'data:image/png;base64,__WEAPON_TESLA470__'};
 function addWeapon470(parent,kind){if(!parent||!weaponArt470[kind])return;const svg=parent.querySelector('svg');if(svg)svg.style.display='none';const img=document.createElement('img');img.className='weaponRender470';img.alt='';img.src=weaponArt470[kind];parent.append(img)}
-const garage470=garage466;garage466=function(...a){const r=garage470.apply(this,a);for(const b of document.querySelectorAll('[data-weapon466]'))addWeapon470(b.querySelector('.weaponModel466'),b.dataset.weapon466);const bench=document.querySelector('.weaponBench467');if(bench)addWeapon470(bench.querySelector('.weaponBenchModel467'),bench.dataset.kind);return r};
+const garage470=garage466;
+const facts471={pulse:['ШТАТНЫЙ МОДУЛЬ','Базовая атака корпуса','Дополнительный разряд отсутствует'],rail:['ЛИНЕЙНЫЙ ПРОБОЙ','1 импульс / 5 с','4× базовый урон по цели · 2× по целям на линии'],tesla:['ЦЕПНОЙ РАЗРЯД','1 разряд / 6 с','До 3 целей · 1,5× базовый урон каждой']};
+garage466=function(...a){
+ const r=garage470.apply(this,a),panel=document.querySelector('.meta-garage');if(!panel)return r;
+ const buttons=[...panel.querySelectorAll('[data-weapon466]')],bench=panel.querySelector('.weaponBench467');
+ for(const b of buttons)addWeapon470(b.querySelector('.weaponModel466'),b.dataset.weapon466);
+ if(bench)addWeapon470(bench.querySelector('.weaponBenchModel467'),bench.dataset.kind);
+ const info=document.createElement('section');info.className='weaponFacts471';info.setAttribute('aria-live','polite');panel.querySelector('.arsenal466').after(info);
+ const credits=panel.querySelector('header strong');credits.setAttribute('aria-live','polite');
+ function update(changed=false){
+  const m=meta466();credits.innerHTML=m.credits+' '+credit466();
+  for(const b of buttons){const id=b.dataset.weapon466,w=weapons466.find(w=>w[0]===id),owned=w[2]===0||m.owned.includes(id),state=m.equipped===id?'equipped':owned?'owned':m.credits<w[2]?'locked':'buy';
+   b.dataset.status=state;b.disabled=state==='equipped'||state==='locked';b.setAttribute('aria-pressed',String(state==='equipped'));delete b.dataset.new;if(changed&&state==='equipped')b.dataset.new='true';
+   const label=b.querySelector('.weaponState467');label.textContent=state==='equipped'?'✓ Установлено':state==='owned'?'Установить':state==='locked'?'Недоступно · '+w[2]:'Купить · '+w[2];if(state==='buy'||state==='locked')label.insertAdjacentHTML('beforeend',credit466())
+  }
+  if(bench){bench.dataset.kind=m.equipped;const img=bench.querySelector('.weaponRender470');if(img&&img.src!==weaponArt470[m.equipped]){img.getAnimations().forEach(a=>a.cancel());img.src=weaponArt470[m.equipped]}const w=weapons466.find(w=>w[0]===m.equipped);bench.querySelector('.weaponBenchLabel467 span').textContent=w[1]+' · установлен'}
+  const f=facts471[m.equipped];info.innerHTML='<small>'+f[0]+'</small><strong>'+f[1]+'</strong><span>'+f[2]+'</span>';
+ }
+ for(const b of buttons)b.onclick=()=>{if(b.disabled)return;if(equip466(b.dataset.weapon466)){combatSfx('confirm');update(true)}};
+ update();return r;
+};
 __test.garage466=garage466;
 const lights0=artLights;artLights=function(...a){
  const result=lights0.apply(this,a),z=transfer();if(!z||S.phase!=='active')return result;

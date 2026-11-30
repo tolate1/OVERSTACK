@@ -37,6 +37,10 @@ patch=patch.replace(b'__SALVAGE_ASSETS471__',json.dumps(assets471,separators=(',
 for original,replacement in [(b'g.connect(audio.destination);o.start(t);',b'g.connect(window.audioBusEnsure468?.()?.ui||audio.destination);o.start(t);'),(b'master.connect(audio.destination);let o=',b'master.connect(window.audioBusEnsure468?.()?.combat||audio.destination);let o=')]:
     if game.count(original)!=1: raise SystemExit('Legacy audio output hook mismatch')
     game=game.replace(original,replacement,1)
+weapon_audio_before = b"damage(t,baseDamage()*2,'weapon466')}}combatSfx('crit')}"
+weapon_audio_after = b"damage(t,baseDamage()*2,'weapon466')}}combatSfx(id==='tesla'?'teslaWeapon470':'railWeapon470')}"
+if game.count(weapon_audio_before)!=1: raise SystemExit('Weapon audio hook mismatch')
+game=game.replace(weapon_audio_before,weapon_audio_after,1)
 marker = b'</body></html>'
 if not game.rstrip().endswith(marker):
     raise SystemExit('Missing expected closing document marker')

@@ -30,7 +30,8 @@ window.lootArt471=(p,kind)=>{
 const crateBase=window.crateMotion;
 window.crateMotionOverride467=function(el,initialOpen){
  const old=crateBase(el,initialOpen),img=document.createElement('img');img.className='crateRender471';img.alt='';el.append(img);el.dataset.baked471='true';
- let opened=initialOpen,raf=0,index=initialOpen?frames.length-1:0;
+ let opened=initialOpen,raf=0,index=initialOpen?frames.length-1:0,opening=false;
+ const owner=el.closest('.cargo467');owner?.addEventListener('click',e=>{if(opening&&e.target.closest('#cargoAccept,#cargoReject')){e.preventDefault();e.stopImmediatePropagation()}},true);
  const set=i=>{index=i;img.src=frames[i].src;el.dataset.frame471=String(i)};
  set(index);
  return function(next){
@@ -38,14 +39,15 @@ window.crateMotionOverride467=function(el,initialOpen){
   const panel=el.closest('.cargo467'),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches,end=next?frames.length-1:0,start=index;
   const lock=locked=>{const card=panel?.querySelector('.cargoReveal');if(!card)return;card.dataset.locked471=String(locked);for(const b of card.querySelectorAll('button'))b.disabled=locked};
   if(reduced){set(end);lock(false);return}
-  lock(true);const at=performance.now();
-  function step(now){if(!el.isConnected)return;const p=Math.min(1,(now-at)/1050),i=Math.round(start+(end-start)*p);if(i!==index)set(i);if(p<1)raf=requestAnimationFrame(step);else lock(false)}
+  opening=true;lock(true);const at=performance.now();
+  function step(now){if(!el.isConnected)return;const p=Math.min(1,(now-at)/1050),i=Math.round(start+(end-start)*p);if(i!==index)set(i);if(p<1)raf=requestAnimationFrame(step);else{opening=false;lock(false)}}
   raf=requestAnimationFrame(step);
  };
 };
 const sale0=saleResult466;saleResult466=function(...a){const r=sale0.apply(this,a),machine=document.querySelector('.settlementMachine467');if(machine){const img=document.createElement('img');img.className='machineRender471';img.alt='';img.src=src(baked.settlement);machine.prepend(img)}return r};
 const evac0=renderEvac;renderEvac=function(...a){
  const r=evac0.apply(this,a),scene=document.querySelector('.evac-scene'),button=scene?.querySelector('#evac');if(!scene||!button)return r;
+ clearFinale();scene.querySelector('.finale-stage')?.remove();
  const old=scene.querySelector('.expedition-visual'),visual=document.createElement('div');visual.className='evacVisual471';visual.style.setProperty('--evac-world471','url('+dnaGrounds[biome461()]?.src+')');
  const ship=document.createElement('img');ship.src=bayArt[S.hero].hangar;ship.alt='';const canvas=document.createElement('canvas'),status=document.createElement('div');status.className='evacStatus471';status.innerHTML='<span>ЭВАКУАЦИЯ</span><span>ГОТОВНОСТЬ</span>';visual.append(ship,canvas,status);if(old)old.replaceWith(visual);else scene.prepend(visual);
  const loss=document.createElement('p');loss.className='evacLoss471';loss.textContent=value466()>0?'Несданный груз: '+value466()+' кредитов. При завершении экспедиции он не переносится.':'Сохранённые кредиты остаются в гараже.';button.before(loss);
