@@ -79,9 +79,15 @@
     ]
   },
   "salvage471.html": {
-    "sha256": "4b69925d8e0025b6666a9169bfb8a99d4ea625172f5ff3d0f34b5ca743f7679c",
+    "sha256": "d34cd41f9f233b53e2a250d4966147abe50e00c354e1e0ff671009d5f236a3d7",
     "parts": [
       "source-parts/salvage471.part"
+    ]
+  },
+  "combat472.html": {
+    "sha256": "cd211fdb4fb3968702ec197217b14c7c5d6d12a1b73e2b15cbd7d31b9f72bae5",
+    "parts": [
+      "source-parts/combat472.part"
     ]
   }
 }

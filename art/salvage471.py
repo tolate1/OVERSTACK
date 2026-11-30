@@ -2,6 +2,7 @@
 All poses of a crate share a fixed orthographic camera and image framing.
 """
 from math import sin, cos, pi
+import struct, zlib
 from .hauler470 import Model, render
 
 KINDS=('microchip','power','drive','bearing','optic','rod')
@@ -138,8 +139,25 @@ def settlement():
     for i in range(5):m.box(-.6+i*.30,-1.13,.18,.06,.47,.55,'light',.02,'dark')
     return m
 
+def alpha_bounds(png):
+    width,height=struct.unpack('>II',png[16:24]);i=8;data=[]
+    while i<len(png):
+        n=struct.unpack('>I',png[i:i+4])[0];kind=png[i+4:i+8]
+        if kind==b'IDAT':data.append(png[i+8:i+8+n])
+        i+=n+12
+    raw=zlib.decompress(b''.join(data));stride=1+4*width
+    x0,y0,x1,y1=width,height,0,0
+    for y in range(height):
+        if raw[y*stride]!=0:raise ValueError('Unexpected PNG filter')
+        for x in range(width):
+            if raw[y*stride+1+x*4+3]>8:
+                x0=min(x0,x);y0=min(y0,y);x1=max(x1,x+1);y1=max(y1,y+1)
+    if x1<=x0 or y1<=y0:raise ValueError('Empty baked asset')
+    x0=max(0,x0-4);y0=max(0,y0-4);x1=min(width,x1+4);y1=min(height,y1+4)
+    return [x0,y0,x1-x0,y1-y0]
+
 def bake():
-    models={k:render('isometric',size=256,model=salvage(k)) for k in KINDS}
+    models={k:render('catalog' if k in ('rod','drive') else 'isometric',size=256,model=salvage(k)) for k in KINDS}
     # Uniform temporal frames; first three frames unlock, then damped rotation.
     poses=[]
     for i in range(18):

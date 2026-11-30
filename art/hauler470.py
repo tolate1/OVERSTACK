@@ -120,10 +120,29 @@ def png(width,height,data):
     raw=b''.join(b'\0'+data[y*width*4:(y+1)*width*4] for y in range(height))
     return b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',width,height,8,6,0,0,0))+chunk(b'IDAT',zlib.compress(raw,9))+chunk(b'IEND',b'')
 
+def surface_detail(mat, world, normal):
+    """Deterministic object-space finish: not screen-space noise or PBR."""
+    x,y,z=world; nx,ny,nz=normal
+    u,v=(y,z) if abs(nx)>.8 else (x,z) if abs(ny)>.8 else (x,y)
+    if mat=='light': return (1.0,0.0)
+    if mat in ('alloy','edge','copper'):
+        grain=.026*math.sin(v*142+math.sin(u*17)*.35)
+        band=.045*math.sin(v*11+u*1.1)+.027*math.cos(u*6.3)
+        return (1+grain+band, .045*max(0,math.cos(v*13+u*.9))**5)
+    if mat=='armour':
+        return (1+.025*math.sin(u*13+v*9)+.018*math.sin(u*31-v*19),0)
+    if mat=='ceramic':
+        return (1+.018*math.cos(u*31)*math.sin(v*29),0)
+    if mat=='rubber':
+        return (.97+.035*math.cos(u*38)*math.cos(v*38),0)
+    if mat=='glass':
+        return (1+.11*math.sin(u*4+v*1.6),.14*max(0,math.cos(u*4-v*2))**8)
+    return (1+.015*math.sin(u*17+v*13),0)
+
 def render(view='top',size=384,weapon=None,model=None,framing=None):
-    model=model if model is not None else (build_weapon(weapon) if weapon else build());camera=unit((.08,-.23,1) if view=='top' else (1.0,-1.55,1.85));right=unit(cross((0,1,0),camera));up=unit(cross(camera,right));right,up=(tuple(-x for x in right),tuple(-x for x in up)) if view=='top' else (right,up);light=unit((-.65,-.75,1.5));half=unit(tuple(a+b for a,b in zip(light,camera)))
+    model=model if model is not None else (build_weapon(weapon) if weapon else build());camera=unit((.08,-.23,1) if view=='top' else (0,-.16,1) if view=='catalog' else (1.0,-1.55,1.85));right=unit(cross((0,1,0),camera));up=unit(cross(camera,right));right,up=(tuple(-x for x in right),tuple(-x for x in up)) if view=='top' else (right,up);light=unit((-.65,-.75,1.5));half=unit(tuple(a+b for a,b in zip(light,camera)))
     w=h=size*2;points=[v for tri in model.tris for v in tri[:3]];xx=[dot(v,right) for v in (framing or points)];yy=[-dot(v,up) for v in (framing or points)];scale=min(w*.91/(max(xx)-min(xx)),h*.91/(max(yy)-min(yy)));ox=w/2-(max(xx)+min(xx))/2*scale;oy=h/2-(max(yy)+min(yy))/2*scale
-    depth=[-1e9]*(w*h);pix=bytearray(w*h*4)
+    depth=[-1e9]*(w*h);pix=bytearray(w*h*4);surface=[-1]*(w*h);finishes=[]
     lr=unit(cross((0,1,0),light));lu=unit(cross(light,lr));sw=sh=512;lx=[dot(v,lr) for v in points];ly=[-dot(v,lu) for v in points];ls=min(sw*.91/(max(lx)-min(lx)),sh*.91/(max(ly)-min(ly)));lo=sw/2-(max(lx)+min(lx))/2*ls;lp=sh/2-(max(ly)+min(ly))/2*ls;shadow=[-1e9]*(sw*sh)
     def lproject(v):return (dot(v,lr)*ls+lo,-dot(v,lu)*ls+lp,dot(v,light))
     for a,b,c,n,mat in model.tris:
@@ -150,13 +169,14 @@ def render(view='top',size=384,weapon=None,model=None,framing=None):
         if abs(den)<1e-8:continue
         base,spec,rough=MATERIALS[mat];diff=.39+.70*max(0,dot(n,light));glint=spec*max(0,dot(n,half))**rough*105;rim=max(0,dot(n,unit((.75,.25,.1))))*9;rgb=tuple(max(0,min(255,round(v*diff+glint+rim))) for v in base)
         if mat=='light':rgb=(196,227,199)
+        sid=len(finishes);finishes.append((mat,n))
         for y in range(y0,y1+1):
             yy=y+.5;idx=y*w+x0
             for x in range(x0,x1+1):
                 xx=x+.5;u=((pb[1]-pc[1])*(xx-pc[0])+(pc[0]-pb[0])*(yy-pc[1]))/den;v=((pc[1]-pa[1])*(xx-pc[0])+(pa[0]-pc[0])*(yy-pc[1]))/den;t=1-u-v
                 if u>=-1e-7 and v>=-1e-7 and t>=-1e-7:
                     z=u*pa[2]+v*pb[2]+t*pc[2]
-                    if z>depth[idx]:depth[idx]=z;pix[idx*4:idx*4+4]=bytes((*rgb,255))
+                    if z>depth[idx]:depth[idx]=z;surface[idx]=sid;pix[idx*4:idx*4+4]=bytes((*rgb,255))
                 idx+=1
     out=bytearray(size*size*4)
     for y in range(size):
@@ -164,7 +184,13 @@ def render(view='top',size=384,weapon=None,model=None,framing=None):
             ids=[((2*y+j)*w+2*x+i)*4 for j in (0,1) for i in (0,1)];alpha=sum(pix[k+3] for k in ids);i=(y*size+x)*4
             if alpha:
                 depths=[depth[k//4] for k in ids if pix[k+3]];z=sum(depths)/len(depths);f=shadow_factor(2*x+1,2*y+1,z)
-                out[i:i+4]=bytes([round(sum(pix[k+c]*pix[k+3] for k in ids)/alpha*f) for c in range(3)]+[round(alpha/4)])
+                front=max((k//4 for k in ids if pix[k+3]),key=lambda k:depth[k])
+                mat,normal=finishes[surface[front]]
+                vx=(2*x+1-ox)/scale;vy=(oy-2*y-1)/scale
+                world=tuple(right[j]*vx+up[j]*vy+camera[j]*z for j in range(3))
+                tint,reflect=surface_detail(mat,world,normal)
+                channels=[max(0,min(255,round(sum(pix[k+c]*pix[k+3] for k in ids)/alpha*f*tint+reflect*255))) for c in range(3)]
+                out[i:i+4]=bytes(channels+[round(alpha/4)])
     return png(size,size,out)
 
 if __name__=='__main__':

@@ -34,8 +34,8 @@ window.lootArt471=(p,kind)=>{
  if(!baked[kind])return null;
  let portrait=kind==='rod',turn=(portrait&&p.w>p.h)||(kind==='drive'&&p.h>p.w);
  // Transparent bounds measured from the actual baked PNGs, with a small safe margin.
- const view=portrait?(turn?'0 94 256 68':'94 0 68 256'):kind==='drive'?(turn?'48 0 160 256':'0 48 256 160'):'0 0 256 256';
- return '<svg class="loot467-art" data-render471="'+kind+'" viewBox="'+view+'" aria-hidden="true"><g transform="'+(turn?'rotate(90 128 128)':'')+'"><image width="256" height="256" href="'+src(baked[kind])+'"/></g></svg>';
+ const bounds=baked.bounds[kind],view=(turn?[256-bounds[1]-bounds[3],bounds[0],bounds[3],bounds[2]]:bounds).join(' ');
+ return '<svg class="loot467-art" data-render471="'+kind+'" data-turn472="'+(turn?'1':'0')+'" viewBox="'+view+'" aria-hidden="true"><g transform="'+(turn?'rotate(90 128 128)':'')+'"><image width="256" height="256" href="'+src(baked[kind])+'"/></g></svg>';
 };
 const crateBase=window.crateMotion;
 window.crateMotionOverride467=function(el,initialOpen){

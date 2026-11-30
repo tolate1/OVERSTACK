@@ -476,7 +476,10 @@ def pickup_fragmentation(page, ctx, size):
     page.click('#cargoAccept')
     motion_hold(page,size,'pickup-rotation-after')
     assert page.evaluate("S.cargo465.pending===null && S.cargo465.items.length===6 && S.cargo465.items.find(p=>p.id==='rod').w===4")
-    assert page.locator('[data-id="rod"] .loot467-art').get_attribute('viewBox')=='0 94 256 68'
+    rod=page.locator('[data-id="rod"] .loot467-art')
+    assert rod.get_attribute('data-turn472')=='1'
+    _,_,rw,rh=map(float,rod.get_attribute('viewBox').split())
+    assert rw>rh*2
     shot(page,'cargo-rotated-pickup')
     page.evaluate("""() => {
         const items=Array.from({length:30},(_,i)=>({id:'full-'+i,x:i%6,y:Math.floor(i/6),w:1,h:1,art:'chip',kind467:'microchip',name:'Микросхема',rarity:0,value:45}));
@@ -708,6 +711,60 @@ def evacuation_471(page, ctx, size):
         assert page.evaluate("S.phase==='dead'&&meta466().credits===700")
         shot(page,f'evac-result-{size[0]}-{reduced}')
 
+def weapon_vfx_472(page, ctx, size):
+    for weapon in ('rail','tesla'):
+        page.evaluate("""weapon=>{__test.reset(472);S.weapon466=weapon;S.enemies=[];if(S.encounter)S.encounter.reserve=[];__test.spawn('ram',S.x+95,S.y-20);__test.spawn('mortar',S.x+80,S.y+30);S.weaponNext466=0;__test.tick(3);draw()}""",weapon)
+        stats=page.evaluate('__test.vfx472()')
+        assert stats['emitted']>=1 and 0<stats['live']<=stats['limit']
+        shot(page,'weapon-vfx-'+weapon)
+        page.evaluate('__test.tick(90);draw()')
+        assert page.evaluate('__test.vfx472().live<=48')
+
+def expedition_policy_472(page, ctx, size):
+    # Accelerated AI pilot, not a natural human session. No health grants, forced kills or teleports.
+    page.emulate_media(reduced_motion='reduce')
+    results=[]
+    for seed_value in (47201,47202,47203):
+        page.evaluate("seed=>{debugMeta466={credits:0,owned:[],receipts:{},equipped:'pulse'};__test.reset(seed)}",seed_value)
+        history=[];last_room=0;cargo_opened=0
+        for _ in range(220):
+            state=page.evaluate("()=>({phase:S.phase,room:S.room,hp:S.hp,max:S.max,time:S.time,kills:S.kills,coins:S.coins,offered:S.offered,trade:!!S.sale466,credits:meta466().credits})")
+            if state['room']!=last_room:
+                history.append(state);last_room=state['room']
+            if state['phase']=='dead':break
+            if state['phase']=='active':
+                page.evaluate("""()=>{for(let i=0;i<120&&S.phase==='active';i++){
+                 if(i%12===0){let nearest=S.enemies.filter(e=>e.hp>0).sort((a,b)=>dist(a,S)-dist(b,S))[0];let dx=0,dy=0;
+                 if(S.encounter?.id==='trade466'&&S.sale466?.transfer470&&!S.sale466.transfer470.complete){const z=S.sale466.transfer470;dx=z.x-S.x;dy=z.y-S.y;if(Math.hypot(dx,dy)<15)dx=dy=0}
+                 else if(nearest){let x=nearest.x-S.x,y=nearest.y-S.y,l=Math.hypot(x,y)||1;let radial=l<90?-1:l>145?1:0;dx=x/l*radial-y/l*.7;dy=y/l*radial+x/l*.7;if(S.x<45)dx+=1;if(S.x>W-45)dx-=1;if(S.y<45)dy+=1;if(S.y>H-45)dy-=1}
+                 keys.clear();if(dx>.18)keys.add('d');if(dx<-.18)keys.add('a');if(dy>.18)keys.add('s');if(dy<-.18)keys.add('w');
+                 if(S.dash<=0&&S.bullets.some(b=>Math.hypot(b.x-S.x,b.y-S.y)<25))dash()}
+                 tick(1/60)}keys.clear();hud();draw()}""")
+            elif state['phase']=='reward':
+                page.evaluate("""()=>{const priorities=['patch','shell','medic','core','edge','spring','orbit','blast'];const id=[...S.offered].sort((a,b)=>(priorities.indexOf(a)<0?99:priorities.indexOf(a))-(priorities.indexOf(b)<0?99:priorities.indexOf(b)))[0];take(id);openCargo(()=>{modal(false);hud()})}""")
+                if page.locator('#cargoOpen').is_enabled():
+                    page.click('#cargoOpen');cargo_opened+=1
+                if page.locator('#cargoAccept').count():
+                    page.click('#cargoAccept')
+                    if page.locator('#cargoReject').count():page.click('#cargoReject')
+                if state['room']>=5 and not state['trade'] and page.locator('#cargoTrade466').count() and page.locator('#cargoTrade466').is_enabled():
+                    page.click('#cargoTrade466');page.click('#tradeGo');page.wait_for_function('S.phase==="active"',timeout=5000)
+                else:page.click('#cargoBack');page.evaluate('next()')
+            elif state['phase']=='exit':
+                if page.locator('#saleContinue').count():page.click('#saleContinue')
+                page.evaluate('next()')
+            elif state['phase']=='shop':
+                page.evaluate("heal();for(const o of S.shopItems)buy(o.id);__test.exitShop()")
+            elif state['phase']=='evac':
+                page.click('#evac');break
+            else:break
+        state=page.evaluate("__test.state()")
+        outcome='evacuated' if page.locator('.debrief-scene.success-run').count() else 'defeated' if state['phase']=='dead' else 'budget_or_unhandled'
+        results.append({'seed':seed_value,'outcome':outcome,'room':state['room'],'time':state['time'],'hp':state['hp'],'kills':state['kills'],'cargo_opened':cargo_opened,'credits':page.evaluate('meta466().credits'),'route':history})
+        shot(page,'expedition-policy-'+str(seed_value))
+    (folder/'expedition-policy.json').write_text(json.dumps({'method':'accelerated actual rules; synthetic policy; not human/device evidence','attempts':results},indent=2),encoding='utf-8')
+    assert all(v['time']>0 and v['room']>=1 for v in results)
+
 def lab_meta(page, ctx, size):
     page.goto(url+'/Component_Lab_4.67.html',wait_until='load',timeout=45000)
     frame=page.frame_locator('#frame')
@@ -764,7 +821,7 @@ try:
             for size in [(320,568),(390,844),(430,932)]:
                 for fn in (cargo,cargo_rarity,trade,garage,pickup_overflow_retry):
                     report['cases'].append(check(browser,fn,size))
-            for fn in (lab_cargo,reduced_cargo,packing_stress,cargo_cancel,cargo_audio,trade_gestures,trade_touch_tap,catalog_identity,pickup_fragmentation,sale_navigation,pickup_rearrange,pickup_budget,sale_persistence,trade_scaling,trade_vfx_capture,natural_combat_capture,audio_live,performance_probe,trade_transfer_restore,lab_meta,evacuation_471):
+            for fn in (lab_cargo,reduced_cargo,packing_stress,cargo_cancel,cargo_audio,trade_gestures,trade_touch_tap,catalog_identity,pickup_fragmentation,sale_navigation,pickup_rearrange,pickup_budget,sale_persistence,trade_scaling,trade_vfx_capture,natural_combat_capture,audio_live,performance_probe,trade_transfer_restore,lab_meta,evacuation_471,weapon_vfx_472,expedition_policy_472):
                 report['cases'].append(check(browser,fn,(390,844)))
         finally:
             browser.close()

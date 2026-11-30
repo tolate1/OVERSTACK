@@ -1,0 +1,42 @@
+<script id="combat472">
+(()=>{
+'use strict';
+let owner=null,events=[],serial=0,emitted=0,dropped=0,peak=0;
+const cap=48,enabled=()=>S?.phase==='active'&&(S.encounter?.id==='trade466'||['rail','tesla'].includes(S.weapon466));
+function sync(){if(S!==owner){owner=S;events=[];serial=0;emitted=0;dropped=0;peak=0}}
+function add(f){sync();if(events.length>=cap){const i=events.findIndex(e=>e.kind==='spark');if(i<0){dropped++;return}events.splice(i,1);dropped++}events.push({...f,id:++serial,room:S.room,at:S.activeTime});emitted++;peak=Math.max(peak,events.length)}
+const damage0=damage;damage=function(e,amount,source='shot',...args){
+ const active=enabled()&&e&&e.hp>0&&Number.isFinite(amount)&&amount>0&&(source==='weapon466'||source==='shot'),before=active?e.hp:0;
+ const r=damage0.call(this,e,amount,source,...args);
+ if(active&&e.hp<before){const killed=e.hp<=0,angle=Math.atan2(e.y-S.y,e.x-S.x),electric=source==='weapon466'&&S.weapon466==='tesla';add({kind:'spark',x:e.x,y:e.y,angle,killed,electric,life:killed?.58:.22,r:e.r||10})}return r
+};
+const weapon0=weaponTick466;weaponTick466=function(...a){
+ const active=enabled()&&['rail','tesla'].includes(S.weapon466)&&S.activeTime>=(S.weaponNext466||0),old=active?S.weaponNext466:0,targets=active?targetFrom(S,230,S.weapon466==='tesla'?3:1).map(e=>({x:e.x,y:e.y})):[],start=active?{x:S.x,y:S.y}:null;
+ const result=weapon0.apply(this,a);
+ if(active&&S.weaponNext466!==old&&targets.length)add({kind:'beam',start,targets,electric:S.weapon466==='tesla',life:S.weapon466==='tesla'?.48:.30});return result
+};
+const draw0=draw;draw=function(...a){
+ const r=draw0.apply(this,a);sync();if(!enabled()||feedPreviewDrawing)return r;
+ const now=S.activeTime,reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ events=events.filter(e=>e.room===S.room&&now-e.at>=0&&now-e.at<e.life);
+ if(!events.length)return r;
+ const fit=dnaFit(cv.width,cv.height);ctx.save();ctx.setTransform(fit.fit,0,0,fit.fit,fit.ox,fit.oy);ctx.beginPath();ctx.rect(0,0,W,H);ctx.clip();ctx.lineCap='round';
+ for(const e of events){
+  const age=now-e.at,k=Math.max(0,1-age/e.life),color=e.electric?'155,217,255':'245,216,159';ctx.globalCompositeOperation='screen';
+  if(e.kind==='beam'){let from=e.start;for(const to of e.targets){
+    const reach=reduced?1:Math.min(1,age/.045+.25),ex=from.x+(to.x-from.x)*reach,ey=from.y+(to.y-from.y)*reach;
+    for(const [width,alpha] of [[7,.13],[2.8,.55],[.9,.92]]){
+     ctx.strokeStyle='rgba('+color+','+k*alpha+')';ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(from.x,from.y);const dx=ex-from.x,dy=ey-from.y,len=Math.hypot(dx,dy)||1;
+     for(let j=1;j<=8;j++){const f=j/8,off=e.electric&&!reduced?Math.sin(j*13+Math.floor(age*35)*3+e.id)*Math.sin(Math.PI*f)*5:0;ctx.lineTo(from.x+dx*f-dy/len*off,from.y+dy*f+dx/len*off)}ctx.stroke()
+    }from=to;
+   }
+  }else{
+   const radius=e.killed?e.r*2.8:13;const light=ctx.createRadialGradient(e.x,e.y,0,e.x,e.y,radius);light.addColorStop(0,'rgba('+color+','+k*.45+')');light.addColorStop(1,'rgba('+color+',0)');ctx.fillStyle=light;ctx.fillRect(e.x-radius,e.y-radius,2*radius,2*radius);
+   if(!reduced){for(let j=0;j<(e.killed?12:5);j++){const angle=e.angle+(j-3)*.47+e.id*.13,v=30+(j%5)*21,d=v*age/(1+age*1.9),x=e.x+Math.cos(angle)*d,y=e.y+Math.sin(angle)*d;ctx.strokeStyle='rgba('+color+','+k*.7+')';ctx.lineWidth=e.killed?1.5:1;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-Math.cos(angle)*(2+v*.065)*k,y-Math.sin(angle)*(2+v*.065)*k);ctx.stroke()}}
+  }
+ }
+ ctx.restore();return r
+};
+__test.vfx472=()=>({live:events.length,emitted,dropped,peak,limit:cap});
+})();
+</script>
