@@ -1,0 +1,59 @@
+<style id="trade470">
+.meta467 .tradeObjective470{display:grid;grid-template-columns:1fr auto;align-items:center;gap:5px 12px;padding:9px 0;border-top:1px solid #71857966;color:#e0e7d7;font-size:12px}
+.meta467 .tradeObjective470 strong{font-size:12px;color:#e5cca0;font-variant-numeric:tabular-nums}
+.meta467 .tradeObjective470 small{grid-column:1/-1;color:#b8c7bd;font-size:11px;line-height:1.35}
+.meta467 .tradeArt466 .tradeDock470{position:absolute;z-index:4;left:50%;bottom:9px;transform:translateX(-50%);font-size:10px;letter-spacing:.06em;background:#152724e8;border:1px solid #86a99a;padding:4px 9px;color:#e0ead9;white-space:nowrap}
+@media(max-height:650px){.meta467 .tradeObjective470{padding:3px 0;gap:2px 8px}.meta467 .tradeObjective470 small{font-size:10px}}
+</style>
+<script id="trade470-script">
+(()=>{
+'use strict';
+const transfer=()=>S?.encounter?.id==='trade466'&&S.sale466?.active?S.sale466.transfer470:null;
+const inside=z=>Math.hypot(S.x-z.x,S.y-z.y)<=z.r;
+function advanceTransfer470(dt){
+ const z=transfer();if(!z||S.phase!=='active'||z.complete)return;
+ if(!inside(z))return;
+ const previous=z.held;z.held=Math.min(z.required,z.held+dt);
+ if(!z.wave&&z.held>=z.required*.5){
+  z.wave=true;const kinds=S.encounter.tradeScale.sector>=2?['dart','mortar']:['dart'];
+  for(let i=0;i<kinds.length;i++){spawnOne(kinds[i],{x:i?W-28:28,y:Math.max(26,z.y-135)});const e=S.enemies[S.enemies.length-1];e.hp*=S.encounter.tradeScale.hpScale;e.max=e.hp;e.damage*=S.encounter.tradeScale.damageScale;e.cd=Math.max(e.cd,1.2)}
+  S.encounter.total+=kinds.length;log('trade_reinforcement',{count:kinds.length});
+  if(!debug)window.playGameAudio468?.('boss-impact','combat',.5);save();
+ }
+ if(z.held+1e-6>=z.required){z.held=z.required;z.complete=true;log('trade_transfer_ready');if(!debug)window.playGameAudio468?.('ui-confirm','ui',1);save()}
+ else if(Math.floor(previous)!==Math.floor(z.held))save();
+}
+const tick0=tick;tick=function(dt){advanceTransfer470(dt);return tick0(dt)};
+const clear0=clear;clear=function(...a){const z=transfer();if(z&&(!z.complete||S.enemies.some(e=>e.hp>0)))return;return clear0.apply(this,a)};
+const cash0=cash466;cash466=function(...a){const z=transfer();if(z&&(!z.complete||S.enemies.some(e=>e.hp>0)))return false;return cash0.apply(this,a)};
+const trade0=trade466;trade466=function(...a){
+ const r=trade0.apply(this,a),panel=document.querySelector('.meta-trade'),button=panel?.querySelector('#tradeGo');if(!button)return r;
+ const threat=__test.tradeThreat468(),required=6+threat.sector*1.5,info=document.createElement('div');info.className='tradeObjective470';
+ info.innerHTML='<span>Удержание зоны передачи</span><strong>'+required.toLocaleString('ru-RU')+' с</strong><small>Прогресс при выходе сохраняется. На половине передачи — подкрепление. Расчёт после завершения передачи и уничтожения охраны.</small>';
+ button.before(info);const tag=panel.querySelector('.encounterTag');if(tag)tag.textContent='ОХРАНА · '+threat.count+' + '+(threat.sector>=2?2:1)+' РЕЗЕРВ';
+ const risk=panel.querySelector('.tradeRisk');if(risk)risk.innerHTML='<strong>Одна попытка за экспедицию.</strong> При гибели несданный груз потерян. Ценность груза не повышает сложность.';
+ const title=panel.querySelector('h1');if(title)title.textContent='Стыковка';
+ const scene=panel.querySelector('.tradeArt466');if(scene){const label=document.createElement('span');label.className='tradeDock470';label.textContent='КОРИДОР ПЕРЕДАЧИ · '+required+' С';scene.append(label)}
+ return r;
+};
+// Use existing rendered ship art for the trader prototype, not a new unverified
+// model. Floor beacon and progress remain in world space below actors.
+const merchant=new Image();merchant.src=bayArt.tank.thumb;
+const lights0=artLights;artLights=function(...a){
+ const result=lights0.apply(this,a),z=transfer();if(!z||S.phase!=='active')return result;
+ const p=z.held/z.required,near=inside(z),t=S.activeTime,reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ ctx.save();ctx.beginPath();ctx.rect(0,0,W,H);ctx.clip();
+ const shade=ctx.createRadialGradient(z.x,z.y,8,z.x,z.y,z.r+15);shade.addColorStop(0,'rgba(125,184,163,.13)');shade.addColorStop(1,'rgba(125,184,163,0)');ctx.fillStyle=shade;ctx.fillRect(z.x-z.r-15,z.y-z.r-15,(z.r+15)*2,(z.r+15)*2);
+ ctx.lineWidth=1.4;ctx.strokeStyle=near?'#b3dfc3':'#a3b7ad';ctx.setLineDash([5,6]);ctx.beginPath();ctx.arc(z.x,z.y,z.r,0,TAU);ctx.stroke();ctx.setLineDash([]);
+ ctx.lineWidth=3;ctx.strokeStyle='#d7c69b';ctx.beginPath();ctx.arc(z.x,z.y,z.r,-Math.PI/2,-Math.PI/2+TAU*p);ctx.stroke();
+ for(let i=0;i<4;i++){const a=i*TAU/4,x=z.x+Math.cos(a)*z.r,y=z.y+Math.sin(a)*z.r;ctx.save();ctx.translate(x,y);ctx.rotate(a);ctx.fillStyle='#1b2c29';ctx.fillRect(-6,-5,12,10);ctx.strokeStyle='#a6b7a4';ctx.lineWidth=1;ctx.strokeRect(-6,-5,12,10);ctx.fillStyle=near?'#cbe5ad':'#e4ba80';ctx.fillRect(-3,-2,6,4);ctx.restore()}
+ const mx=z.x,my=z.y-z.r-24;
+ if(merchant.complete&&merchant.naturalWidth){const width=82,height=Math.min(72,width*merchant.naturalHeight/merchant.naturalWidth);ctx.save();ctx.globalAlpha=.65;ctx.fillStyle='#071211';ctx.beginPath();ctx.ellipse(mx,my+height*.35,width*.45,8,0,0,TAU);ctx.fill();ctx.restore();ctx.drawImage(merchant,mx-width/2,my-height/2,width,height)}
+ if(near&&!reduce&&!z.complete){ctx.save();ctx.globalCompositeOperation='screen';ctx.fillStyle='#d5e6b0';for(let i=0;i<8;i++){const f=(t*.45+i/8)%1;ctx.globalAlpha=Math.sin(Math.PI*f)*.6;ctx.fillRect(mx+(S.x-mx)*f-1,my+(S.y-my)*f-1,2,2)}ctx.restore()}
+ ctx.font='600 11px system-ui';ctx.textAlign='center';ctx.lineWidth=3;const label=z.complete?'ПЕРЕДАЧА ЗАВЕРШЕНА':near?'ПЕРЕДАЧА · '+Math.floor(p*100)+'%':'ВОЙДИ В ЗОНУ · '+Math.ceil(z.required-z.held)+' С';
+ ctx.strokeStyle='#0c1717';ctx.strokeText(label,z.x,z.y+z.r+17);ctx.fillStyle='#e7ead5';ctx.fillText(label,z.x,z.y+z.r+17);ctx.restore();return result;
+};
+__test.transfer470=()=>transfer()?{...transfer(),inside:inside(transfer())}:null;
+__test.cash466=cash466;
+})();
+</script>

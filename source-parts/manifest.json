@@ -61,15 +61,21 @@
     ]
   },
   "extraction468.polish.html": {
-    "sha256": "2a67d8f9bca7c85c708d1a02dd43203e6add6e2882ccffdac5e1a774a408075b",
+    "sha256": "e51f5d8f1f04b7d3660ed6a6d5ccad17833adb5849ed41fecf33d6e9b824938f",
     "parts": [
       "source-parts/extraction468.polish.part"
     ]
   },
   "extraction469.redesign.html": {
-    "sha256": "33e27e8712930ae2f357a80c91e980115721f32fceb69da693219cbb8ee581df",
+    "sha256": "23c3fd675d9a51c58b2aaec79660640b70db665945706924570fc14e4267ec92",
     "parts": [
       "source-parts/extraction469.redesign.part"
+    ]
+  },
+  "trade470.html": {
+    "sha256": "d0430e610286c56aa0fef89b64c9801447f89a2168d1c7ae4eef436be0d7bead",
+    "parts": [
+      "source-parts/trade470.part"
     ]
   }
 }

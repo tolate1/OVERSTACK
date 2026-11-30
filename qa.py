@@ -26,7 +26,7 @@ def ready(page, name='OVERSTACK.html'):
     page.wait_for_function('window.__test && dnaGrounds.every(i=>i.complete&&i.naturalWidth)&&Object.values(renderedActors).every(i=>i.complete&&i.naturalWidth)', timeout=30000)
     page.evaluate('document.fonts.ready')
     if name == 'OVERSTACK.html':
-        page.wait_for_function("typeof __test.tradeThreat468==='function'&&typeof __test.startPerf468==='function'&&typeof __test.tradeApproach469==='function'", timeout=5000)
+        page.wait_for_function("typeof __test.tradeThreat468==='function'&&typeof __test.startPerf468==='function'&&typeof __test.tradeApproach469==='function'&&typeof __test.transfer470==='function'", timeout=5000)
 
 def shot(page, name):
     page.screenshot(path=str(folder / (name + '.png')), timeout=15000)
@@ -159,7 +159,7 @@ def cargo(page, ctx, size):
     assert page.evaluate("S.cargo465.items.find(p=>p.id==='a').x") == 2
     assert page.evaluate("S.cargo465.items.find(p=>p.id==='b').x") == 0
     shot(page, f'cargo-repack-early-{size[0]}')
-    page.wait_for_timeout(350)
+    page.wait_for_function("[...document.querySelectorAll('#cargoGrid .cargoItem')].every(e=>e.getAnimations().every(a=>a.playState!=='running'&&a.playState!=='pending'))",timeout=1500)
     a = page.locator('[data-id="a"]').bounding_box()
     b = page.locator('[data-id="b"]').bounding_box()
     assert a and b and (a['x'] >= b['x'] + b['width'] - 1 or b['x'] >= a['x'] + a['width'] - 1 or a['y'] >= b['y'] + b['height'] - 1 or b['y'] >= a['y'] + a['height'] - 1), 'Loot overlaps after animation'
@@ -204,6 +204,19 @@ def cargo_rarity(page, ctx, size):
     assert page.evaluate("document.querySelector('.cargo467').scrollWidth <= document.querySelector('.cargo467').clientWidth + 1")
     shot(page,f'cargo-four-rarities-{size[0]}')
 
+def finish_trade_fixture(page):
+    # Controlled mechanics fixture: not evidence of a natural expedition.
+    page.evaluate('__test.damageAll()')
+    assert page.evaluate('S.sale466.active&&!S.sale466.done&&meta466().credits===0&&S.cargo465.items.length===1')
+    page.evaluate("S.x=12;S.y=12;__test.tick(60)")
+    assert page.evaluate('__test.transfer470().held===0')
+    page.evaluate("const z=S.sale466.transfer470;S.x=z.x;S.y=z.y;S.inv=99;__test.tick(Math.ceil(z.required*30)+2)")
+    assert page.evaluate('S.sale466.active&&S.sale466.transfer470.wave&&S.enemies.length>0&&meta466().credits===0')
+    page.evaluate('__test.damageAll()')
+    assert page.evaluate('S.sale466.active&&meta466().credits===0')
+    page.evaluate("const z=S.sale466.transfer470;__test.tick(Math.ceil((z.required-z.held)*60)+3)")
+    assert page.evaluate('S.sale466.done&&!S.sale466.active&&meta466().credits===3000')
+
 def trade(page, ctx, size):
     page.evaluate("__test.reset(461);debugMeta466={credits:0,owned:[],receipts:{},equipped:'pulse'};S.phase='exit';S.cargo465={items:[{...Cargo465.roll(465,1),id:'sale-item',value:3000,x:0,y:0}],pending:null,opened:[]};trade466()")
     page.locator('#tradeGo').wait_for()
@@ -222,8 +235,12 @@ def trade(page, ctx, size):
     shot(page, f'trade-approach-{size[0]}')
     page.wait_for_function('S.sale466?.active && S.enemies.length===2', timeout=5000)
     shot(page, f'trade-fight-{size[0]}')
+    assert page.evaluate('!cash466()&&S.sale466.active')
+    page.evaluate('S.x=S.sale466.transfer470.x;S.y=S.sale466.transfer470.y;S.inv=99;__test.tick(90)')
+    shot(page, f'trade-hold-{size[0]}')
+    page.evaluate('S.sale466.transfer470.held=0;S.x=12;S.y=12')
     motion_hold(page,size,'trade-started')
-    page.evaluate('__test.damageAll()')
+    finish_trade_fixture(page)
     page.locator('#saleContinue').wait_for()
     assert page.evaluate('meta466().credits===3000 && S.cargo465.items.length===0 && S.sale466.done')
     assert page.evaluate('cash466()') is False
@@ -457,7 +474,7 @@ def sale_navigation(page, ctx, size):
         page.evaluate(setup)
         page.click('#tradeGo')
         page.wait_for_function('S.sale466?.active', timeout=5000)
-        page.evaluate('__test.damageAll()')
+        finish_trade_fixture(page)
         page.locator('#saleContinue').wait_for()
         assert page.evaluate('meta466().credits===3000 && S.sale466.done && !cash466()')
         if reduced:
@@ -629,6 +646,19 @@ def performance_probe(page, ctx, size):
     (folder/'performance'/'ci-desktop-probe.json').write_text(json.dumps({'environment':'GitHub Actions desktop browser; not physical phone','frames':perf,'packing':stress},indent=2),encoding='utf-8')
     assert perf['frames']>30 and stress['cases']==80
 
+def trade_transfer_restore(page, ctx, size):
+    page.emulate_media(reduced_motion='reduce')
+    page.evaluate("""() => {__test.reset(47001);__test.debugOff();S.phase='exit';S.cargo465={items:[{...Cargo465.roll(465,1),id:'recovery-cargo',value:3000,x:0,y:0}],pending:null,opened:[]};trade466()}""")
+    page.click('#tradeGo')
+    page.wait_for_function('S.sale466?.active',timeout=5000)
+    page.evaluate("S.x=S.sale466.transfer470.x;S.y=S.sale466.transfer470.y;__test.tick(90);save();pause()")
+    before=page.evaluate('S.sale466.transfer470.held')
+    assert 0<before<6
+    page.reload(wait_until='load');page.wait_for_function('window.__test');page.evaluate('restore()')
+    assert page.evaluate('S.sale466.active&&!S.sale466.done&&S.cargo465.items.length===1&&meta466().credits===0')
+    assert abs(page.evaluate('S.sale466.transfer470.held')-before)<0.15
+    shot(page,'trade-transfer-restored')
+
 def lab_meta(page, ctx, size):
     page.goto(url+'/Component_Lab_4.67.html',wait_until='load',timeout=45000)
     frame=page.frame_locator('#frame')
@@ -685,7 +715,7 @@ try:
             for size in [(320,568),(390,844),(430,932)]:
                 for fn in (cargo,cargo_rarity,trade,garage,pickup_overflow_retry):
                     report['cases'].append(check(browser,fn,size))
-            for fn in (lab_cargo,reduced_cargo,packing_stress,cargo_cancel,cargo_audio,trade_gestures,trade_touch_tap,catalog_identity,pickup_fragmentation,sale_navigation,pickup_rearrange,pickup_budget,sale_persistence,trade_scaling,trade_vfx_capture,natural_combat_capture,audio_live,performance_probe,lab_meta):
+            for fn in (lab_cargo,reduced_cargo,packing_stress,cargo_cancel,cargo_audio,trade_gestures,trade_touch_tap,catalog_identity,pickup_fragmentation,sale_navigation,pickup_rearrange,pickup_budget,sale_persistence,trade_scaling,trade_vfx_capture,natural_combat_capture,audio_live,performance_probe,trade_transfer_restore,lab_meta):
                 report['cases'].append(check(browser,fn,(390,844)))
         finally:
             browser.close()
