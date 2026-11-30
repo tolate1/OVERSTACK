@@ -118,7 +118,7 @@ function openCargo(back=renderPauseMenu,lab=false){let c=lab?window.cargoLab465?
      if(commit(packed,null,c.opened,'taken')){
       if(!physical)combatSfx('confirm');
       paint();
-      if(physical)window.cargoPickup478?.(panel,item,from,nodes.get(item.id));
+      if(physical)window.cargoPickup478?.(panel,c.items.find(p=>p.id===item.id)||item,from,nodes.get(item.id));
      }
     };
     reject.onclick=()=>{if(!connected()||dragging||c.pending!==item)return;if(commit(c.items,null,c.opened,'left'))paint(false)};
@@ -199,13 +199,13 @@ function openCargo(back=renderPauseMenu,lab=false){let c=lab?window.cargoLab465?
    if(!connected()||!moved||c.pending!==d.pending||c.items!==d.items||!currentManifest475(c,room)){announce();return}
    const packed=plan(d,x,y);
    if(!packed){status.textContent='Предмет не помещается в выбранные ячейки.';cue('blocked');announce();return}
-   if(commit(packed,null,c.opened,'taken')){cue('place');paint()}
+   if(commit(packed,null,c.opened,'taken')){cue('place');paint();window.cargoLand490?.(nodes.get(d.id),c.items.find(p=>p.id===d.id))}
    else cue('blocked');
    return
   }
   if(!connected()||!p||!moved||(x===p.x&&y===p.y)){announce();return}
   const packed=plan(d,x,y);if(!packed){status.textContent='Недостаточно места';cue('blocked');announce();return}
-  if(commit(packed,c.pending)){cue('place');paint()}
+  if(commit(packed,c.pending)){cue('place');paint();if(panel.classList.contains('lootManifest477'))window.cargoLand490?.(nodes.get(d.id),c.items.find(p=>p.id===d.id))}
  };
  grid.onpointercancel=e=>{if(dragging&&(!e.pointerId||e.pointerId===dragging.pointer))cancel()};
  grid.onlostpointercapture=e=>{if(dragging&&e.pointerId===dragging.pointer)cancel()};

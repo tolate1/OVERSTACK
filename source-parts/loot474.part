@@ -188,6 +188,18 @@
  .lootManifest477 .lootSlot475:before,.cargo467.lootManifest477 .cargoReveal[data-focus489]:before{animation:none!important;opacity:0!important}
  .lootManifest477 .lootSlot475 svg{animation:none!important}
 }
+
+/* 4.90 physical weight is presentation only: outer footprint stays rigid.
+   No scale or spring is applied to pointer coordinates or packing bounds. */
+.lootDrag479{box-shadow:0 12px 19px #000b;border-color:#c5d0be;background:#26352bf0}
+.lootDrag479[data-valid="true"]{border-color:#a9c2a3}
+.lootDrag479[data-valid="false"]{border-color:#bf877c;background:#332522ee}
+.lootDrag479>svg{transform:translateY(-3px);filter:drop-shadow(0 6px 3px #000b)}
+.cargo467.lootManifest477 #cargoGrid .cargoItem.held{scale:1;outline-offset:-2px;box-shadow:0 12px 19px #000b}
+.cargo467.lootManifest477 #cargoGrid .cargoItem.held>svg{transform:translateY(-3px);filter:drop-shadow(0 6px 3px #000b)}
+@media(prefers-reduced-motion:reduce){
+ .lootDrag479>svg,.cargo467.lootManifest477 #cargoGrid .cargoItem.held>svg{transform:none}
+}
 </style>
 <script id="loot474-script">
 (()=>{
@@ -314,7 +326,30 @@ const tick0=tick;tick=function(dt){
 };
 // Transfer is presentation only. This hook is reached after durable commit and paint.
 // At most one overlay, never holds input or writes simulation/storage state.
-let transfer478=null;
+let transfer478=null,landing490=null;
+function cancelLanding490(){
+ if(!landing490)return;
+ const t=landing490;landing490=null;
+ t.animation.onfinish=null;t.animation.oncancel=null;t.animation.cancel();
+}
+window.cargoLand490=(target,item)=>{
+ cancelLanding490();
+ if(reduced()||document.hidden||!target?.isConnected||!item||target.dataset.id!==item.id)return;
+ const svg=target.querySelector(':scope > svg');if(!svg||typeof svg.animate!=='function')return;
+ // Footprint is a visual proxy for bulk, not a new simulation mass stat.
+ const cells=Math.max(1,Math.min(4,item.w*item.h)),lift=2+cells*.7;
+ try{
+  const animation=svg.animate([
+   {transform:'translateY('+(-lift)+'px)',offset:0},
+   {transform:'translateY(.8px)',offset:.42},
+   {transform:'translateY(-.45px)',offset:.68},
+   {transform:'none',offset:1}
+  ],{duration:110+cells*22,easing:'cubic-bezier(.2,.72,.24,1)',fill:'none'});
+  animation.id='cargo-land-490';
+  const t={animation};landing490=t;
+  animation.onfinish=animation.oncancel=()=>{if(landing490===t)landing490=null};
+ }catch{}
+};
 function finishTransfer478(t,landed=false){
  if(!t||transfer478!==t)return;
  transfer478=null;
@@ -322,9 +357,11 @@ function finishTransfer478(t,landed=false){
  if(t.animation){t.animation.onfinish=null;t.animation.oncancel=null;t.animation.cancel()}
  t.ghost.remove();
  delete t.target.dataset.transfer478;
- if(landed&&t.panel.isConnected&&t.target.isConnected&&!document.hidden)window.cargoCue473?.('place');
+ if(landed&&t.panel.isConnected&&t.target.isConnected&&!document.hidden){
+  window.cargoCue473?.('place');window.cargoLand490(t.target,t.item)
+ }
 }
-function cancelTransfer478(){finishTransfer478(transfer478)}
+function cancelTransfer478(){finishTransfer478(transfer478);cancelLanding490()}
 for(const type of ['blur','resize','pagehide'])window.addEventListener(type,cancelTransfer478);
 window.addEventListener('scroll',cancelTransfer478,true);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelTransfer478()});
@@ -342,17 +379,18 @@ window.cargoPickup478=(panel,item,from,target)=>{
  const x=to.left+to.width/2-from.left-from.width/2,y=to.top+to.height/2-from.top-from.height/2;
  const scale=Math.max(.25,Math.min(2,Math.min(to.width/from.width,to.height/from.height)));
  const bend=Math.min(22,Math.max(6,Math.abs(y)*.13));
- const t={panel,target,ghost,animation:null,observer:null};transfer478=t;
+ const t={panel,target,ghost,item,animation:null,observer:null};transfer478=t;
  try{
   document.body.append(ghost);target.dataset.transfer478='true';
   t.observer=new MutationObserver(()=>{if(!panel.isConnected||!target.isConnected)finishTransfer478(t)});
   t.observer.observe($('#panel'),{childList:true,subtree:true});
+  const cells=Math.max(1,Math.min(4,item.w*item.h)),lift=4+cells*1.1;
   t.animation=ghost.animate([
    {transform:'translate(0,0) scale(1)',offset:0},
-   {transform:'translate('+(-bend*.35)+'px,-6px) scale(1.08)',offset:.16},
-   {transform:'translate('+(x*.64-bend)+'px,'+(y*.64-8)+'px) scale('+((1+scale)/2)+')',offset:.65},
+   {transform:'translate('+(-bend*.35)+'px,'+(-lift)+'px) scale(1.04)',offset:.16},
+   {transform:'translate('+(x*.64-bend)+'px,'+(y*.64-lift)+'px) scale('+((1+scale)/2)+')',offset:.65},
    {transform:'translate('+x+'px,'+y+'px) scale('+scale+')',offset:1}
-  ],{duration:Math.max(290,Math.min(450,280+Math.hypot(x,y)*.32)),easing:'cubic-bezier(.2,.72,.24,1)',fill:'both'});
+  ],{duration:Math.max(290,Math.min(510,280+Math.hypot(x,y)*.32+(cells-1)*20)),easing:'cubic-bezier(.2,.72,.24,1)',fill:'both'});
   t.animation.onfinish=()=>finishTransfer478(t,true);
   t.animation.oncancel=()=>finishTransfer478(t);
   window.cargoCue473?.('grab');
