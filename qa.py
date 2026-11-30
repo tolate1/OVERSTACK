@@ -1,4 +1,4 @@
-import argparse, json, threading, traceback, time
+import argparse, base64, json, threading, traceback, time
 from pathlib import Path
 from functools import partial
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
@@ -27,17 +27,37 @@ def home(page, ctx, size):
     page.wait_for_timeout(750)
     shot(page, f'home-{size[0]}')
 
+def deterministic_combat(page):
+    # Freeze only the render clock inside this synchronous capture. Native browser
+    # timing and game source are unchanged outside the evaluation.
+    return page.evaluate("""() => {
+        const original=Object.getOwnPropertyDescriptor(performance,'now');
+        let t=1000;
+        Object.defineProperty(performance,'now',{configurable:true,value:()=>t});
+        try {
+            __test.reset(461);
+            for(let i=0;i<12;i++){t+=1000/60;__test.tick(1);}
+            draw();draw();
+            return cv.toDataURL();
+        } finally {
+            if(original)Object.defineProperty(performance,'now',original);
+            else delete performance.now;
+        }
+    }""")
+
 def combat(page, ctx, size):
     base = ctx.new_page()
     errors = []
     base.on('pageerror', lambda e: errors.append(str(e)))
     try:
         ready(base, 'baseline.html')
-        for p in (page, base):
-            p.evaluate('__test.reset(461);__test.tick(12);draw()')
+        actual = deterministic_combat(page)
+        expected = deterministic_combat(base)
+        for label, data in [('canvas-candidate',actual),('canvas-baseline',expected)]:
+            (folder/f'{label}-{size[0]}.png').write_bytes(base64.b64decode(data.split(',',1)[1]))
         shot(page, f'combat-{size[0]}')
         shot(base, f'combat-baseline-{size[0]}')
-        assert page.evaluate('draw();cv.toDataURL()') == base.evaluate('draw();cv.toDataURL()'), 'Combat canvas differs from 4.65'
+        assert actual == expected, 'Deterministic combat canvas differs from 4.65'
         assert not errors, errors
     finally:
         base.close()

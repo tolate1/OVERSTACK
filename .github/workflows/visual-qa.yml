@@ -37,3 +37,15 @@ jobs:
           path: qa-results/
           if-no-files-found: warn
           retention-days: 14
+      - name: Save assembled game for reproducible handoff
+        if: matrix.browser == 'firefox' && always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: source-snapshot
+          path: |
+            OVERSTACK.html
+            baseline.html
+            source-parts/manifest.json
+            docs/
+          if-no-files-found: warn
+          retention-days: 30
