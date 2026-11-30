@@ -110,6 +110,32 @@
  .lootManifest477 .lootTrayLabel475{grid-template-columns:80px minmax(0,1fr) auto}
  .lootManifest477 .lootTrayLabel475>img{width:80px;height:72px}
 }
+
+/* 4.85: let the actual loaded crate own the scene; compact on short screens.
+   Keep the art and actions readable without covering the cargo grid. */
+.lootManifest477 .lootTrayLabel475{position:relative;isolation:isolate;min-width:0;overflow:hidden}
+.lootManifest477 .lootTrayLabel475>img{position:relative;z-index:1}
+.lootManifest477 .lootHeader477{position:relative;z-index:1}
+.lootManifest477 .lootHeader477 .lootOccupancy485{font-size:10px;color:#aebcaf;line-height:1.3;letter-spacing:0}
+.lootManifest477 .lootTrayLabel475 .lootSkip476{position:relative;z-index:1}
+.lootManifest477 .lootSlot475[data-state="hidden"] .lootTier477{color:#95a19a}
+.cargo467.lootManifest477 .cargoReveal[data-revealing474="true"]{border-left-color:#78847e;background:#1c2421}
+.cargo467.lootManifest477 .cargoReveal[data-revealing474="true"]:before{background:none}
+@media(min-height:780px) and (min-width:365px){
+ .cargo467.lootManifest477.cargo-pending .lootTrayLabel475{
+  grid-template-columns:120px minmax(0,1fr);grid-template-rows:minmax(48px,auto) auto;
+  gap:0 12px;padding:4px 4px 3px;min-height:116px;
+  background:radial-gradient(ellipse at 19% 77%,#72887526,transparent 55%),linear-gradient(110deg,#121b18,#1c2722);
+  box-shadow:inset 0 -1px #73877755;
+ }
+ .cargo467.lootManifest477.cargo-pending .lootTrayLabel475>img{grid-column:1;grid-row:1 / 3;width:120px;height:116px;filter:drop-shadow(0 8px 5px #0009)}
+ .cargo467.lootManifest477.cargo-pending .lootHeader477{grid-column:2;grid-row:1;align-self:end;padding:2px 0}
+ .cargo467.lootManifest477.cargo-pending .lootHeader477 strong{font-size:14px;letter-spacing:-.015em;line-height:1.2}
+ .cargo467.lootManifest477.cargo-pending .lootHeader477 span{font-size:11px}
+ .cargo467.lootManifest477.cargo-pending .lootSkip476{grid-column:2;grid-row:2;align-self:start;justify-self:start;margin:0;padding:0 4px}
+ .cargo467.lootManifest477.cargo-pending .lootTrayLabel475:has(.lootSkip476[hidden]) .lootHeader477{grid-row:1 / 3;align-self:center}
+ .cargo467.lootManifest477.cargo-pending .lootSlots475{margin-top:7px}
+}
 </style>
 <script id="loot474-script">
 (()=>{
@@ -277,7 +303,7 @@ const openCargo0=openCargo;openCargo=function(...args){
  const label=document.createElement('div');label.className='lootTrayLabel475';
  const model=document.createElement('img');model.alt='Открытый грузовой контейнер';model.src=window.crateFrames474.at(-1).src;model.dataset.load482='unrevealed';
  const header=document.createElement('div');header.className='lootHeader477';
- const heading=document.createElement('strong'),counter=document.createElement('span');heading.textContent='Грузовой контейнер';counter.setAttribute('role','status');header.append(heading,counter);
+ const heading=document.createElement('strong'),counter=document.createElement('span'),occupancy=document.createElement('span');heading.textContent='Грузовой контейнер';counter.setAttribute('role','status');occupancy.className='lootOccupancy485';header.append(heading,counter,occupancy);
  const skip=document.createElement('button');skip.type='button';skip.className='lootSkip476';skip.textContent='Пропустить';skip.setAttribute('aria-label','Пропустить раскрытие предметов');label.append(model,header,skip);tray.append(label);
  const slots=document.createElement('div');slots.className='lootSlots475';slots.style.setProperty('--loot-count',z.contents.length);tray.append(slots);panel.querySelector('#cargoPending').before(tray);
  const tiers=['I','II','III','IV'];
@@ -287,9 +313,13 @@ const openCargo0=openCargo;openCargo=function(...args){
   if(!panel.isConnected||S?.loot474!==z)return;
   const complete=z.cursor===items.length,ready=shown>=items.length;
   skip.hidden=ready;heading.textContent=complete?'Контейнер разобран':'Грузовой контейнер';
-  const load=ready?window.crateLoad482?.(z):null,loadKey=load?.key||'unrevealed';
+  // Geometry was already exposed by the world hinge. Keep the same physical
+  // contents immediately; identification of individual slots remains staged.
+  const load=window.crateLoad482?.(z),loadKey=load?.key||'unrevealed';
   if(model.dataset.load482!==loadKey){model.dataset.load482=loadKey;model.src=load?.image.src||window.crateFrames474.at(-1).src}
-  if(ready){const left=z.contents.filter((p,i)=>z.outcomes?.[i]!=='taken').length;model.alt=left?'Открытый контейнер: предметов внутри '+left:'Пустой открытый контейнер'}
+  const left=z.contents.filter((p,i)=>z.outcomes?.[i]!=='taken').length;
+  model.alt=left?'Открытый контейнер: предметов внутри '+left:'Пустой открытый контейнер';
+  occupancy.textContent=left?'Внутри: '+left+' из '+items.length:'Внутри пусто';
   const rest=z.contents.slice(z.cursor).reduce((sum,p)=>sum+p.value,0);
   const count=z.cursor+' / '+items.length+' разобрано';
   counter.textContent=ready&&!complete?count+' · '+rest+' кр. осталось':count;

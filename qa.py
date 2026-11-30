@@ -1008,6 +1008,11 @@ def manifest_layout_477(page, ctx, size):
     assert page.locator('.lootSlot475[data-state=current]').count()==1
     assert page.locator('.lootSlot475[data-state=waiting]').count()==2
     assert page.locator('.lootSkip476').is_hidden()
+    assert page.locator('.lootOccupancy485').inner_text()=='Внутри: 3 из 3'
+    model=page.locator('.lootTrayLabel475 > img')
+    model.evaluate("img=>img.decode()")
+    model_box=model.bounding_box()
+    assert model_box and model_box['width']>=(120 if size[1]>=780 and size[0]>=365 else 38)
     assert page.evaluate("""()=>[...document.querySelectorAll('.lootSlot475 small,.lootMeta477,.lootSlot475')].every(e=>e.scrollWidth<=e.clientWidth+1)""")
     for selector in ['#cargoAccept','#cargoReject','.lootTray475','#cargoGrid']:
         box=page.locator(selector).bounding_box()
@@ -1015,14 +1020,17 @@ def manifest_layout_477(page, ctx, size):
     shot(page,'manifest-ready-477-'+str(size[0]))
     page.click('#cargoAccept')
     assert page.locator('.lootSlot475[data-state=taken] .lootMeta477').inner_text()=='В грузе'
+    assert page.locator('.lootOccupancy485').inner_text()=='Внутри: 2 из 3'
     assert page.locator('.lootSlot475[data-state=current] small').inner_text()==manifest[1]['name']
     page.click('#cargoReject')
     assert page.locator('.lootSlot475[data-state=left] .lootMeta477').inner_text()=='Оставлен'
+    assert page.locator('.lootOccupancy485').inner_text()=='Внутри: 2 из 3'
     assert page.locator('.lootSlot475[data-state=current] small').inner_text()==manifest[2]['name']
     shot(page,'manifest-last-477-'+str(size[0]))
     page.click('#cargoAccept')
     assert page.evaluate('S.loot474.cursor===3&&validSave(read(STORE))')
     assert page.locator('.lootHeader477 strong').inner_text()=='Контейнер разобран'
+    assert page.locator('.lootOccupancy485').inner_text()=='Внутри: 1 из 3'
     shot(page,'manifest-complete-477-'+str(size[0]))
 
 def manifest_transfer_478(page, ctx, size):
@@ -1301,8 +1309,10 @@ def loaded_hinge_483(page, ctx, size):
     assert page.evaluate("S.loot474.cursor===0&&validSave(read(STORE))")
     shot(page,'loaded-hinge-mid-483')
     page.locator('.lootTray475').wait_for()
-    page.wait_for_function("document.querySelectorAll('.lootSlot475[data-state=hidden]').length===0")
+    page.wait_for_function("document.querySelectorAll('.lootSlot475[data-state=hidden]').length===0&&!document.querySelector('#cargoAccept').disabled")
     assert page.locator('.lootTrayLabel475 > img').get_attribute('data-load482')=='microchip+bearing+rod/7'
+    page.locator('.lootTrayLabel475 > img').evaluate("img=>img.decode()")
+    page.wait_for_function("""()=>[...document.querySelectorAll('.lootSlot475 svg,.cargoReveal > svg')].every(e=>e.getAnimations().every(a=>a.playState!=='running'&&a.playState!=='pending'))""")
     shot(page,'loaded-hinge-final-483')
     # Every supported opening reuses its final occupancy sprite and contains
     # thirteen distinct authored intermediate frames. Only decode this sequence.
@@ -1323,6 +1333,26 @@ def loaded_hinge_483(page, ctx, size):
     page.locator('.lootTray475').wait_for()
     page.wait_for_function("document.querySelectorAll('.lootSlot475[data-state=hidden]').length===0")
     assert page.evaluate("!__test.worldLoot474().opening&&S.loot474.cursor===0&&validSave(read(STORE))")
+
+def crate_scene_485(page, ctx, size):
+    # Physical occupancy must be present even before slot identification.
+    page.evaluate("__test.reset(47533);__test.clear();__test.debugOff();take(S.offered[0])")
+    p=page.locator('.worldLoot474')
+    if not page.evaluate('__test.worldLoot474().near'):
+        p.click()
+        page.wait_for_function('__test.worldLoot474().near&&!__test.worldLoot474().flight')
+    page.evaluate("""()=>{const b=document.querySelector('.worldLoot474');b.click();b.click();
+      const model=document.querySelector('.lootTrayLabel475 > img');
+      if(!model||model.dataset.load482!=='microchip+bearing+rod/7')throw Error('Physical contents not continuous');
+      if(!document.querySelector('#cargoAccept').disabled)throw Error('Early pickup unlocked');
+      if(!document.querySelector('.lootSlot475[data-state=hidden]'))throw Error('Missing staged identification')}""")
+    page.locator('.lootTrayLabel475 > img').evaluate("img=>img.decode()")
+    page.locator('.lootSkip476').click()
+    page.wait_for_function("!document.querySelector('#cargoAccept').disabled")
+    page.wait_for_function("""()=>[...document.querySelectorAll('.lootSlot475 svg,.cargoReveal > svg')].every(e=>e.getAnimations().every(a=>a.playState!=='running'&&a.playState!=='pending'))""")
+    assert page.locator('.lootOccupancy485').inner_text()=='Внутри: 3 из 3'
+    shot(page,'crate-scene-settled-485')
+    assert page.evaluate("S.loot474.cursor===0&&S.cargo465.items.length===0&&validSave(read(STORE))")
 
 def lab_meta(page, ctx, size):
     page.goto(url+'/Component_Lab_4.67.html',wait_until='load',timeout=45000)
@@ -1382,7 +1412,7 @@ try:
             for size in [(320,568),(390,844),(430,932)]:
                 for fn in (cargo,cargo_rarity,trade,garage,pickup_overflow_retry,cargo_stability_473,cargo_repeat_473,world_loot_474,world_loot_press_476,manifest_layout_477,valuable_discard_481):
                     report['cases'].append(check(browser,fn,size))
-            for fn in (lab_cargo,reduced_cargo,packing_stress,cargo_cancel,cargo_audio,trade_gestures,trade_touch_tap,catalog_identity,pickup_fragmentation,sale_navigation,pickup_rearrange,pickup_budget,sale_persistence,trade_scaling,trade_vfx_capture,natural_combat_capture,audio_live,performance_probe,trade_transfer_restore,lab_meta,evacuation_471,weapon_vfx_472,expedition_policy_472,trade_write_failure_473,multi_loot_475,loot_motion_475,world_loot_touch_476,loot_skip_476,manifest_transfer_478,direct_pickup_479,rotate_pending_480,physical_crate_contents_482,loaded_hinge_483):
+            for fn in (lab_cargo,reduced_cargo,packing_stress,cargo_cancel,cargo_audio,trade_gestures,trade_touch_tap,catalog_identity,pickup_fragmentation,sale_navigation,pickup_rearrange,pickup_budget,sale_persistence,trade_scaling,trade_vfx_capture,natural_combat_capture,audio_live,performance_probe,trade_transfer_restore,lab_meta,evacuation_471,weapon_vfx_472,expedition_policy_472,trade_write_failure_473,multi_loot_475,loot_motion_475,world_loot_touch_476,loot_skip_476,manifest_transfer_478,direct_pickup_479,rotate_pending_480,physical_crate_contents_482,loaded_hinge_483,crate_scene_485):
                 report['cases'].append(check(browser,fn,(390,844)))
         finally:
             browser.close()
