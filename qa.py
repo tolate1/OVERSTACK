@@ -573,7 +573,7 @@ def sale_persistence(page, ctx, size):
     shot(page,'persistence-defeat')
 
 def trade_scaling(page, ctx, size):
-    result=page.evaluate("""() => {__test.reset(46810);S.phase='exit';S.room=1;S.bag={};const early=__test.tradeThreat468();S.room=16;const late=__test.tradeThreat468();S.bag={edge:20,spring:20,shell:20,lens:20,surge:20,patch:20};const powered=__test.tradeThreat468();S.cargo465={items:[{...Cargo465.roll(465,1),id:'low-value',value:1,x:0,y:0}],pending:null,opened:[]};const lowCargo=__test.tradeThreat468();S.cargo465.items[0].value=999999;const highCargo=__test.tradeThreat468();return {early,late,powered,lowCargo,highCargo}}""")
+    result=page.evaluate("""() => {__test.reset(46810);S.phase='exit';S.room=1;S.bag={};const early=__test.tradeThreat468();S.room=16;const late=__test.tradeThreat468();S.bag={focus:20,surge:20,lance:20,rocket:20,storm:20,needle:20,shell:20,damper:20,reflect:20,medic:20,patch:20};const powered=__test.tradeThreat468();S.cargo465={items:[{...Cargo465.roll(465,1),id:'low-value',value:1,x:0,y:0}],pending:null,opened:[]};const lowCargo=__test.tradeThreat468();S.cargo465.items[0].value=999999;const highCargo=__test.tradeThreat468();return {early,late,powered,lowCargo,highCargo}}""")
     assert result['late']['count']>result['early']['count'] and result['late']['hpScale']>result['early']['hpScale']
     assert result['powered']['power']>result['late']['power'] and result['lowCargo']['power']==result['highCargo']['power']
     page.evaluate("""() => {S.phase='exit';S.room=16;S.cargo465={items:[{...Cargo465.roll(465,1),id:'trade-scale',value:3000,x:0,y:0}],pending:null,opened:[]};trade466()}""")
