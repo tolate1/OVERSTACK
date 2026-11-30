@@ -1,4 +1,5 @@
 import argparse, base64, json, threading, traceback, time
+from PIL import Image, ImageChops
 from pathlib import Path
 from functools import partial
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
@@ -26,6 +27,8 @@ def home(page, ctx, size):
     assert page.get_by_role('heading', name='OVERSTACK', exact=True).is_visible()
     page.wait_for_timeout(750)
     shot(page, f'home-{size[0]}')
+    page.wait_for_timeout(1750)
+    shot(page, f'home-settled-{size[0]}')
 
 def deterministic_combat(page):
     # Freeze only the render clock inside this synchronous capture. Native browser
@@ -37,8 +40,14 @@ def deterministic_combat(page):
         try {
             __test.reset(461);
             for(let i=0;i<12;i++){t+=1000/60;__test.tick(1);}
-            draw();draw();
-            return cv.toDataURL();
+            draw();draw();hud();
+            const captured=cv.toDataURL();
+            // Hold the exact rendered frame until the screenshot completes.
+            // No pixels/effects are masked; the original draw and HUD ran above.
+            const render=draw,update=hud;
+            draw=()=>{};hud=()=>{};
+            window.__qaReleaseFrame=()=>{draw=render;hud=update;delete window.__qaReleaseFrame};
+            return captured;
         } finally {
             if(original)Object.defineProperty(performance,'now',original);
             else delete performance.now;
@@ -57,9 +66,20 @@ def combat(page, ctx, size):
             (folder/f'{label}-{size[0]}.png').write_bytes(base64.b64decode(data.split(',',1)[1]))
         shot(page, f'combat-{size[0]}')
         shot(base, f'combat-baseline-{size[0]}')
+        # Independently compare full viewport pixels, not PNG file encoding.
+        with Image.open(folder/f'combat-{size[0]}.png') as current, Image.open(folder/f'combat-baseline-{size[0]}.png') as previous:
+            diff = ImageChops.difference(current.convert('RGB'), previous.convert('RGB'))
+            bbox = diff.getbbox()
+            pixels = sum(1 for p in diff.getdata() if p != (0,0,0))
+            diff.save(folder/f'combat-diff-{size[0]}.png')
+            (folder/f'combat-diff-{size[0]}.json').write_text(json.dumps({'pixels':pixels,'bbox':bbox,'canvas_identical':actual==expected},indent=2),encoding='utf-8')
         assert actual == expected, 'Deterministic combat canvas differs from 4.65'
+        assert pixels == 0, f'Full combat frame differs: {pixels} pixels, bbox {bbox}'
         assert not errors, errors
     finally:
+        for p in (page,base):
+            if not p.is_closed():
+                p.evaluate('window.__qaReleaseFrame?.()')
         base.close()
 
 def cargo(page, ctx, size):
@@ -143,31 +163,36 @@ def cargo_rarity(page, ctx, size):
 def trade(page, ctx, size):
     page.evaluate("__test.reset(461);debugMeta466={credits:0,owned:[],receipts:{},equipped:'pulse'};S.phase='exit';S.cargo465={items:[{...Cargo465.roll(465,1),id:'sale-item',value:3000,x:0,y:0}],pending:null,opened:[]};trade466()")
     page.locator('#tradeGo').wait_for()
-    shot(page, 'trade')
-    page.click('#tradeGo')
+    shot(page, f'trade-{size[0]}')
+    # Exercise the actual horizontal swipe gesture, not only the click fallback.
+    box = page.locator('#tradeGo').bounding_box()
+    page.mouse.move(box['x']+16,box['y']+box['height']/2)
+    page.mouse.down()
+    page.mouse.move(box['x']+min(100,box['width']-8),box['y']+box['height']/2,steps=12)
+    page.mouse.up()
     assert page.evaluate('S.sale466.active && S.enemies.length===2')
-    shot(page, 'trade-fight')
+    shot(page, f'trade-fight-{size[0]}')
     page.evaluate('__test.damageAll()')
     page.locator('#saleContinue').wait_for()
     assert page.evaluate('meta466().credits===3000 && S.cargo465.items.length===0 && S.sale466.done')
     assert page.evaluate('cash466()') is False
-    shot(page, 'sale-early')
+    shot(page, f'sale-early-{size[0]}')
     page.wait_for_timeout(750)
-    shot(page, 'sale')
+    shot(page, f'sale-{size[0]}')
     page.click('#saleContinue')
     page.evaluate('trade466()')
     assert page.locator('#tradeGo').count() == 0
 
 def garage(page, ctx, size):
     page.evaluate("__test.reset(461);debugMeta466={credits:3000,owned:[],receipts:{},equipped:'pulse'};garage466()")
-    shot(page, 'garage-before')
+    shot(page, f'garage-before-{size[0]}')
     assert page.locator('[data-weapon466="tesla"]').is_disabled()
     page.click('[data-weapon466="rail"]')
     assert page.evaluate("meta466().credits===500 && meta466().equipped==='rail'")
     page.click('[data-weapon466="pulse"]')
     page.click('[data-weapon466="rail"]')
     assert page.evaluate('meta466().credits===500')
-    shot(page, 'garage')
+    shot(page, f'garage-{size[0]}')
 
 def lab_cargo(page, ctx, size):
     page.goto(url + '/Component_Lab_4.67.html', wait_until='load', timeout=45000)
@@ -271,7 +296,11 @@ def cargo_audio(page, ctx, size):
 def check(browser, fn, size):
     name = f'{fn.__name__}-{size[0]}'
     errors = []
-    context = browser.new_context(viewport={'width':size[0],'height':size[1]}, device_scale_factor=1)
+    options = {'viewport':{'width':size[0],'height':size[1]},'device_scale_factor':1}
+    recording = size == (390,844) and fn.__name__ in ('home','cargo','trade','garage')
+    if recording:
+        options.update(record_video_dir=str(folder/'motion'),record_video_size={'width':390,'height':844})
+    context = browser.new_context(**options)
     page = context.new_page()
     page.set_default_timeout(10000)
     page.on('pageerror', lambda e: errors.append(str(e)))
@@ -290,7 +319,11 @@ def check(browser, fn, size):
             pass
     finally:
         result['seconds'] = round(time.monotonic()-start, 2)
+        video = page.video if recording else None
         context.close()
+        if video:
+            video.save_as(str(folder/'motion'/f'{name}.webm'))
+            video.delete()
     print(name, result['status'], flush=True)
     return result
 
@@ -303,9 +336,9 @@ try:
                 for fn in (home,combat):
                     report['cases'].append(check(browser,fn,size))
             for size in [(320,568),(390,844),(430,932)]:
-                for fn in (cargo,cargo_rarity):
+                for fn in (cargo,cargo_rarity,trade,garage):
                     report['cases'].append(check(browser,fn,size))
-            for fn in (trade,garage,lab_cargo,reduced_cargo,packing_stress,cargo_cancel,cargo_audio):
+            for fn in (lab_cargo,reduced_cargo,packing_stress,cargo_cancel,cargo_audio):
                 report['cases'].append(check(browser,fn,(390,844)))
         finally:
             browser.close()
