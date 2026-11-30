@@ -53,5 +53,11 @@
     "parts": [
       "source-parts/cargo467.patch.part"
     ]
+  },
+  "extraction467.scene.html": {
+    "sha256": "de8866ad8453f06cca1d94d98b62ca68999477279a98384d457948328f6e4a95",
+    "parts": [
+      "source-parts/extraction467.scene.part"
+    ]
   }
 }

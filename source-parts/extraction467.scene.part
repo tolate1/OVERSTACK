@@ -1,0 +1,158 @@
+<style id="extraction467-scene">
+#modal[data-screen=title] #panel>.front-home{box-sizing:border-box;max-width:100%;padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}
+#modal[data-screen=title] .front-stage{display:flex;align-items:center;justify-content:center;flex:1 1 0;min-height:0;width:100%;max-width:100%}
+#modal[data-screen=title] .launch-diorama{position:relative;flex:0 1 auto;width:min(100%,426px);max-width:100%;min-width:0;margin:0 auto;aspect-ratio:760/460;transform:none}
+#modal[data-screen=title] .front-stage .launch-deck{inset:0;width:100%}
+#modal[data-screen=title] .front-stage img{left:8%;right:8%;width:84%;max-width:84%;transform:none}
+#modal[data-screen="cargo465"] .cargo467:not(.trade466){padding-bottom:max(12px,env(safe-area-inset-bottom));background:#18201f}
+.cargo467:before{display:none}
+.cargo467 .cargoCrate{border:0;border-bottom:1px solid #536159;background:#202927;box-shadow:inset 0 -12px 20px #11181755;border-radius:3px}
+.cargo467 #cargoGrid{border:2px solid #5b6860;border-radius:3px;background-color:#141b1c;box-shadow:inset 0 4px 12px #080d10}
+.cargo467 #cargoGrid .cargoItem{border-radius:2px;border-color:#53615b}
+.cargo467 #cargoGrid .cargoItem .cargoTier,.cargo467 #cargoGrid .cargoItem small{font-size:10px;line-height:14px}
+.cargo467 #cargoGrid .cargoItem[data-pickup-shift="true"]{outline:2px dashed #d1bd8d;outline-offset:-3px}
+.cargo467 #cargoGrid[data-pickup-plan="true"]:not([data-preview])::before{content:"";position:absolute;z-index:3;pointer-events:none;left:calc(var(--pickup-x)*100%/6);top:calc(var(--pickup-y)*20%);width:calc(var(--pickup-w)*100%/6);height:calc(var(--pickup-h)*20%);border:2px dashed #d1bd8d;background:#b9a36e16;box-sizing:border-box}
+.cargo467 .pickupHint467{font-size:11px;line-height:1.2;color:#d9c79e;margin:0 0 5px}
+.cargo467 .pickupHint467:empty{display:none}
+.cargo467 .cargoInspect{margin:8px 0!important;min-height:64px;background:none;border-top:0;border-bottom:1px solid #526158;padding:6px 0}
+.cargo467.cargo-spent footer,.cargo467.cargo-pending footer{margin-top:auto;margin-bottom:0}
+.cargo467.cargo-spent:not(.cargo-pending) #cargoGrid{margin-top:auto}
+.cargo467.cargo-spent:not(.cargo-pending) .cargoInspect{margin-bottom:auto!important}
+.cargo467 .cargoReveal{border-radius:3px;background:#232d29}
+.cargo467 .cargoReveal>svg{animation-delay:.33s}
+.cargo467 .cargoReveal:before{animation-delay:.25s}
+@media(max-height:739px){.cargo467 .cargoInspect{min-height:46px;padding:3px 0;margin:3px 0!important}.cargo467.cargo-pending .cargoCrate{min-height:65px}.cargo467.cargo-pending .crate465{max-width:72px}.cargo467.cargo-pending #cargoGrid{aspect-ratio:6/4.55}.cargo467.cargo-pending .cargoReveal{margin-bottom:3px}}
+#modal[data-screen="cargo465"] .meta467{background:#18201f;border:0;border-radius:4px;box-shadow:none;padding:14px;gap:12px}
+.meta467:before{display:none}
+.meta467 .tradeArt466{flex:1 1 160px;min-height:160px;max-height:430px;background:#111b20;border-radius:3px;overflow:hidden}
+.meta467 .tradeArt466 .encounterFloor467,.meta467 .tradeArt466 .encounterGround{display:none}
+.meta467 .tradeArt466>canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
+.meta467 .tradeArt466[data-ready="true"]>img{display:none}
+.meta467 .encounterTag{z-index:2;left:8px;top:8px;background:#111b20d9}
+.meta467 .tradeSummary{margin-top:0;padding:4px 0 8px;align-items:baseline}
+.meta467 .tradeRisk{margin:0 0 8px}
+.meta467 .saleStage{flex:1 1 200px;min-height:200px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;background:none;overflow:hidden}
+.meta467 .saleStage:after,.meta467 .saleTransfer467{display:none}
+.meta467 .settlementMachine467{position:relative;width:min(100%,310px);aspect-ratio:300/190;isolation:isolate}
+.meta467 .settlementMachine467>svg{position:absolute;inset:0;width:100%;height:100%}
+.meta467 .settlementMachine467 .saleToken466{position:absolute;left:35%;top:13%;width:30%;height:48%;z-index:2;animation:settleToken467 .65s cubic-bezier(.15,.7,.25,1) both}
+@keyframes settleToken467{0%{opacity:0;transform:translateY(-32px) rotate(-25deg) scale(.6)}45%{opacity:1;transform:translateY(-10px) rotate(8deg) scale(.95)}75%{transform:translateY(4px) rotate(0)}100%{opacity:1;transform:none}}
+.meta467 .settlementLatch467{transform-box:fill-box;transform-origin:center;animation:settleLatch467 .65s ease-out both}
+@keyframes settleLatch467{0%,55%{transform:translateY(-8px)}100%{transform:translateY(0)}}
+.meta467 .saleAmount{font-size:clamp(34px,11vw,52px);line-height:1.12;margin:0}
+.meta467 .saleConfirm{margin:3px 0 8px}
+.meta467 .arsenal466{display:flex;flex:0 0 auto;gap:0;justify-content:flex-start}
+.meta467 .arsenal466 button{flex:none;min-height:62px;padding:4px 6px;grid-template-columns:67px minmax(0,1fr);background:#1b2523;border-bottom:1px solid #43524a}
+.meta467 .arsenal466 button[data-status="equipped"]{background:#24332b;border-left:3px solid #c0d0ad}
+.meta467 .arsenal466 .weaponModel466{height:48px;background:none!important}
+.meta467 .arsenal466 .weaponState467{margin-top:3px}
+.meta467 .arsenal466 button small{margin-top:2px}
+.meta467 .weaponBench467{position:relative;flex:1 1 130px;min-height:130px;max-height:290px;display:flex;flex-direction:column;justify-content:center;align-items:center;background:#111b1d;overflow:hidden;border-bottom:1px solid #62736b}
+.meta467 .weaponBench467:before{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#293b35 0 15%,#182627 15% 16%,transparent 16%),linear-gradient(90deg,transparent 49.8%,#40534c 50%,transparent 50.2%);opacity:.6;pointer-events:none}
+.meta467 .weaponBenchModel467{position:relative;width:min(82%,260px);height:100%;min-height:0;flex:1;display:grid;place-items:center}
+.meta467 .weaponBenchModel467 svg{max-width:100%;max-height:100%;width:100%;height:100%;filter:drop-shadow(0 10px 6px #0009)}
+.meta467 .weaponBenchLabel467{position:relative;align-self:stretch;display:flex;align-items:center;justify-content:space-between;font-size:12px;padding:6px 8px;color:#cfd9c9}
+.meta467 .weaponBenchLabel467 button{padding:5px 10px;min-height:36px;font-size:12px;background:#334138;border-color:#809487}
+.meta467 .weaponBench467[data-fire="true"] .weaponBenchModel467 svg{animation:benchRecoil467 .45s ease-out}
+.meta467 .weaponBench467[data-kind="rail"][data-fire="true"] .weaponBenchModel467 svg{animation:benchRail467 .6s ease-out}
+.meta467 .weaponBench467[data-kind="tesla"][data-fire="true"] .weaponBenchModel467 svg{animation:benchTesla467 .5s ease-out}
+@keyframes benchRecoil467{0%,100%{transform:none}20%{transform:translateX(-8px)}40%{transform:translateX(2px)}}
+@keyframes benchRail467{0%,100%{transform:none}35%{filter:drop-shadow(0 0 5px #e9dcb0)}45%{transform:translateX(-12px)}}
+@keyframes benchTesla467{0%,100%{transform:none}20%,55%{filter:drop-shadow(0 0 5px #a5d9f4)}35%{transform:translateX(-4px)}}
+@media(max-height:650px){#modal[data-screen="cargo465"] .meta467{padding:10px;gap:7px}.meta467 .arsenal466 button{min-height:56px}.meta467 .weaponBench467{min-height:100px;max-height:155px}.meta467 .saleStage{min-height:180px}.meta467 .settlementMachine467{width:205px}}
+@media(prefers-reduced-motion:reduce){.meta467 .settlementMachine467 .saleToken466,.meta467 .settlementLatch467,.meta467 .weaponBenchModel467 svg{animation:none!important}}
+</style>
+<script id="extraction467-scene-script">
+(()=>{
+'use strict';
+const W6=6,H5=5,MAX_PROBES=18000;
+const posCache=new Map();
+function positions(w,h){const key=w+':'+h;if(posCache.has(key))return posCache.get(key);const out=[];for(let y=0;y<=H5-h;y++)for(let x=0;x<=W6-w;x++){let mask=0;for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++)mask|=1<<(j*W6+i);out.push({x,y,w,h,mask});}posCache.set(key,out);return out;}
+function itemMask(q){return positions(q.w,q.h).find(v=>v.x===q.x&&v.y===q.y)?.mask||0}
+let cacheKey=null,cachePlan=null;
+Cargo465.pickup467=function(items,p){
+ const key=JSON.stringify([items,p]);if(key===cacheKey)return cachePlan;
+ const started=performance.now();let probes=0,limited=false,mode='rejected';
+ function finish(out){cacheKey=key;cachePlan=out;Cargo465.pickupStats467={probes,limited,mode,ms:performance.now()-started};return out;}
+ if(!p||!Number.isInteger(p.w)||!Number.isInteger(p.h)||p.w<1||p.h<1||items.some(q=>q.id===p.id)||items.reduce((n,q)=>n+q.w*q.h,0)+p.w*p.h>30)return finish(null);
+ let occupied=0;for(const q of items){const mask=itemMask(q);if(!mask||(occupied&mask))return finish(null);occupied|=mask;}
+ const turns=p.w===p.h?[false]:[false,true],newSpots=[];
+ for(const turn of turns){for(const v of positions(turn?p.h:p.w,turn?p.w:p.h)){if(!(occupied&v.mask)){mode=turn?'rotated':'direct';return finish([...items,{...p,x:v.x,y:v.y,w:v.w,h:v.h}]);}newSpots.push({...v,turn,lower:items.filter(q=>itemMask(q)&v.mask).length});}}
+ newSpots.sort((a,b)=>a.lower-b.lower||Number(a.turn)-Number(b.turn)||a.y-b.y||a.x-b.x);
+ let best=null,bestCost=Infinity;
+ const ordered=items.map((q,i)=>({q,i,spots:positions(q.w,q.h).map(v=>({...v,d:Math.abs(v.x-q.x)+Math.abs(v.y-q.y)})).sort((a,b)=>a.d-b.d||a.y-b.y||a.x-b.x)})).sort((a,b)=>b.q.w*b.q.h-a.q.w*a.q.h||a.i-b.i);
+ for(const target of newSpots){if(limited||target.lower>=bestCost)break;const packed=new Array(items.length);
+  function search(i,mask,cost){
+   if(cost>=bestCost||limited)return;
+   if(i===ordered.length){bestCost=cost;best=[...packed,{...p,x:target.x,y:target.y,w:target.w,h:target.h}];return;}
+   const {q,spots,i:index}=ordered[i];
+   for(const v of spots){if(probes>=MAX_PROBES){limited=true;return;}probes++;if(cost+v.d>=bestCost)break;if(mask&v.mask)continue;packed[index]={...q,x:v.x,y:v.y};search(i+1,mask|v.mask,cost+v.d);if(limited||bestCost===target.lower)return;}
+  }
+  search(0,target.mask,0);
+  if(bestCost===1)break;
+ }
+ mode=best?'repacked':limited?'budget':'rejected';return finish(best);
+};
+__test.pickupBudget467=MAX_PROBES;
+// Preview the same deterministic plan used by the original accept handler.
+const openPrevious=openCargo;
+openCargo=function(...args){
+ const result=openPrevious.apply(this,args),panel=document.querySelector('.cargo467');if(!panel)return result;
+ const state=args[1]===true?window.cargoLab465:cargoState(),grid=panel.querySelector('#cargoGrid'),pending=panel.querySelector('#cargoPending');
+ const hint=document.createElement('p');hint.className='pickupHint467';hint.setAttribute('aria-live','polite');pending.after(hint);
+ let scheduled=false;
+ function preview(){scheduled=false;if(!panel.isConnected)return;delete grid.dataset.pickupPlan;for(const el of grid.querySelectorAll('[data-pickup-shift]'))delete el.dataset.pickupShift;
+  if(!state.pending){hint.textContent='';return;}
+  const plan=Cargo465.pickup467(state.items,state.pending);
+  if(!plan){hint.textContent=Cargo465.pickupStats467?.limited?'Поиск ограничен. Освободи место.':'Нет свободного размещения';return;}
+  const p=plan.find(q=>q.id===state.pending.id),moved=plan.filter(q=>q.id!==p.id&&state.items.some(old=>old.id===q.id&&(old.x!==q.x||old.y!==q.y)));
+  const rotated=p.w!==state.pending.w||p.h!==state.pending.h;
+  hint.textContent=[rotated?'Поворот '+p.w+' × '+p.h:'',moved.length?'Сдвиг предметов: '+moved.length:''].filter(Boolean).join(' · ');
+  if(!rotated&&!moved.length)return;
+  for(const [k,v] of Object.entries({x:p.x,y:p.y,w:p.w,h:p.h}))grid.style.setProperty('--pickup-'+k,v);
+  grid.dataset.pickupPlan='true';
+  for(const el of grid.children)if(moved.some(q=>q.id===el.dataset.id))el.dataset.pickupShift='true';
+ }
+ function queue(){if(!scheduled){scheduled=true;queueMicrotask(preview);}}
+ new MutationObserver(queue).observe(grid,{childList:true});new MutationObserver(queue).observe(pending,{childList:true});preview();return result;
+};
+const tradePrevious=trade466;
+trade466=function(...args){
+ const result=tradePrevious.apply(this,args),scene=document.querySelector('.meta-trade .tradeArt466');if(!scene)return result;
+ const imgs=[...scene.querySelectorAll(':scope>img')],can=document.createElement('canvas');can.width=360;can.height=330;can.setAttribute('aria-hidden','true');scene.prepend(can);scene.dataset.ready='false';
+ const g=can.getContext('2d'),world=dnaGrounds[biome461()];
+ function paint(){if(!scene.isConnected)return;g.fillStyle='#182326';g.fillRect(0,0,360,330);
+  if(world?.complete&&world.naturalWidth){const sw=world.naturalWidth,sh=world.naturalHeight,ratio=Math.min(sw/360,sh/330);g.drawImage(world,(sw-360*ratio)/2,(sh-330*ratio)/2,360*ratio,330*ratio,0,0,360,330);}
+  g.fillStyle='rgba(12,21,24,.25)';g.fillRect(0,0,360,330);
+  g.save();g.strokeStyle='#e2b38b';g.lineWidth=2;g.setLineDash([6,5]);g.beginPath();g.moveTo(238,107);g.lineTo(188,258);g.stroke();g.beginPath();g.arc(126,227,39,0,Math.PI*2);g.stroke();g.restore();
+  function actor(img,x,y,w){if(!img?.complete||!img.naturalWidth)return;const hh=w*img.naturalHeight/img.naturalWidth;g.fillStyle='#070e14a0';g.beginPath();g.ellipse(x,y+hh*.24,w*.31,hh*.15,0,0,Math.PI*2);g.fill();g.drawImage(img,x-w/2,y-hh/2,w,hh);}
+  actor(imgs[0],238,107,95);actor(imgs[1],113,159,83);
+  g.font='600 12px system-ui';g.textAlign='center';g.fillStyle='#f0e2d0';g.strokeStyle='#0a1116';g.lineWidth=4;
+  for(const [label,x,y] of [['Элитный таран',238,54],['Гаубица',113,108],['Зона обстрела',126,280]]){g.strokeText(label,x,y);g.fillText(label,x,y);}
+  g.fillStyle='#bed2bf';g.beginPath();g.moveTo(188,265);g.lineTo(178,285);g.lineTo(198,285);g.closePath();g.fill();g.fillText('Вход',188,307);
+  scene.dataset.ready=imgs.length===2&&imgs.every(i=>i.complete&&i.naturalWidth)?'true':'false';
+ }
+ paint();for(const img of imgs){if(!img.complete)img.addEventListener('load',paint,{once:true});}if(world&&!world.complete)world.addEventListener('load',paint,{once:true});
+ return result;
+};
+__test.trade466=trade466;
+const salePrevious=saleResult466;
+saleResult466=function(...args){
+ const result=salePrevious.apply(this,args),stage=document.querySelector('.meta-sale .saleStage');if(!stage)return result;
+ const token=stage.querySelector('.saleToken466'),amount=document.querySelector('.meta-sale .saleAmount'),machine=document.createElement('div');machine.className='settlementMachine467';
+ machine.innerHTML='<svg viewBox="0 0 300 190" aria-hidden="true"><defs><linearGradient id="settleSteel" x2="0" y2="1"><stop stop-color="#728179"/><stop offset=".45" stop-color="#3d514b"/><stop offset="1" stop-color="#23332f"/></linearGradient></defs><path d="M25 92 69 60H231L275 92v56l-44 27H69L25 148Z" fill="#192523" stroke="#64756a"/><path d="M25 92 69 60H231L275 92 231 120H69Z" fill="url(#settleSteel)" stroke="#a2afa1"/><path d="M70 82 96 65H204L230 82 204 101H96Z" fill="#101a19" stroke="#8e9f91"/><path d="M75 129h150v23H75z" fill="#0d1817" stroke="#596b60"/><path d="M95 140h110" stroke="#b5c5a5" stroke-width="2"/><g class="settlementLatch467"><path d="M33 87l34 23v20L33 108ZM267 87l-34 23v20l34-22Z" fill="#b0b7a3" stroke="#3b5146"/><path d="M42 96l16 11m200-11-16 11" stroke="#24362e" stroke-width="3"/></g><path d="M109 164h82" stroke="#aab9a5" stroke-width="2"/><circle cx="60" cy="142" r="3" fill="#9ab88e"/><circle cx="240" cy="142" r="3" fill="#9ab88e"/></svg>';
+ stage.prepend(machine);machine.append(token);stage.append(amount);return result;
+};
+const garagePrevious=garage466;
+garage466=function(...args){
+ const result=garagePrevious.apply(this,args),panel=document.querySelector('.meta-garage');if(!panel)return result;
+ const list=panel.querySelector('.arsenal466'),equipped=list.querySelector('[data-status="equipped"]');if(!equipped)return result;
+ const bench=document.createElement('section');bench.className='weaponBench467';bench.dataset.kind=equipped.dataset.weapon466;const art=document.createElement('div');art.className='weaponBenchModel467';const svg=equipped.querySelector('svg').cloneNode(true);
+ const ids=new Map();for(const n of svg.querySelectorAll('[id]')){ids.set(n.id,n.id+'-bench');n.id=ids.get(n.id);}for(const n of svg.querySelectorAll('*'))for(const attr of [...n.attributes]){let value=attr.value;for(const [before,after] of ids)value=value.replace('url(#'+before+')','url(#'+after+')');if(value!==attr.value)n.setAttribute(attr.name,value);}
+ art.append(svg);bench.append(art);const label=document.createElement('div');label.className='weaponBenchLabel467';const name=document.createElement('span');name.textContent=equipped.querySelector('span:nth-child(2)>strong').textContent+' · установлен';const demo=document.createElement('button');demo.textContent='Проверить';demo.setAttribute('aria-label','Показать движение оружия');label.append(name,demo);bench.append(label);list.before(bench);
+ demo.onclick=()=>{delete bench.dataset.fire;void bench.offsetWidth;bench.dataset.fire='true';if(!matchMedia('(prefers-reduced-motion: reduce)').matches)setTimeout(()=>{if(bench.isConnected)delete bench.dataset.fire},650);else delete bench.dataset.fire;};
+ return result;
+};
+__test.garage466=garage466;
+})();
+</script>
