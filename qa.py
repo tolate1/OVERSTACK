@@ -65,9 +65,12 @@ def combat(page, ctx, size):
 def cargo(page, ctx, size):
     page.evaluate('__test.reset(461);__test.clear();__test.pick();__test.pause()')
     page.click('#cargoAccess')
-    assert page.locator('.crate467-art').count()==1\n    assert page.locator('#cargoValue .credit466').count()==1\n    shot(page, f'crate-closed-{size[0]}')
+    assert page.locator('.crate467-art').count()==1
+    assert page.locator('#cargoValue .credit466').count()==1
+    shot(page, f'crate-closed-{size[0]}')
     page.click('#cargoOpen')
-    assert page.locator('.crate465.opened').count()==1\n    shot(page, f'crate-open-early-{size[0]}')
+    assert page.locator('.crate465.opened').count()==1
+    shot(page, f'crate-open-early-{size[0]}')
     page.wait_for_timeout(500)
     assert page.locator('#cargoAccept').is_visible()
     shot(page, f'crate-open-{size[0]}')
@@ -114,7 +117,9 @@ def cargo_rarity(page, ctx, size):
     assert page.evaluate('new Set(S.cargo465.items.map(p=>p.rarity)).size===4')
     assert page.locator('#cargoGrid .cargoItem').count()==4
     page.wait_for_timeout(500)
-    assert page.locator('#cargoGrid .loot467-art').count()==4\n    assert page.locator('#cargoValue .credit466').count()==1\n    shot(page,f'cargo-four-rarities-{size[0]}')
+    assert page.locator('#cargoGrid .loot467-art').count()==4
+    assert page.locator('#cargoValue .credit466').count()==1
+    shot(page,f'cargo-four-rarities-{size[0]}')
 
 def trade(page, ctx, size):
     page.evaluate("__test.reset(461);debugMeta466={credits:0,owned:[],receipts:{},equipped:'pulse'};S.phase='exit';S.cargo465={items:[{...Cargo465.roll(465,1),id:'sale-item',value:3000,x:0,y:0}],pending:null,opened:[]};trade466()")
@@ -144,6 +149,19 @@ def garage(page, ctx, size):
     page.click('[data-weapon466="rail"]')
     assert page.evaluate('meta466().credits===500')
     shot(page, 'garage')
+
+def lab_cargo(page, ctx, size):
+    page.goto(url + '/Component_Lab_4.67.html', wait_until='load', timeout=45000)
+    frame = page.frame_locator('#frame')
+    frame.locator('.cargo467').wait_for(timeout=30000)
+    page.click('#rarity')
+    frame.locator('#cargoGrid .cargoItem').nth(3).wait_for(timeout=15000)
+    assert frame.locator('.loot467-art').count()==4
+    page.click('#empty')
+    frame.locator('#cargoOpen').wait_for()
+    frame.locator('#cargoOpen').click()
+    frame.locator('#cargoAccept').wait_for()
+    shot(page,'cargo-lab')
 
 def check(browser, fn, size):
     name = f'{fn.__name__}-{size[0]}'
@@ -179,7 +197,10 @@ try:
             for size in [(320,568),(390,844),(430,932),(1100,820)]:
                 for fn in (home,combat):
                     report['cases'].append(check(browser,fn,size))
-            for fn in (cargo,cargo_rarity,trade,garage):
+            for size in [(320,568),(390,844),(430,932)]:
+                for fn in (cargo,cargo_rarity):
+                    report['cases'].append(check(browser,fn,size))
+            for fn in (trade,garage,lab_cargo):
                 report['cases'].append(check(browser,fn,(390,844)))
         finally:
             browser.close()
