@@ -52,21 +52,17 @@ trade466=function(...args){
  function resetGesture(){startX=null;startY=null;button.style.removeProperty('--swipe-progress')}
  function enter(){
   if(started||!begin)return;started=true;stage.hidden=false;button.disabled=true;
-  play468('ui-confirm','ui',.8);
+  window.playGameAudio468?.('ui-confirm','ui',.8);
   stage.animate([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{duration:220,easing:'ease-out'});
   timer=setTimeout(()=>{if(!panel.isConnected)return;stage.animate([{opacity:1},{opacity:0}],{duration:180,fill:'forwards'}).onfinish=()=>{stage.remove();begin.call(button)}},920);
  }
  button.onclick=e=>{if(e?.detail===0)enter()};
- button.onpointerdown=e=>{if(started||!e.isPrimary||e.button!==0)return;startX=e.clientX;startY=e.clientY;try{button.setPointerCapture(e.pointerId)}catch{}};
+ button.onpointerdown=e=>{if(started||!e.isPrimary||e.button!==0)return;startX=e.clientX;startY=e.clientY;button.dataset.pointerType=e.pointerType;try{button.setPointerCapture(e.pointerId)}catch{}};
  button.onpointermove=e=>{if(startX===null||started)return;const dx=e.clientX-startX,dy=e.clientY-startY;button.style.setProperty('--swipe-progress',Math.max(0,Math.min(1,dx/72)));if(Math.abs(dy)>18&&Math.abs(dy)>dx)resetGesture()};
- button.onpointerup=e=>{if(startX===null||started)return;const dx=e.clientX-startX,dy=e.clientY-startY;resetGesture();if(dx>=45&&dx>Math.abs(dy)*1.45)enter()};
+ button.onpointerup=e=>{if(startX===null||started)return;const dx=e.clientX-startX,dy=e.clientY-startY,tap=e.pointerType==='touch'&&Math.hypot(dx,dy)<9;resetGesture();if((dx>=45&&dx>Math.abs(dy)*1.45)||tap)enter()};
  button.onpointercancel=resetGesture;button.onlostpointercapture=()=>{if(startX!==null)resetGesture()};
  return result;
 };
-const resetBase469=window.__test?.reset;
-if(window.__test&&typeof resetBase469==='function'){
- window.__test.reset=function(...args){const result=resetBase469.apply(this,args);this.startPerf468=startPerf468;this.stopPerf468=stopPerf468;this.tradeThreat468=tradeThreat468;this.audioState468=window.__test.audioState468;this.startAudioCapture468=window.__test.startAudioCapture468;this.stopAudioCapture468=window.__test.stopAudioCapture468;return result};
-}
 window.__test.tradeApproach469=()=>({present:!!document.querySelector('.tradeApproach469'),reduced:matchMedia('(prefers-reduced-motion: reduce)').matches});
 })();
 </script>
