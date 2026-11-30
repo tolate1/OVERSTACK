@@ -74,6 +74,14 @@
 .cargo467.lootManifest477 #cargoGrid .cargoItem[data-transfer478]>svg{visibility:hidden!important;animation:none!important}
 .cargo467.lootManifest477 #cargoGrid .cargoItem[data-transfer478]{border-color:var(--rare);box-shadow:inset 0 0 0 1px #b6c6b244}
 @media(prefers-reduced-motion:reduce){.lootTransfer478{display:none!important}}
+
+/* Manual pending-item placement shares the controller's live cell preview. */
+.lootManifest477 .cargoReveal[data-revealing474="false"]>svg{cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none}
+.lootManifest477 .cargoReveal>span .lootDragHint479{display:block;color:#aab9ac;font:500 10px/1.2 system-ui;margin-top:4px}
+.lootManifest477 .cargoReveal[data-dragging479="true"]>svg{opacity:.18;filter:brightness(.4);animation:none!important}
+.lootDrag479{position:fixed;z-index:2147483001;pointer-events:none;display:grid;place-items:center;box-sizing:border-box;border:1px solid var(--rare);border-radius:3px;background:#26352bd9;box-shadow:0 8px 18px #000b;will-change:transform}
+.lootDrag479[data-valid="false"]{border-color:#bf877c;background:#332522dd}
+.lootDrag479 svg{width:90%;height:90%;display:block;filter:drop-shadow(0 3px 3px #0008)}
 </style>
 <script id="loot474-script">
 (()=>{

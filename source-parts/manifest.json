@@ -91,7 +91,7 @@
     ]
   },
   "cargo473.controller.js": {
-    "sha256": "afdccea0c54d4aa81b0e3a40e79fabfa7a6f4d1a116ed36d83a71e29e6fa5bd5",
+    "sha256": "f03cbcd20f6b53dc255f54684a4aa8e3e2d8a3025251f9ce655c7047e99740e3",
     "parts": [
       "source-parts/cargo473.controller.part"
     ]
@@ -103,7 +103,7 @@
     ]
   },
   "loot474.html": {
-    "sha256": "b3efedf240ad3abbf9127efe2d9ef9d6cba47bdff28b9c911cc61c08889d4549",
+    "sha256": "ecf13662f1c88c8adbe16bef1d852a8d409af149a2aa92442e2f6e27ac82c2a7",
     "parts": [
       "source-parts/loot474.part"
     ]

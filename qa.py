@@ -1067,6 +1067,72 @@ def manifest_transfer_478(page, ctx, size):
     assert page.evaluate("S.loot474.cursor===3&&S.cargo465.items.length===3&&validSave(read(STORE))")
     assert page.locator('.lootTransfer478,[data-transfer478]').count()==0
 
+def direct_pickup_479(page, ctx, size):
+    # Normal encounter and real pointer input, with preview/commit parity.
+    page.emulate_media(reduced_motion='reduce')
+    page.evaluate("__test.reset(47533);__test.clear();__test.debugOff();take(S.offered[0])")
+    p=page.locator('.worldLoot474')
+    if not page.evaluate('__test.worldLoot474().near'):
+        p.click()
+        page.wait_for_function('__test.worldLoot474().near')
+    p.click()
+    page.locator('#cargoAccept').wait_for()
+    def begin():
+        src=page.locator('.cargoReveal > svg').bounding_box()
+        grid=page.locator('#cargoGrid').bounding_box()
+        assert src and grid
+        page.mouse.move(src['x']+src['width']/2,src['y']+src['height']/2)
+        page.mouse.down()
+        assert page.locator('.lootDrag479').count()==1
+        return grid
+    def move(grid,x,y):
+        page.mouse.move(grid['x']+(x+.5)*grid['width']/6,grid['y']+(y+.5)*grid['height']/5,steps=5)
+    # Outside-grid drop and cancellation are non-destructive.
+    grid=begin()
+    page.mouse.move(grid['x']+grid['width']/2,grid['y']-15,steps=5)
+    page.mouse.up()
+    assert page.evaluate("S.loot474.cursor===0&&S.cargo465.items.length===0")
+    assert page.locator('.lootDrag479').count()==0
+    grid=begin()
+    move(grid,4,2)
+    assert page.locator('#cargoGrid').get_attribute('data-preview')=='valid'
+    page.evaluate("window.dispatchEvent(new Event('blur'))")
+    page.mouse.up()
+    assert page.evaluate("S.loot474.cursor===0&&S.cargo465.items.length===0")
+    assert page.locator('.lootDrag479,[data-dragging479],[data-repack]').count()==0
+    # Storage error must roll back both cargo and manifest.
+    grid=begin()
+    move(grid,4,2)
+    page.evaluate("""()=>{window.oldSet479=Storage.prototype.setItem;
+      Storage.prototype.setItem=function(k,v){if(k===STORE)throw new DOMException('QA','QuotaExceededError');return oldSet479.call(this,k,v)}}""")
+    page.mouse.up()
+    assert page.evaluate("S.loot474.cursor===0&&S.cargo465.items.length===0")
+    page.evaluate("()=>{Storage.prototype.setItem=window.oldSet479}")
+    grid=begin()
+    move(grid,4,2)
+    assert page.locator('#cargoGrid').get_attribute('data-preview')=='valid'
+    shot(page,'direct-pickup-preview-479')
+    page.mouse.up()
+    assert page.evaluate("S.loot474.cursor===1&&S.cargo465.items.length===1&&S.cargo465.items[0].x===4&&S.cargo465.items[0].y===2&&validSave(read(STORE))")
+    # Drop second item on first; preview must displace the original and commit that exact plan.
+    expected=page.evaluate("planPickup479(S.cargo465.items,S.cargo465.pending,4,2)")
+    assert expected
+    grid=begin()
+    move(grid,4,2)
+    assert page.locator('#cargoGrid').get_attribute('data-preview')=='valid'
+    assert page.locator('#cargoGrid [data-repack]').count()==1
+    shot(page,'direct-pickup-repack-479')
+    page.mouse.up()
+    assert page.evaluate("S.cargo465.items")==expected
+    assert page.evaluate("S.loot474.cursor===2&&validSave(read(STORE))")
+    assert page.locator('.lootDrag479,[data-dragging479],[data-repack]').count()==0
+    shot(page,'direct-pickup-complete-479')
+    page.reload(wait_until='load');page.wait_for_function('window.__test')
+    page.evaluate('restore();openCargo()')
+    assert page.evaluate("S.loot474.cursor===2&&validSave(read(STORE))")
+    assert page.evaluate("S.cargo465.items")==expected
+    assert page.locator('.lootDrag479,[data-dragging479]').count()==0
+
 def lab_meta(page, ctx, size):
     page.goto(url+'/Component_Lab_4.67.html',wait_until='load',timeout=45000)
     frame=page.frame_locator('#frame')
@@ -1082,7 +1148,7 @@ def check(browser, fn, size):
     options = {'viewport':{'width':size[0],'height':size[1]},'device_scale_factor':1}
     if fn.__name__ in ('trade_touch_tap','world_loot_touch_476'):
         options['has_touch']=True
-    recording = size == (390,844) and fn.__name__ in ('home','cargo','trade','garage','pickup_rearrange','pickup_fragmentation','trade_vfx_capture','natural_combat_capture','evacuation_471','world_loot_474','loot_motion_475','manifest_transfer_478')
+    recording = size == (390,844) and fn.__name__ in ('home','cargo','trade','garage','pickup_rearrange','pickup_fragmentation','trade_vfx_capture','natural_combat_capture','evacuation_471','world_loot_474','loot_motion_475','manifest_transfer_478','direct_pickup_479')
     if recording:
         options.update(record_video_dir=str(folder/'motion'),record_video_size={'width':390,'height':844})
     context = browser.new_context(**options)
@@ -1125,7 +1191,7 @@ try:
             for size in [(320,568),(390,844),(430,932)]:
                 for fn in (cargo,cargo_rarity,trade,garage,pickup_overflow_retry,cargo_stability_473,cargo_repeat_473,world_loot_474,world_loot_press_476,manifest_layout_477):
                     report['cases'].append(check(browser,fn,size))
-            for fn in (lab_cargo,reduced_cargo,packing_stress,cargo_cancel,cargo_audio,trade_gestures,trade_touch_tap,catalog_identity,pickup_fragmentation,sale_navigation,pickup_rearrange,pickup_budget,sale_persistence,trade_scaling,trade_vfx_capture,natural_combat_capture,audio_live,performance_probe,trade_transfer_restore,lab_meta,evacuation_471,weapon_vfx_472,expedition_policy_472,trade_write_failure_473,multi_loot_475,loot_motion_475,world_loot_touch_476,loot_skip_476,manifest_transfer_478):
+            for fn in (lab_cargo,reduced_cargo,packing_stress,cargo_cancel,cargo_audio,trade_gestures,trade_touch_tap,catalog_identity,pickup_fragmentation,sale_navigation,pickup_rearrange,pickup_budget,sale_persistence,trade_scaling,trade_vfx_capture,natural_combat_capture,audio_live,performance_probe,trade_transfer_restore,lab_meta,evacuation_471,weapon_vfx_472,expedition_policy_472,trade_write_failure_473,multi_loot_475,loot_motion_475,world_loot_touch_476,loot_skip_476,manifest_transfer_478,direct_pickup_479):
                 report['cases'].append(check(browser,fn,(390,844)))
         finally:
             browser.close()
