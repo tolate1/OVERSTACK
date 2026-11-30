@@ -1056,6 +1056,11 @@ def manifest_transfer_478(page, ctx, size):
       return {started,clean:!document.querySelector('.lootTransfer478,[data-transfer478]'),cursor:S.loot474.cursor,
        persisted:read(STORE).state.cargo465.items.some(p=>p.id===id)}}""")
     assert second['started'] and second['clean'] and second['cursor']==2 and second['persisted']
+    # The production window blur handler intentionally opens Pause.
+    # Re-enter cargo through the real pause navigation, not a test-only override.
+    page.locator('#cargoAccess').wait_for()
+    page.click('#cargoAccess')
+    assert page.evaluate("S.loot474.cursor===2&&S.cargo465.pending.id===S.loot474.contents[2].id")
     # Reduced-motion fallback must keep transaction and UI immediate.
     page.emulate_media(reduced_motion='reduce')
     page.click('#cargoAccept')
@@ -1100,6 +1105,10 @@ def direct_pickup_479(page, ctx, size):
     page.mouse.up()
     assert page.evaluate("S.loot474.cursor===0&&S.cargo465.items.length===0")
     assert page.locator('.lootDrag479,[data-dragging479],[data-repack]').count()==0
+    # Production blur opens Pause; re-enter through the normal control.
+    page.locator('#cargoAccess').wait_for()
+    page.click('#cargoAccess')
+    assert page.evaluate("S.loot474.cursor===0&&S.cargo465.pending.id===S.loot474.contents[0].id")
     # Storage error must roll back both cargo and manifest.
     grid=begin()
     move(grid,4,2)
