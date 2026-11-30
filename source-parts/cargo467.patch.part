@@ -182,6 +182,58 @@
 @media(max-height:650px){#modal[data-screen="cargo465"] .meta467{gap:8px;padding:12px}.meta467 .tradeArt466{height:154px}.meta467 .arsenal466 button{min-height:79px;padding:7px}.meta467 .arsenal466 .weaponModel466{height:57px}.meta467 .saleStage{min-height:156px}.meta467 .saleToken466{width:112px;height:112px}}
 @media(prefers-reduced-motion:reduce){.meta467 *, .meta467 *:before{animation:none!important;transition:none!important}}
 
+
+/* Reviewer follow-up: safe-area composition, anchored actions and physical
+   grounding. Scope every rule to meta screens; combat canvas/HUD untouched. */
+#modal[data-screen="cargo465"] #panel{height:100%;max-height:100%;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:0}
+#modal[data-screen="cargo465"] .cargo467:not(.trade466),#modal[data-screen="cargo465"] .meta467{box-sizing:border-box;width:min(94vw,430px);max-height:100%;height:min(100%,calc(100dvh - 20px));padding-bottom:max(12px,env(safe-area-inset-bottom));margin:auto;min-width:0}
+.cargo467.cargo-spent footer{margin-top:auto;margin-bottom:0}
+.cargo467.cargo-spent #cargoTrade466{margin-top:8px;margin-bottom:0}
+.cargo467 .cargoInspect .inspectCopy strong{overflow-wrap:anywhere}
+@media(max-height:739px){
+ .cargo467.cargo-has-selection:not(.cargo-pending) .cargoInspect{display:flex;gap:7px;min-height:46px;padding:4px 0;margin:0 0 4px;background:none}
+ .cargo467 .cargoInspect .inspectArt{display:none}
+ .cargo467 .cargoInspect .inspectCopy small{margin:0;font-size:10px}
+ .cargo467 .cargoInspect .inspectMeta{margin:0;font-size:11px}
+ .cargo467 .cargoInspect .inspectCopy strong{font-size:14px}
+ #modal[data-screen="cargo465"] .cargo467:not(.trade466){padding:10px}
+ .cargo467.cargo-spent .cargoCrate{margin:4px 0 5px}
+ .cargo467.cargo-spent .cargoCapacity{margin-top:5px}
+ .cargo467.cargo-spent #cargoStatus{min-height:12px}
+ .cargo467.cargo-spent footer button{min-height:44px}
+}
+#modal[data-screen="title"] #panel>.front-home{min-width:0;align-items:stretch}
+#modal[data-screen="title"] .front-stage{width:100%;min-width:0;flex:1 1 0;display:block;position:relative}
+#modal[data-screen="title"] .front-stage img{left:8%;right:8%;width:84%;max-width:84%;margin:0;transform:none}
+#modal[data-screen="title"] .front-stage .launch-deck{left:0;right:0;width:100%;margin:0;transform:none}
+.meta467 .tradeArt466{flex:1 0 154px;max-height:380px;background-position:center 55%;border:0;border-radius:4px}
+.meta467 .encounterFloor467{position:absolute;inset:47% 0 0;pointer-events:none;background:linear-gradient(180deg,transparent,#111a1bdc)}
+.meta467 .encounterFloor467 i{position:absolute;width:37%;height:13%;left:13%;bottom:15%;border-radius:50%;background:#030908b8;filter:blur(7px)}
+.meta467 .encounterFloor467 i+i{width:28%;left:60%;bottom:37%;opacity:.8}
+.meta467 .tradeArt466 img,.meta467 .tradeArt466>svg{bottom:13%;left:8%;width:47%;height:68%;object-position:center bottom;filter:drop-shadow(0 5px 3px #000b)}
+.meta467 .tradeArt466 img:nth-of-type(2),.meta467 .tradeArt466>svg:nth-of-type(2){bottom:36%;left:58%;height:48%;width:34%;filter:drop-shadow(0 4px 3px #000b)}
+.meta467 .encounterGround{z-index:2}
+.meta467 #tradeGo,.meta467 #saleContinue,.meta467 #garageHull466{flex:none;margin-top:auto}
+.meta467 .saleStage{flex:1 0 150px;min-height:150px;max-height:none;border:0;border-radius:0;background:linear-gradient(180deg,#17201f12,#17201f 90%),var(--meta-world) center/cover}
+.meta467 .saleToken466{position:relative;z-index:1;width:clamp(112px,48vw,198px);height:clamp(112px,48vw,198px)}
+.meta467 .saleStage:after{z-index:0;bottom:22%}
+.meta467 .saleAmount{text-align:center;font-size:clamp(38px,12vw,58px)}
+.meta467 .saleConfirm{text-align:center}
+.saleTransfer467{position:absolute;inset:0;pointer-events:none}
+.saleTransfer467 i{position:absolute;width:4px;height:4px;background:#d7c18d;left:calc(30% + var(--n)*10%);top:50%;opacity:0;animation:transfer467 .8s ease-in both;animation-delay:calc(.12s + var(--n)*.065s)}
+.saleTransfer467 i:nth-child(1){--n:0}.saleTransfer467 i:nth-child(2){--n:1}.saleTransfer467 i:nth-child(3){--n:2}.saleTransfer467 i:nth-child(4){--n:3}.saleTransfer467 i:nth-child(5){--n:4}
+@keyframes transfer467{0%{opacity:0;transform:translateY(-28px)}30%{opacity:1}100%{opacity:0;transform:translateY(105px)}}
+.meta467 .arsenal466{display:flex;flex-direction:column;flex:1 0 auto;justify-content:center;gap:2px}
+.meta467 .arsenal466 button{position:relative;isolation:isolate;grid-template-columns:42% minmax(0,1fr);flex:1 0 auto;min-height:108px;padding:10px 8px;border:0;border-bottom:1px solid #7383796b;border-radius:0;background:#202927;overflow:hidden}
+.meta467 .arsenal466 button[data-status="equipped"]{background:#303e32;border-left:3px solid #c0d0ad;box-shadow:none}
+.meta467 .arsenal466 button[data-status="locked"]{background:#1b2221;border-bottom:1px solid #7383796b}
+.meta467 .arsenal466 .weaponModel466{height:100px;background:none}
+.meta467 .arsenal466 .weaponModel466 svg{filter:drop-shadow(0 7px 5px #0009)}
+.meta467 .arsenal466 button[data-weapon466="rail"] .weaponModel466{background:linear-gradient(180deg,#283333,#19211f)}
+.meta467 .arsenal466 button[data-weapon466="tesla"] .weaponModel466{background:linear-gradient(180deg,#272f36,#1b2428)}
+@media(max-height:650px){.meta467 .arsenal466 button{min-height:78px;padding:5px 6px}.meta467 .arsenal466 .weaponModel466{height:70px}.meta467 .saleToken466{width:112px;height:112px}.meta467 .tradeArt466{max-height:230px}}
+@media(prefers-reduced-motion:reduce){.saleTransfer467{display:none}}
+
 </style>
 <script id="cargo467-script">
 (()=>{
@@ -214,6 +266,24 @@ Cargo465.move=function(items,id,x,y,rotate=false){
  return result;
 };
 
+
+
+/* Pickup planning: prefer existing orientation and zero displacement, then a
+   rotated free slot, then the least-displacement valid bounded packing. */
+Cargo465.pickup467=function(items,p){
+ if(!p||items.some(q=>q.id===p.id)||items.reduce((n,q)=>n+q.w*q.h,0)+p.w*p.h>Cargo465.W*Cargo465.H)return null;
+ const turns=p.w===p.h?[false]:[false,true];
+ for(const turn of turns){const w=turn?p.h:p.w,h=turn?p.w:p.h,t=Cargo465.slot(items,w,h);if(t)return [...items,{...p,...t,w,h}];}
+ let best=null,rank=null;const old=new Map(items.map(q=>[q.id,q]));
+ for(const turn of turns){const w=turn?p.h:p.w,h=turn?p.w:p.h;
+  for(let y=0;y<=Cargo465.H-h;y++)for(let x=0;x<=Cargo465.W-w;x++){
+   const out=Cargo465.move([...items,{...p,x:-1,y:-1}],p.id,x,y,turn);if(!out)continue;
+   let distance=0,moved=0;for(const q of out){const prev=old.get(q.id);if(!prev)continue;const d=Math.abs(q.x-prev.x)+Math.abs(q.y-prev.y);distance+=d;if(d)moved++;}
+   const score=[distance,moved,Number(turn),y,x];if(!rank||score.some((v,i)=>v<rank[i]&&score.slice(0,i).every((a,j)=>a===rank[j]))){best=out;rank=score;}if(distance===1&&moved===1&&!turn)return best;
+  }
+ }
+ return best;
+};
 
 /* Menu-only layered sound; use the existing sound setting and audio context.
    All envelopes end at zero, no random noise or combat RNG consumption. */
@@ -271,7 +341,8 @@ __test.cargoAudio467=async()=>{
 
 let serial=0;
 const cargoKinds467={'chip:45':'microchip','chip:95':'power','servo:140':'drive','servo:80':'bearing','optic:620':'optic','rod:1600':'rod'};
-function kind467(p){return p.kind467||cargoKinds467[p.art+':'+p.value]||({chip:'microchip',servo:'drive',optic:'optic',rod:'rod'}[p.art])||'unknown'}
+const cargoNames467={'Микросхема':'microchip','Блок питания':'power','Сервопривод':'drive','Подшипник':'bearing','Оптический блок':'optic','Энергостержень':'rod'};
+function kind467(p){return p.kind467||cargoNames467[p.name]||cargoKinds467[p.art+':'+p.value]||({chip:'microchip',servo:'drive',optic:'optic',rod:'rod'}[p.art])||'unknown'}
 const oldRoll467=Cargo465.roll;
 Cargo465.roll=(...args)=>{const p=oldRoll467(...args);return {...p,kind467:kind467(p)}};
 __test.cargoKind467=kind467;
@@ -341,10 +412,11 @@ saleResult466=function(...args){
  const result=originalSale.apply(this,args),button=document.querySelector('#saleContinue');if(!button)return result;
  const panel=button.closest('.trade466');metaSurface467(panel,'sale');
  const small=panel.querySelector(':scope > small'),token=panel.querySelector('.saleToken466'),amount=panel.querySelector('h1'),copy=panel.querySelector('p'),stage=document.createElement('div');stage.className='saleStage';token.before(stage);stage.append(token);
+ const transfer=document.createElement('div');transfer.className='saleTransfer467';transfer.setAttribute('aria-hidden','true');transfer.innerHTML='<i></i><i></i><i></i><i></i><i></i>';stage.append(transfer);
  small.textContent='ПЕРЕДАЧА ЗАВЕРШЕНА';amount.className='saleAmount';copy.className='saleConfirm';copy.textContent='Груз продан. Кредиты сохранены.';
  const ledger=document.createElement('div');ledger.className='saleLedger';ledger.innerHTML='<span>Баланс гаража</span><strong>'+meta466().credits+' '+credit466()+'</strong>';button.before(ledger);
- const total=S.sale466.amount;
- if(!matchMedia('(prefers-reduced-motion: reduce)').matches){const start=performance.now();function count(now){if(!amount.isConnected)return;const t=Math.min(1,(now-start)/650);amount.textContent='+'+Math.round(total*(1-Math.pow(1-t,3)));if(t<1)requestAnimationFrame(count)}requestAnimationFrame(count)}
+ const total=S.sale466.amount;amount.dataset.settled='true';
+ if(!matchMedia('(prefers-reduced-motion: reduce)').matches){amount.dataset.settled='false';amount.textContent='+0';const start=performance.now();function count(now){if(!amount.isConnected)return;const t=Math.min(1,(now-start)/650);amount.textContent='+'+Math.round(total*(1-Math.pow(1-t,3)));if(t<1)requestAnimationFrame(count);else amount.dataset.settled='true'}requestAnimationFrame(count)}
  return result;
 };
 __test.garage466=garage466;
@@ -418,7 +490,8 @@ trade466=function(...args){
  const result=originalTrade.apply(this,args),button=document.querySelector('#tradeGo');if(!button)return result;
  const go=button.onclick;let grip=null,suppress=false;
  const panel=button.closest('.trade466');metaSurface467(panel,'trade');
- const scene=panel.querySelector('.tradeArt466');scene.insertAdjacentHTML('beforeend','<div class="encounterTag">ОХРАНА · 2 ЦЕЛИ</div><div class="encounterGround"><span>Элитный таран</span><span>Гаубица</span></div>');
+ const scene=panel.querySelector('.tradeArt466');
+ scene.insertAdjacentHTML('afterbegin','<div class="encounterFloor467" aria-hidden="true"><i></i><i></i></div>');scene.insertAdjacentHTML('beforeend','<div class="encounterTag">ОХРАНА · 2 ЦЕЛИ</div><div class="encounterGround"><span>Элитный таран</span><span>Гаубица</span></div>');
  const small=panel.querySelector(':scope > small'),amount=panel.querySelector('h2'),summary=document.createElement('div');summary.className='tradeSummary';small.before(summary);small.textContent='СТОИМОСТЬ ГРУЗА';summary.append(small,amount);
  const risk=panel.querySelector('p');risk.className='tradeRisk';risk.innerHTML='<strong>Одна попытка.</strong> Уничтожь охрану, чтобы продать груз. При гибели груз потерян.';
  button.innerHTML='<span>Вступить в бой</span><span class="tradeSwipe467" aria-hidden="true">→</span>';button.setAttribute('aria-label','Свайп вправо или нажатие: вступить в бой');

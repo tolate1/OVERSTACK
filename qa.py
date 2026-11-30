@@ -37,6 +37,10 @@ def home(page, ctx, size):
     shot(page, f'home-{size[0]}')
     page.wait_for_timeout(1750)
     shot(page, f'home-settled-{size[0]}')
+    stage=page.locator('.front-stage')
+    if stage.count():
+        ship=stage.locator('img').first.bounding_box()
+        assert ship and ship['x']>=-1 and ship['x']+ship['width']<=size[0]+1, ('home ship bounds',ship,size)
 
 def deterministic_combat(page):
     # Freeze only the render clock inside this synchronous capture. Native browser
@@ -138,6 +142,7 @@ def cargo(page, ctx, size):
     shot(page, f'cargo-{size[0]}')
     motion_hold(page,size,'repack-after')
     assert page.locator('.cargoInspect .inspectCopy strong').inner_text() != 'Выбери предмет'
+    assert page.locator('.cargoInspect').is_visible()
     assert page.locator('#cargoRotate').is_enabled()
     page.click('#cargoRotate')
     page.click('#cargoDrop')
@@ -196,7 +201,7 @@ def trade(page, ctx, size):
     assert page.evaluate('meta466().credits===3000 && S.cargo465.items.length===0 && S.sale466.done')
     assert page.evaluate('cash466()') is False
     shot(page, f'sale-early-{size[0]}')
-    page.wait_for_timeout(750)
+    page.wait_for_function("document.querySelector('.saleAmount')?.dataset.settled==='true' && document.querySelector('.saleAmount').textContent==='+3000'", timeout=4000)
     assert page.locator('.saleAmount').inner_text()=='+3000'
     assert page.locator('.saleLedger strong').inner_text().strip()=='3000'
     shot(page, f'sale-{size[0]}')
@@ -358,17 +363,71 @@ def catalog_identity(page, ctx, size):
         for(const [kind,p] of types){
             const legacy={...p};delete legacy.kind467;
             if(__test.cargoKind467(legacy)!==kind)throw Error('Legacy identity');
-            const changed={...p,name:'Translated',w:p.h,h:p.w};
+            const repricedLegacy={...legacy,value:legacy.value+987};
+            if(__test.cargoKind467(repricedLegacy)!==kind)throw Error('Legacy repricing changed identity');
+            const changed={...p,name:'Translated',value:p.value+987,w:p.h,h:p.w};
             if(__test.cargoKind467(changed)!==kind)throw Error('Rotation/locale changed identity');
         }
         __test.reset(461);S.phase='exit';
-        const items=[];for(const p of types.values()){const slot=Cargo465.slot(items,p.w,p.h);if(!slot)throw Error('Missing space');items.push({...p,...slot,id:p.kind467})}
+        const items=[];for(const k of ['rod','optic','power','drive','bearing','microchip']){const p=types.get(k),slot=Cargo465.slot(items,p.w,p.h);if(!slot)throw Error('Missing space in catalog presentation');items.push({...p,...slot,id:p.kind467})}
         S.cargo465={items,pending:null,opened:[S.room]};openCargo();
         return Array.from(types.keys());
     }""")
     assert len(result)==6
     assert page.locator('#cargoGrid [data-kind]').count()==6
     shot(page,'cargo-catalog-all')
+    page.locator('[data-kind="power"]').click()
+    assert page.locator('.cargoInspect').is_visible()
+
+
+def pickup_fragmentation(page, ctx, size):
+    page.evaluate("""() => {
+        const types=new Map();
+        for(let i=1;i<=4096;i++){const p=Cargo465.roll(465,i);types.set(p.kind467,p)}
+        const items=[];
+        for(const k of ['microchip','bearing','optic','power','drive']){
+            const p=types.get(k),slot=Cargo465.slot(items,p.w,p.h);
+            if(!slot)throw Error('Invalid fragmentation fixture');
+            items.push({...p,...slot,id:k});
+        }
+        const rod={...types.get('rod'),id:'rod'};
+        if(Cargo465.slot(items,rod.w,rod.h))throw Error('Expected vertical fragmentation');
+        const original=JSON.stringify(items),packed=Cargo465.pickup467(items,rod);
+        if(!packed||packed.length!==6||JSON.stringify(items)!==original)throw Error('Pickup mutation or lost item');
+        const placed=packed.find(p=>p.id==='rod');
+        if(placed.w!==4||placed.h!==1||placed.x!==0||placed.y!==2)throw Error('Expected horizontal free slot');
+        for(const q of packed)if(!Cargo465.fits(packed.filter(p=>p.id!==q.id),q.x,q.y,q.w,q.h))throw Error('Invalid packing');
+        __test.reset(461);S.phase='exit';S.cargo465={items,pending:rod,opened:[S.room]};openCargo();
+    }""")
+    page.click('#cargoAccept')
+    assert page.evaluate("S.cargo465.pending===null && S.cargo465.items.length===6 && S.cargo465.items.find(p=>p.id==='rod').w===4")
+    shot(page,'cargo-rotated-pickup')
+    page.evaluate("""() => {
+        const items=Array.from({length:30},(_,i)=>({id:'full-'+i,x:i%6,y:Math.floor(i/6),w:1,h:1,art:'chip',kind467:'microchip',name:'Микросхема',rarity:0,value:45}));
+        const pending={...Cargo465.roll(465,1),id:'overflow'};
+        S.cargo465={items,pending,opened:[S.room]};openCargo();
+    }""")
+    page.click('#cargoAccept')
+    assert page.evaluate("S.cargo465.pending.id==='overflow' && S.cargo465.items.length===30 && new Set(S.cargo465.items.map(p=>p.id)).size===30")
+    assert 'Нет места' in page.locator('#cargoStatus').inner_text()
+    shot(page,'cargo-overflow-preserved')
+
+def sale_navigation(page, ctx, size):
+    setup="__test.reset(461);debugMeta466={credits:0,owned:[],receipts:{},equipped:'pulse'};S.phase='exit';S.cargo465={items:[{...Cargo465.roll(465,1),id:'sale-item',value:3000,x:0,y:0}],pending:null,opened:[]};trade466()"
+    for reduced in (True,False):
+        page.emulate_media(reduced_motion='reduce' if reduced else 'no-preference')
+        page.evaluate(setup)
+        page.click('#tradeGo')
+        page.evaluate('__test.damageAll()')
+        page.locator('#saleContinue').wait_for()
+        assert page.evaluate('meta466().credits===3000 && S.sale466.done && !cash466()')
+        if reduced:
+            assert page.locator('.saleAmount').inner_text()=='+3000'
+            assert page.locator('.saleAmount').get_attribute('data-settled')=='true'
+        page.click('#saleContinue')
+        assert page.evaluate('meta466().credits===3000 && !cash466()')
+        page.evaluate('garage466()')
+        assert '3000' in page.locator('.meta-garage header strong').inner_text()
 
 def check(browser, fn, size):
     name = f'{fn.__name__}-{size[0]}'
@@ -417,7 +476,7 @@ try:
             for size in [(320,568),(390,844),(430,932)]:
                 for fn in (cargo,cargo_rarity,trade,garage):
                     report['cases'].append(check(browser,fn,size))
-            for fn in (lab_cargo,reduced_cargo,packing_stress,cargo_cancel,cargo_audio,trade_gestures,trade_touch_tap,catalog_identity):
+            for fn in (lab_cargo,reduced_cargo,packing_stress,cargo_cancel,cargo_audio,trade_gestures,trade_touch_tap,catalog_identity,pickup_fragmentation,sale_navigation):
                 report['cases'].append(check(browser,fn,(390,844)))
         finally:
             browser.close()

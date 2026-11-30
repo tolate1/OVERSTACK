@@ -12,6 +12,13 @@ for name, spec in manifest.items():
 # Candidate is a deterministic composition of two independently verified sources.
 game = (root / 'OVERSTACK.html').read_bytes()
 patch = (root / 'cargo467.patch.html').read_bytes()
+# Verified original bytes remain intact; apply the narrowly scoped pickup hook
+# only to the assembled candidate (never to the baseline or source parts).
+pickup_before = "let p=c.pending,t=Cargo465.slot(c.items,p.w,p.h);if(!t){status.textContent='Нет места. Освободи ячейки.';return}c.items.push({...p,...t});c.pending=null;".encode('utf-8')
+pickup_after = "let p=c.pending,packed=Cargo465.pickup467(c.items,p);if(!packed){status.textContent='Нет места. Освободи ячейки.';return}c.items=packed;status.textContent='';c.pending=null;".encode('utf-8')
+if game.count(pickup_before) != 1:
+    raise SystemExit('Expected exactly one cargo pickup hook')
+game = game.replace(pickup_before, pickup_after, 1)
 marker = b'</body></html>'
 if not game.rstrip().endswith(marker):
     raise SystemExit('Missing expected closing document marker')
