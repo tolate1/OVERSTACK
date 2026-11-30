@@ -24,6 +24,7 @@ def shot(page, name):
 
 def home(page, ctx, size):
     assert page.get_by_role('heading', name='OVERSTACK', exact=True).is_visible()
+    page.wait_for_timeout(750)
     shot(page, f'home-{size[0]}')
 
 def combat(page, ctx, size):
@@ -46,6 +47,9 @@ def cargo(page, ctx, size):
     page.click('#cargoAccess')
     shot(page, 'crate-closed')
     page.click('#cargoOpen')
+    shot(page, 'crate-open-early')
+    page.wait_for_timeout(500)
+    assert page.locator('#cargoAccept').is_visible()
     shot(page, 'crate-open')
     page.click('#cargoAccept')
     assert page.evaluate('S.cargo465.items.length') == 1
@@ -58,11 +62,39 @@ def cargo(page, ctx, size):
     page.mouse.up()
     assert page.evaluate("S.cargo465.items.find(p=>p.id==='a').x") == 2
     assert page.evaluate("S.cargo465.items.find(p=>p.id==='b').x") == 0
+    shot(page, 'cargo-repack-early')
+    page.wait_for_timeout(350)
+    a = page.locator('[data-id="a"]').bounding_box()
+    b = page.locator('[data-id="b"]').bounding_box()
+    assert a and b and (a['x'] >= b['x'] + b['width'] - 1 or b['x'] >= a['x'] + a['width'] - 1 or a['y'] >= b['y'] + b['height'] - 1 or b['y'] >= a['y'] + a['height'] - 1), 'Loot overlaps after animation'
     shot(page, 'cargo')
     page.click('#cargoRotate')
     page.click('#cargoDrop')
     assert page.evaluate('S.cargo465.items.length') == 1
     assert page.evaluate('Cargo465.move([{id:"a",x:0,y:0,w:2,h:2}],"a",5,4)===null')
+
+def cargo_rarity(page, ctx, size):
+    page.evaluate("""() => {
+        __test.reset(461);
+        S.phase='exit';
+        const wanted=['chip','servo','optic','rod'], items=[];
+        const positions=[[0,0],[2,0],[0,2],[5,0]];
+        for(let i=0;i<4;i++){
+            let p;
+            for(let room=1;room<=4096;room++){
+                const v=Cargo465.roll(465,room);
+                if(v.rarity===i && v.art===wanted[i]) {p=v;break;}
+            }
+            if(!p)throw new Error('Missing rarity '+i);
+            items.push({...p,id:'rarity-'+i,x:positions[i][0],y:positions[i][1]});
+        }
+        S.cargo465={items,pending:null,opened:[S.room]};
+        openCargo();
+    }""")
+    assert page.evaluate('new Set(S.cargo465.items.map(p=>p.rarity)).size===4')
+    assert page.locator('#cargoGrid .cargoItem').count()==4
+    page.wait_for_timeout(500)
+    shot(page,'cargo-four-rarities')
 
 def trade(page, ctx, size):
     page.evaluate("__test.reset(461);debugMeta466={credits:0,owned:[],receipts:{},equipped:'pulse'};S.phase='exit';S.cargo465={items:[{...Cargo465.roll(465,1),id:'sale-item',value:3000,x:0,y:0}],pending:null,opened:[]};trade466()")
@@ -75,6 +107,8 @@ def trade(page, ctx, size):
     page.locator('#saleContinue').wait_for()
     assert page.evaluate('meta466().credits===3000 && S.cargo465.items.length===0 && S.sale466.done')
     assert page.evaluate('cash466()') is False
+    shot(page, 'sale-early')
+    page.wait_for_timeout(750)
     shot(page, 'sale')
     page.click('#saleContinue')
     page.evaluate('trade466()')
@@ -125,7 +159,7 @@ try:
             for size in [(320,568),(390,844),(430,932),(1100,820)]:
                 for fn in (home,combat):
                     report['cases'].append(check(browser,fn,size))
-            for fn in (cargo,trade,garage):
+            for fn in (cargo,cargo_rarity,trade,garage):
                 report['cases'].append(check(browser,fn,(390,844)))
         finally:
             browser.close()
