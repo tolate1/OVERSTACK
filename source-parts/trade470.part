@@ -4,6 +4,7 @@
 .meta467 .tradeObjective470 small{grid-column:1/-1;color:#b8c7bd;font-size:11px;line-height:1.35}
 .meta467 .tradeArt466 .tradeDock470{position:absolute;z-index:4;left:50%;bottom:9px;transform:translateX(-50%);font-size:10px;letter-spacing:.06em;background:#152724e8;border:1px solid #86a99a;padding:4px 9px;color:#e0ead9;white-space:nowrap}
 @media(max-height:650px){.meta467 .tradeObjective470{padding:3px 0;gap:2px 8px}.meta467 .tradeObjective470 small{font-size:10px}}
+.weaponRender470{width:100%;height:100%;object-fit:contain;display:block;filter:drop-shadow(0 5px 6px #0007)}.weaponBenchModel467 .weaponRender470{max-height:100%;min-height:0;min-width:0}.tradeApproach469 img.approachShip469{object-fit:contain;width:85%;max-height:100%}
 </style>
 <script id="trade470-script">
 (()=>{
@@ -34,11 +35,15 @@ const trade0=trade466;trade466=function(...a){
  const risk=panel.querySelector('.tradeRisk');if(risk)risk.innerHTML='<strong>Одна попытка за экспедицию.</strong> При гибели несданный груз потерян. Ценность груза не повышает сложность.';
  const title=panel.querySelector('h1');if(title)title.textContent='Стыковка';
  const scene=panel.querySelector('.tradeArt466');if(scene){const label=document.createElement('span');label.className='tradeDock470';label.textContent='КОРИДОР ПЕРЕДАЧИ · '+required+' С';scene.append(label)}
+ const approach=panel.querySelector('.approachShip469');if(approach){const img=document.createElement('img');img.className='approachShip469';img.alt='Грузовой транспорт';img.src=merchantIso.src;approach.replaceWith(img)}
  return r;
 };
-// Use existing rendered ship art for the trader prototype, not a new unverified
-// model. Floor beacon and progress remain in world space below actors.
-const merchant=new Image();merchant.src=bayArt.tank.thumb;
+// Authored transport hull with separate top and isometric raster views.
+const merchant=new Image(),merchantIso=new Image();merchant.src='data:image/png;base64,__HAULER_TOP470__';merchantIso.src='data:image/png;base64,__HAULER_ISO470__';window.merchantArt470={top:merchant,iso:merchantIso};
+const weaponArt470={pulse:'data:image/png;base64,__WEAPON_PULSE470__',rail:'data:image/png;base64,__WEAPON_RAIL470__',tesla:'data:image/png;base64,__WEAPON_TESLA470__'};
+function addWeapon470(parent,kind){if(!parent||!weaponArt470[kind])return;const svg=parent.querySelector('svg');if(svg)svg.style.display='none';const img=document.createElement('img');img.className='weaponRender470';img.alt='';img.src=weaponArt470[kind];parent.append(img)}
+const garage470=garage466;garage466=function(...a){const r=garage470.apply(this,a);for(const b of document.querySelectorAll('[data-weapon466]'))addWeapon470(b.querySelector('.weaponModel466'),b.dataset.weapon466);const bench=document.querySelector('.weaponBench467');if(bench)addWeapon470(bench.querySelector('.weaponBenchModel467'),bench.dataset.kind);return r};
+__test.garage466=garage466;
 const lights0=artLights;artLights=function(...a){
  const result=lights0.apply(this,a),z=transfer();if(!z||S.phase!=='active')return result;
  const p=z.held/z.required,near=inside(z),t=S.activeTime,reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -47,9 +52,9 @@ const lights0=artLights;artLights=function(...a){
  ctx.lineWidth=1.4;ctx.strokeStyle=near?'#b3dfc3':'#a3b7ad';ctx.setLineDash([5,6]);ctx.beginPath();ctx.arc(z.x,z.y,z.r,0,TAU);ctx.stroke();ctx.setLineDash([]);
  ctx.lineWidth=3;ctx.strokeStyle='#d7c69b';ctx.beginPath();ctx.arc(z.x,z.y,z.r,-Math.PI/2,-Math.PI/2+TAU*p);ctx.stroke();
  for(let i=0;i<4;i++){const a=i*TAU/4,x=z.x+Math.cos(a)*z.r,y=z.y+Math.sin(a)*z.r;ctx.save();ctx.translate(x,y);ctx.rotate(a);ctx.fillStyle='#1b2c29';ctx.fillRect(-6,-5,12,10);ctx.strokeStyle='#a6b7a4';ctx.lineWidth=1;ctx.strokeRect(-6,-5,12,10);ctx.fillStyle=near?'#cbe5ad':'#e4ba80';ctx.fillRect(-3,-2,6,4);ctx.restore()}
- const mx=z.x,my=z.y-z.r-24;
- if(merchant.complete&&merchant.naturalWidth){const width=82,height=Math.min(72,width*merchant.naturalHeight/merchant.naturalWidth);ctx.save();ctx.globalAlpha=.65;ctx.fillStyle='#071211';ctx.beginPath();ctx.ellipse(mx,my+height*.35,width*.45,8,0,0,TAU);ctx.fill();ctx.restore();ctx.drawImage(merchant,mx-width/2,my-height/2,width,height)}
- if(near&&!reduce&&!z.complete){ctx.save();ctx.globalCompositeOperation='screen';ctx.fillStyle='#d5e6b0';for(let i=0;i<8;i++){const f=(t*.45+i/8)%1;ctx.globalAlpha=Math.sin(Math.PI*f)*.6;ctx.fillRect(mx+(S.x-mx)*f-1,my+(S.y-my)*f-1,2,2)}ctx.restore()}
+ const mx=z.x,my=z.y-z.r-43;
+ if(merchant.complete&&merchant.naturalWidth){const width=96,height=width*merchant.naturalHeight/merchant.naturalWidth;ctx.save();ctx.globalAlpha=.65;ctx.fillStyle='#071211';ctx.beginPath();ctx.ellipse(mx,my+height*.35,width*.45,8,0,0,TAU);ctx.fill();ctx.restore();ctx.drawImage(merchant,mx-width/2,my-height/2,width,height)}
+ if(near&&!reduce&&!z.complete){ctx.save();ctx.globalCompositeOperation='screen';ctx.fillStyle='#d5e6b0';for(let i=0;i<8;i++){const f=(t*.45+i/8)%1;ctx.globalAlpha=Math.sin(Math.PI*f)*.6;ctx.fillRect(mx+(S.x-mx)*f-1,my+35+(S.y-my-35)*f-1,2,2)}ctx.restore()}
  ctx.font='600 11px system-ui';ctx.textAlign='center';ctx.lineWidth=3;const label=z.complete?'ПЕРЕДАЧА ЗАВЕРШЕНА':near?'ПЕРЕДАЧА · '+Math.floor(p*100)+'%':'ВОЙДИ В ЗОНУ · '+Math.ceil(z.required-z.held)+' С';
  ctx.strokeStyle='#0c1717';ctx.strokeText(label,z.x,z.y+z.r+17);ctx.fillStyle='#e7ead5';ctx.fillText(label,z.x,z.y+z.r+17);ctx.restore();return result;
 };

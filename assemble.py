@@ -1,5 +1,6 @@
 from pathlib import Path
-import hashlib, json
+import hashlib, json, base64
+from art.hauler470 import render
 root = Path(__file__).resolve().parent
 manifest = json.loads((root / 'source-parts/manifest.json').read_text(encoding='utf-8'))
 for name, spec in manifest.items():
@@ -19,6 +20,11 @@ pickup_after = "let p=c.pending,packed=Cargo465.pickup467(c.items,p);if(!packed)
 if game.count(pickup_before) != 1:
     raise SystemExit('Expected exactly one cargo pickup hook')
 game = game.replace(pickup_before, pickup_after, 1)
+# Bake authored meshes offline; mobile devices only draw the cached raster assets.
+for token, view, weapon in [('HAULER_TOP','top',None),('HAULER_ISO','isometric',None),('WEAPON_PULSE','isometric','pulse'),('WEAPON_RAIL','isometric','rail'),('WEAPON_TESLA','isometric','tesla')]:
+    key = ('__'+token+'470__').encode()
+    if patch.count(key)!=1: raise SystemExit('Missing art token '+token)
+    patch=patch.replace(key,base64.b64encode(render(view,weapon=weapon)))
 marker = b'</body></html>'
 if not game.rstrip().endswith(marker):
     raise SystemExit('Missing expected closing document marker')

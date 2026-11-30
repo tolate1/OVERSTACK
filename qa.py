@@ -232,6 +232,7 @@ def trade(page, ctx, size):
     page.mouse.move(box['x']+min(100,box['width']-8),box['y']+box['height']/2,steps=12)
     page.mouse.up()
     page.locator('.tradeApproach469').wait_for(timeout=3000)
+    page.wait_for_timeout(440)
     shot(page, f'trade-approach-{size[0]}')
     page.wait_for_function('S.sale466?.active && S.enemies.length===2', timeout=5000)
     shot(page, f'trade-fight-{size[0]}')
@@ -259,6 +260,8 @@ def garage(page, ctx, size):
     page.evaluate("__test.reset(461);debugMeta466={credits:3000,owned:[],receipts:{},equipped:'pulse'};garage466()")
     assert page.locator('.meta-garage [data-status="equipped"]').count()==1
     assert page.locator('.weaponModel466 svg').count()==3
+    assert page.locator('.weaponModel466 .weaponRender470').count()==3
+    page.wait_for_function("Array.from(document.querySelectorAll('.weaponRender470')).every(i=>i.complete&&i.naturalWidth===384)")
     assert page.locator('[data-weapon466="tesla"]').get_attribute('data-status')=='locked'
     shot(page, f'garage-before-{size[0]}')
     motion_hold(page,size,'garage-before')
@@ -630,14 +633,25 @@ def audio_live(page, ctx, size):
     page.locator('[data-mix468="combat"]').fill('76');page.locator('[data-mix468="music"]').fill('18');page.locator('[data-mix468="ambience"]').fill('14');page.locator('[data-mix468="combat"]').dispatch_event('change')
     assert page.evaluate("profile().audioMix468.combat===76&&profile().audioMix468.music===18")
     support=page.evaluate('__test.startAudioCapture468()')
-    if support.get('supported'):
-        page.evaluate('__test.playAudioDemo468()');page.wait_for_timeout(5200);data=page.evaluate('__test.stopAudioCapture468()')
-        assert data.get('supported') and data.get('bytes',0)>1000
-        ext='webm' if 'webm' in data['mime'] else 'ogg' if 'ogg' in data['mime'] else 'm4a';(folder/'audio').mkdir(exist_ok=True)
+    before=page.evaluate('__test.audioState468().played')
+    page.locator('#audioDemo470').click()
+    samples=[]
+    for _ in range(55):
+        page.wait_for_timeout(100)
+        samples.append(page.evaluate('__test.audioSample470()'))
+    data=page.evaluate('__test.stopAudioCapture468()') if support.get('supported') else {'supported':False}
+    (folder/'audio').mkdir(exist_ok=True)
+    if data.get('supported'):
+        ext='webm' if 'webm' in data['mime'] else 'ogg' if 'ogg' in data['mime'] else 'm4a'
         (folder/'audio'/('live-browser-demo.'+ext)).write_bytes(base64.b64decode(data['base64']))
-        (folder/'audio'/'live-browser-demo.json').write_text(json.dumps({'mime':data['mime'],'bytes':data['bytes'],'mix':page.evaluate('__test.audioState468()')},indent=2),encoding='utf-8')
-    else:
-        (folder/'audio').mkdir(exist_ok=True);(folder/'audio'/'live-browser-demo.json').write_text(json.dumps({'supported':False},indent=2),encoding='utf-8')
+    state=page.evaluate('__test.audioState468()')
+    peak=max(v['peak'] for v in samples);rms=max(v['rms'] for v in samples)
+    report={'mime':data.get('mime'),'bytes':data.get('bytes',0),'mix':state,'supported':data.get('supported',False),'peak':peak,'rms':rms,'played_delta':state['played']-before}
+    (folder/'audio'/'live-browser-demo.json').write_text(json.dumps(report,indent=2),encoding='utf-8')
+    assert state['context']=='running',report
+    assert state['played']-before>=6,report
+    assert peak>.02 and rms>.002,report
+
 
 def performance_probe(page, ctx, size):
     page.evaluate('__test.reset(46813);__test.debugOff();__test.startPerf468()');page.keyboard.down('d');page.wait_for_timeout(1100);page.keyboard.up('d')
