@@ -1130,6 +1130,12 @@ def direct_pickup_479(page, ctx, size):
     move(grid,4,2)
     assert page.locator('#cargoGrid').get_attribute('data-preview')=='valid'
     assert page.locator('#cargoGrid [data-repack]').count()==1
+    dest=page.locator('.repackDestination481')
+    assert dest.count()==1
+    displaced=next(p for p in expected if p['id']!=page.evaluate('S.cargo465.pending.id'))
+    assert dest.get_attribute('data-item')==displaced['id']
+    assert int(dest.get_attribute('data-x'))==displaced['x']
+    assert int(dest.get_attribute('data-y'))==displaced['y']
     shot(page,'direct-pickup-repack-479')
     page.mouse.up()
     assert page.evaluate("S.cargo465.items")==expected
@@ -1197,6 +1203,46 @@ def rotate_pending_480(page, ctx, size):
     page.evaluate('restore();openCargo()')
     assert page.evaluate('S.cargo465.items')==expected
 
+def valuable_discard_481(page, ctx, size):
+    # Real saved full cargo with one rare and 26 common one-cell items.
+    page.emulate_media(reduced_motion='reduce')
+    page.evaluate("""()=>{__test.reset(461);S.phase='exit';
+      const rare={...Array.from({length:4096},(_,i)=>Cargo465.roll(465,i+1)).find(p=>p.kind467==='optic'),id:'protected481',x:0,y:0};
+      const items=[rare];for(let y=0;y<5;y++)for(let x=0;x<6;x++){
+        if(x<rare.w&&y<rare.h)continue;
+        items.push({id:'common-'+x+'-'+y,x,y,w:1,h:1,value:45,rarity:0,art:'chip',kind467:'microchip',name:'Микросхема'})
+      }
+      S.cargo465={items,pending:{...Cargo465.roll(465,1),id:'retry481',w:1,h:1},opened:[S.room]};__test.debugOff();if(!save())throw Error('fixture save failed');openCargo()}""")
+    before=page.evaluate('JSON.stringify(S.cargo465)')
+    page.locator('[data-id="protected481"]').click()
+    page.click('#cargoDrop')
+    assert page.locator('.discardConfirm481').is_visible()
+    assert page.evaluate('JSON.stringify(S.cargo465)')==before
+    shot(page,'valuable-discard-confirm-481-'+str(size[0]))
+    page.click('#discardCancel481')
+    assert page.locator('.discardConfirm481').is_hidden()
+    assert page.evaluate('JSON.stringify(S.cargo465)')==before
+    page.click('#cargoDrop')
+    page.keyboard.press('Escape')
+    assert page.locator('.discardConfirm481').is_hidden()
+    assert page.evaluate('JSON.stringify(S.cargo465)')==before
+    page.click('#cargoDrop')
+    page.evaluate("""()=>{window.oldSet481=Storage.prototype.setItem;
+      Storage.prototype.setItem=function(k,v){if(k===STORE)throw new DOMException('QA','QuotaExceededError');return oldSet481.call(this,k,v)}}""")
+    page.click('#discardConfirm481')
+    assert page.locator('.discardConfirm481').is_visible()
+    assert page.evaluate('JSON.stringify(S.cargo465)')==before
+    page.evaluate("()=>{Storage.prototype.setItem=window.oldSet481}")
+    page.click('#discardConfirm481')
+    assert page.locator('.discardConfirm481').is_hidden()
+    assert page.evaluate("!S.cargo465.items.some(p=>p.id==='protected481')&&S.cargo465.pending.id==='retry481'&&validSave(read(STORE))")
+    page.click('#cargoAccept')
+    assert page.evaluate("S.cargo465.pending===null&&S.cargo465.items.some(p=>p.id==='retry481')&&validSave(read(STORE))")
+    shot(page,'valuable-discard-retry-481-'+str(size[0]))
+    page.reload(wait_until='load');page.wait_for_function('window.__test')
+    page.evaluate('restore();openCargo()')
+    assert page.evaluate("!S.cargo465.items.some(p=>p.id==='protected481')&&S.cargo465.items.some(p=>p.id==='retry481')&&validSave(read(STORE))")
+
 def lab_meta(page, ctx, size):
     page.goto(url+'/Component_Lab_4.67.html',wait_until='load',timeout=45000)
     frame=page.frame_locator('#frame')
@@ -1253,7 +1299,7 @@ try:
                 for fn in (home,combat,home_hulls):
                     report['cases'].append(check(browser,fn,size))
             for size in [(320,568),(390,844),(430,932)]:
-                for fn in (cargo,cargo_rarity,trade,garage,pickup_overflow_retry,cargo_stability_473,cargo_repeat_473,world_loot_474,world_loot_press_476,manifest_layout_477):
+                for fn in (cargo,cargo_rarity,trade,garage,pickup_overflow_retry,cargo_stability_473,cargo_repeat_473,world_loot_474,world_loot_press_476,manifest_layout_477,valuable_discard_481):
                     report['cases'].append(check(browser,fn,size))
             for fn in (lab_cargo,reduced_cargo,packing_stress,cargo_cancel,cargo_audio,trade_gestures,trade_touch_tap,catalog_identity,pickup_fragmentation,sale_navigation,pickup_rearrange,pickup_budget,sale_persistence,trade_scaling,trade_vfx_capture,natural_combat_capture,audio_live,performance_probe,trade_transfer_restore,lab_meta,evacuation_471,weapon_vfx_472,expedition_policy_472,trade_write_failure_473,multi_loot_475,loot_motion_475,world_loot_touch_476,loot_skip_476,manifest_transfer_478,direct_pickup_479,rotate_pending_480):
                 report['cases'].append(check(browser,fn,(390,844)))

@@ -89,6 +89,21 @@
 .cargo467.lootManifest477 .cargoReveal #lootRotate480[aria-pressed="true"]{color:#e8d8a8}
 .cargo467.lootManifest477 .cargoReveal[data-dragging479="true"] #lootRotate480{opacity:.5}
 @media(max-width:350px){.cargo467.lootManifest477 .cargoReveal #lootRotate480{font-size:10px;padding:0 2px}.cargo467.lootManifest477 .cargoReveal>span .lootDragHint479{font-size:9px}}
+
+/* Exact projected destination, not a second independent packing calculation. */
+.cargo467 #cargoGrid .repackPlan481{position:absolute;inset:0;z-index:6;pointer-events:none;overflow:hidden}
+.cargo467 #cargoGrid .repackDestination481{position:absolute;box-sizing:border-box;border:2px dashed var(--rare);border-radius:3px;background:color-mix(in srgb,var(--rare),transparent 87%);box-shadow:inset 0 0 0 2px #111b16aa}
+.cargo467 #cargoGrid .repackDestination481:after{content:'↳';position:absolute;top:2px;right:3px;color:var(--rare);font:700 13px/1 system-ui;text-shadow:0 1px 2px #000}
+.cargo467[data-drag-active481] .pickupGhostLayer468{visibility:hidden}
+.cargo467 #cargoGrid .cargoItem[data-repack="true"]{opacity:.65}
+.cargo467 .discardConfirm481{flex:none;display:grid;gap:8px;padding:10px;margin:4px 0 8px;border:1px solid #bd918480;border-left:3px solid #bd9184;border-radius:4px;background:#2a211f}
+.cargo467 .discardConfirm481[hidden]{display:none!important}
+.cargo467 .discardConfirm481 strong{display:block;color:#eee3db;font:650 13px/1.25 system-ui;overflow-wrap:anywhere}
+.cargo467 .discardConfirm481 small{display:block;margin-top:4px;color:#ddc1b7;font:500 11px/1.3 system-ui}
+.cargo467 .discardActions481{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.cargo467 .discardActions481 button{min-height:44px;border:1px solid #a7b0a066;border-radius:4px;font:600 12px/1.2 system-ui;padding:5px}
+.cargo467 .discardActions481 #discardConfirm481{color:#f2dfd7;background:#603b32;border-color:#bd9184}
+.cargo467 .discardActions481 #discardCancel481{color:#dce8d9;background:#344237}
 </style>
 <script id="loot474-script">
 (()=>{
