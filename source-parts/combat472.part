@@ -16,7 +16,7 @@ const weapon0=weaponTick466;weaponTick466=function(...a){
  if(active&&S.weaponNext466!==old&&targets.length)add({kind:'beam',start,targets,electric:S.weapon466==='tesla',life:S.weapon466==='tesla'?.48:.30});return result
 };
 const draw0=draw;draw=function(...a){
- const r=draw0.apply(this,a);sync();if(!enabled()||feedPreviewDrawing)return r;
+ const r=draw0.apply(this,a);if(feedPreviewDrawing)return r;sync();if(!enabled())return r;
  const now=S.activeTime,reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  events=events.filter(e=>e.room===S.room&&now-e.at>=0&&now-e.at<e.life);
  if(!events.length)return r;
