@@ -1,0 +1,72 @@
+<style id="extraction469-redesign">
+/* 4.69: coherent graphite/olive industrial art direction; scoped to meta surfaces. */
+#modal[data-screen="cargo465"] .meta467{background:#121a19;border:1px solid #71807855;border-radius:5px;box-shadow:0 18px 48px #000b,inset 0 1px #dce5d51a;padding:12px;gap:10px;position:relative;isolation:isolate}
+#modal[data-screen="cargo465"] .meta467:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(135deg,#a4b39b0b,transparent 42%),repeating-linear-gradient(0deg,#dce8df05 0 1px,transparent 1px 5px)}
+.meta467 .tradeArt466{height:clamp(170px,33vh,270px);flex:1 1 170px;max-height:360px;position:relative;overflow:hidden;background:#101817;border:1px solid #82918455;border-radius:3px;box-shadow:inset 0 0 0 1px #080e0e, inset 0 -35px 45px #050b0bd9}
+.meta467 .tradeArt466:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,#0b111155,transparent 28%,transparent 65%,#080f10d9),linear-gradient(90deg,#0b11114d,transparent 45%,#0b111133)}
+.meta467 .encounterTag{z-index:4;background:#101917e8;border:1px solid #83928666;border-left:3px solid #c5a77a;color:#e5e5d8;letter-spacing:.11em}
+.meta467 .encounterGround{z-index:4;bottom:12px;left:12px;right:12px;font-size:10px;letter-spacing:.04em}
+.meta467 .tradeSummary{border-top:1px solid #82918455;border-bottom:1px solid #82918455;padding:9px 2px}
+.meta467 .tradeSummary small{font-size:9px;letter-spacing:.15em;color:#aab8a9}
+.meta467 .tradeSummary h2{font-size:clamp(26px,8vw,36px);color:#e1c99a;font-variant-numeric:tabular-nums}
+.meta467 .tradeRisk{padding:3px 2px 6px;font-size:12px;line-height:1.4;color:#c5cec2}
+.meta467 .tradeRisk strong{color:#e3b58c}
+.meta467 #tradeGo{position:relative;min-height:54px;border-radius:3px;border:1px solid #b5c3a0;background:linear-gradient(180deg,#89977e,#586951 52%,#3b4b3d);color:#111a16;box-shadow:inset 0 1px #f0f3e5a6,0 5px 14px #0006;font-size:13px;letter-spacing:.015em}
+.meta467 #tradeGo:before{background:linear-gradient(90deg,#dce8bd77,#e8d0a033)}
+.meta467 #tradeGo .tradeSwipe467{font-size:25px;font-weight:400}
+.meta467 .tradeApproach469{position:absolute;inset:0;z-index:8;display:grid;grid-template-rows:1fr auto;align-items:center;padding:15px;background:linear-gradient(180deg,#0c1513e8,#17211ee8);overflow:hidden;animation:approachFade469 .22s ease-out both}
+.meta467 .tradeApproach469[hidden]{display:none}
+.meta467 .approachWorld469{position:relative;display:grid;place-items:center;min-height:0;overflow:hidden;border:1px solid #9aab8b44;background:radial-gradient(ellipse at 50% 62%,#8d9f7622,transparent 58%),linear-gradient(180deg,#1d2b29,#101817 72%);box-shadow:inset 0 0 48px #000b}
+.meta467 .approachWorld469:before{content:"";position:absolute;left:10%;right:10%;bottom:18%;height:1px;background:#a4b49a55;box-shadow:0 0 18px #9fb88c55}
+.meta467 .approachShip469{width:min(72%,270px);filter:drop-shadow(0 16px 10px #000b);animation:approachShip469 .85s cubic-bezier(.16,.76,.22,1) both}
+.meta467 .approachSignal469{position:absolute;left:12px;top:12px;color:#d9c99f;font-size:9px;letter-spacing:.16em}
+.meta467 .approachCopy469{padding:13px 2px 2px;display:grid;gap:5px}
+.meta467 .approachCopy469 strong{font-size:17px;letter-spacing:.015em;color:#e8e8dc}
+.meta467 .approachCopy469 span{font-size:11px;line-height:1.4;color:#aebbb0}
+.meta467 .approachThreat469{display:flex;justify-content:space-between;gap:8px;margin-top:5px;padding-top:8px;border-top:1px solid #81908055;font-size:10px;color:#d8c59d;letter-spacing:.06em}
+@keyframes approachFade469{from{opacity:0}to{opacity:1}}
+@keyframes approachShip469{0%{opacity:0;transform:translate(48px,24px) scale(.72)}55%{opacity:1}100%{opacity:1;transform:translate(0,0) scale(1)}}
+.meta467 .saleStage{background:linear-gradient(180deg,#111b1b,#1d2925 62%,#0d1514);border:1px solid #7d8d8055;border-radius:3px;box-shadow:inset 0 0 35px #0009}
+.meta467 .settlementMachine467{filter:drop-shadow(0 12px 12px #0009)}
+.meta467 .settlementMachine467>svg{filter:contrast(1.06) saturate(.72)}
+.meta467 .saleLedger{border-color:#74857755}
+.meta467 .arsenal466 button{background:linear-gradient(110deg,#26312c,#151e1c 78%);border-bottom:1px solid #7e8d8055}
+.meta467 .arsenal466 button[data-status="equipped"]{background:linear-gradient(110deg,#354635,#1c2921 78%);border-left:3px solid #c7d2ac}
+.meta467 .weaponBench467{background:radial-gradient(ellipse at 50% 70%,#7d937222,transparent 58%),linear-gradient(180deg,#172322,#0d1515);border:1px solid #77877b55}
+.meta467 .weaponBenchLabel467{border-top:1px solid #75877955;letter-spacing:.04em}
+@media(max-width:350px){.meta467 .tradeApproach469{padding:9px}.meta467 .approachCopy469 strong{font-size:15px}.meta467 .approachThreat469{font-size:9px}}
+@media(prefers-reduced-motion:reduce){.meta467 .approachShip469{animation:none!important}.meta467 .tradeApproach469{animation:none!important}}
+</style>
+<script id="extraction469-redesign-script">
+(()=>{
+'use strict';
+const oldTrade469=trade466;
+trade466=function(...args){
+ const result=oldTrade469.apply(this,args),panel=document.querySelector('.meta-trade'),button=panel?.querySelector('#tradeGo');
+ if(!panel||!button)return result;
+ let startX=null,startY=null,started=false,timer=0;
+ const stage=document.createElement('section');stage.className='tradeApproach469';stage.hidden=true;stage.setAttribute('aria-live','polite');
+ stage.innerHTML='<div class="approachWorld469"><span class="approachSignal469">INCOMING TRANSMISSION · CHANNEL 04</span><svg class="approachShip469" viewBox="0 0 320 180" role="img" aria-label="Транспортный корабль торговца"><defs><linearGradient id="approachHull469" x2="0" y2="1"><stop stop-color="#b5b9a7"/><stop offset=".28" stop-color="#67766c"/><stop offset=".7" stop-color="#34453e"/><stop offset="1" stop-color="#182521"/></linearGradient><linearGradient id="approachGlass469"><stop stop-color="#d8d1ae"/><stop offset="1" stop-color="#697f76"/></linearGradient></defs><ellipse cx="160" cy="145" rx="120" ry="15" fill="#030807" opacity=".8"/><path d="M22 104 76 72 112 31 208 31 244 72 298 104 271 126 49 126Z" fill="url(#approachHull469)" stroke="#c1c5b3" stroke-width="2"/><path d="M76 72 112 31 208 31 244 72 208 92 112 92Z" fill="#293b34" stroke="#89988b"/><path d="M112 31 139 13 181 13 208 31Z" fill="#849187" stroke="#c3c9b8"/><path d="M137 35h46l15 30h-76Z" fill="url(#approachGlass469)" stroke="#d1d1b8" stroke-width="2"/><path d="M149 39h22v20h-22Z" fill="#172a29"/><path d="M22 104 76 72 112 92 49 126ZM298 104 244 72 208 92 271 126Z" fill="#263832" stroke="#839285"/><path d="M55 108h210M89 83l-12 30m154-30 12 30" stroke="#c1c6b6" stroke-width="2" opacity=".65"/><path d="M130 99h60v24h-60Z" fill="#101b18" stroke="#a1ad9f"/><path d="M139 105h42v12h-42Z" fill="#d2bd8e"/><g fill="#e1c99a"><circle cx="40" cy="108" r="3"/><circle cx="280" cy="108" r="3"/><circle cx="160" cy="132" r="3"/></g><path d="M67 130h186" stroke="#b3c2a6" stroke-width="2" opacity=".5"/></svg></div><div class="approachCopy469"><strong>Торговый транспорт вышел на связь</strong><span>Охрана перекрывает коридор передачи. Уничтожь перехватчиков, чтобы завершить обмен.</span><div class="approachThreat469"><span>ГРУЗ · '+(panel.querySelector('.tradeSummary h2')?.textContent||'—')+'</span><span>РИСК · ПОТЕРЯ ПРИ ГИБЕЛИ</span></div></div>';
+ panel.append(stage);
+ const begin=button.onclick;
+ function resetGesture(){startX=null;startY=null;button.style.removeProperty('--swipe-progress')}
+ function enter(){
+  if(started||!begin)return;started=true;stage.hidden=false;button.disabled=true;
+  play468('ui-confirm','ui',.8);
+  stage.animate([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{duration:220,easing:'ease-out'});
+  timer=setTimeout(()=>{if(!panel.isConnected)return;stage.animate([{opacity:1},{opacity:0}],{duration:180,fill:'forwards'}).onfinish=()=>{stage.remove();begin.call(button)}},920);
+ }
+ button.onclick=e=>{if(e?.detail===0)enter()};
+ button.onpointerdown=e=>{if(started||!e.isPrimary||e.button!==0)return;startX=e.clientX;startY=e.clientY;try{button.setPointerCapture(e.pointerId)}catch{}};
+ button.onpointermove=e=>{if(startX===null||started)return;const dx=e.clientX-startX,dy=e.clientY-startY;button.style.setProperty('--swipe-progress',Math.max(0,Math.min(1,dx/72)));if(Math.abs(dy)>18&&Math.abs(dy)>dx)resetGesture()};
+ button.onpointerup=e=>{if(startX===null||started)return;const dx=e.clientX-startX,dy=e.clientY-startY;resetGesture();if(dx>=45&&dx>Math.abs(dy)*1.45)enter()};
+ button.onpointercancel=resetGesture;button.onlostpointercapture=()=>{if(startX!==null)resetGesture()};
+ return result;
+};
+const resetBase469=window.__test?.reset;
+if(window.__test&&typeof resetBase469==='function'){
+ window.__test.reset=function(...args){const result=resetBase469.apply(this,args);this.startPerf468=startPerf468;this.stopPerf468=stopPerf468;this.tradeThreat468=tradeThreat468;this.audioState468=window.__test.audioState468;this.startAudioCapture468=window.__test.startAudioCapture468;this.stopAudioCapture468=window.__test.stopAudioCapture468;return result};
+}
+window.__test.tradeApproach469=()=>({present:!!document.querySelector('.tradeApproach469'),reduced:matchMedia('(prefers-reduced-motion: reduce)').matches});
+})();
+</script>
