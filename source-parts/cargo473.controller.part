@@ -231,18 +231,29 @@ function openCargo(back=renderPauseMenu,lab=false){let c=lab?window.cargoLab465?
  grid.onpointermove=e=>{const d=dragging;if(!d||e.pointerId!==d.pointer)return;e.preventDefault();e.stopPropagation();preview(e,d)};
  grid.onpointerup=e=>{const d=dragging;if(!d||e.pointerId!==d.pointer)return;e.preventDefault();e.stopPropagation();dragging=null;
   const {x,y}=target(e,d),p=d.pending||c.items.find(p=>p.id===d.id),moved=Math.hypot(e.clientX-d.startX,e.clientY-d.startY)>5;
+  const artBefore492=moved&&p&&panel.classList.contains('lootManifest477')&&!matchMedia('(prefers-reduced-motion: reduce)').matches
+    ?(d.pending?d.ghost:nodes.get(d.id))?.querySelector(':scope > svg')?.getBoundingClientRect():null;
   release(d);
+  // State and pointer capture are restored before any return presentation.
+  function return492(){
+   if(!connected()||!artBefore492||!p)return;
+   const current=d.pending?c.pending:c.items.find(i=>i.id===d.id);
+   if(!current||current.id!==p.id)return;
+   const art=(d.pending?d.card:nodes.get(d.id))?.querySelector(':scope > svg');
+   window.cargoReturn492?.(panel,d.pending?orientedLoot480(current,d.turn):current,artBefore492,art);
+  }
   if(d.pending){
    if(!connected()||!moved||c.pending!==d.pending||c.items!==d.items||!currentManifest475(c,room)){announce();return}
    const packed=plan(d,x,y);
-   if(!packed){status.textContent='Предмет не помещается в выбранные ячейки.';cue('blocked');announce();return}
+   if(!packed){status.textContent='Предмет не помещается в выбранные ячейки.';cue('blocked');announce();return492();return}
    if(commit(packed,null,c.opened,'taken')){cue('place');paint();window.cargoLand490?.(nodes.get(d.id),c.items.find(p=>p.id===d.id))}
-   else cue('blocked');
+   else {cue('blocked');return492()}
    return
   }
-  if(!connected()||!p||!moved||(x===p.x&&y===p.y)){announce();return}
-  const packed=plan(d,x,y);if(!packed){status.textContent='Недостаточно места';cue('blocked');announce();return}
+  if(!connected()||!p||!moved||(x===p.x&&y===p.y)){announce();if(moved)return492();return}
+  const packed=plan(d,x,y);if(!packed){status.textContent='Недостаточно места';cue('blocked');announce();return492();return}
   if(commit(packed,c.pending)){cue('place');paint();if(panel.classList.contains('lootManifest477'))window.cargoLand490?.(nodes.get(d.id),c.items.find(p=>p.id===d.id))}
+  else return492()
  };
  grid.onpointercancel=e=>{if(dragging&&(!e.pointerId||e.pointerId===dragging.pointer))cancel()};
  grid.onlostpointercapture=e=>{if(dragging&&e.pointerId===dragging.pointer)cancel()};

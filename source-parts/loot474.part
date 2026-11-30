@@ -207,6 +207,13 @@
 .cargo467.lootManifest477 #cargoStatus .cargoPreviewFeedback491{position:absolute;inset:0;display:flex;align-items:center;white-space:nowrap;overflow:hidden;color:#d0dec8;font-size:10px;font-weight:600;letter-spacing:0;pointer-events:none}
 .cargo467.lootManifest477 #cargoStatus[data-feedback491="invalid"] .cargoPreviewFeedback491{color:#e0a195}
 .cargo467.lootManifest477 #cargoStatus[data-feedback491="outside"] .cargoPreviewFeedback491{color:#aeb9ae}
+
+/* 4.92: a rejected drop is already rolled back. The return is only a brief
+   optical handoff. The real source remains hit-testable under its artwork. */
+.lootReturn492{position:fixed;z-index:2147483000;pointer-events:none;transform-origin:center;display:grid;place-items:center;contain:layout style;filter:drop-shadow(0 5px 3px #000a)}
+.lootReturn492>svg{width:100%;height:100%;display:block;animation:none!important;overflow:visible}
+.cargo467.lootManifest477 svg[data-return492]{opacity:0!important}
+@media(prefers-reduced-motion:reduce){.lootReturn492{display:none!important}.cargo467.lootManifest477 svg[data-return492]{opacity:1!important}}
 </style>
 <script id="loot474-script">
 (()=>{
@@ -333,7 +340,42 @@ const tick0=tick;tick=function(dt){
 };
 // Transfer is presentation only. This hook is reached after durable commit and paint.
 // At most one overlay, never holds input or writes simulation/storage state.
-let transfer478=null,landing490=null;
+let transfer478=null,landing490=null,returning492=null;
+function cancelReturn492(){
+ const t=returning492;if(!t)return;returning492=null;
+ t.observer?.disconnect();
+ if(t.animation){t.animation.onfinish=null;t.animation.oncancel=null;t.animation.cancel()}
+ t.ghost.remove();delete t.art.dataset.return492;
+}
+window.cargoReturn492=(panel,item,from,art)=>{
+ cancelReturn492();
+ if(reduced()||document.hidden||!panel?.isConnected||!art?.isConnected||!item||!from?.width||!from.height)return;
+ const to=art.getBoundingClientRect(),g=$('#game').getBoundingClientRect();
+ const host=panel.getBoundingClientRect();
+ if(!to.width||!to.height||to.left<g.left-1||to.right>g.right+1||to.top<Math.max(g.top,host.top)-1||to.bottom>Math.min(g.bottom,host.bottom)+1)return;
+ // Very distant/offscreen release simply restores the source instantly.
+ if(from.right<g.left||from.left>g.right||from.bottom<g.top||from.top>g.bottom)return;
+ const dx=to.left+to.width/2-from.left-from.width/2,dy=to.top+to.height/2-from.top-from.height/2;
+ const distance=Math.hypot(dx,dy);if(distance<3)return;
+ const ghost=document.createElement('div');ghost.className='lootReturn492';ghost.setAttribute('aria-hidden','true');ghost.dataset.item=item.id;
+ ghost.innerHTML=cargoArt(item);Object.assign(ghost.style,{left:from.left+'px',top:from.top+'px',width:from.width+'px',height:from.height+'px'});
+ const t={panel,art,ghost,animation:null,observer:null};returning492=t;
+ try{
+  document.body.append(ghost);art.dataset.return492='true';
+  t.observer=new MutationObserver(()=>{if(!panel.isConnected||!art.isConnected)cancelReturn492()});
+  t.observer.observe($('#panel'),{childList:true,subtree:true});
+  const sx=to.width/from.width,sy=to.height/from.height;
+  const duration=Math.round(Math.max(140,Math.min(280,125+distance*.35)));
+  t.animation=ghost.animate([
+   {transform:'translate(0,0) scale(1)',opacity:1},
+   {transform:'translate('+dx+'px,'+dy+'px) scale('+sx+','+sy+')',opacity:1}
+  ],{duration,easing:'cubic-bezier(.16,.78,.28,1)',fill:'both'});
+  t.animation.id='cargo-return-492';t.animation.onfinish=t.animation.oncancel=()=>{if(returning492===t)cancelReturn492()};
+ }catch{cancelReturn492()}
+};
+// Keyboard and synthetic button activation may occur without a pointerdown.
+document.addEventListener('keydown',cancelReturn492,true);
+document.addEventListener('click',e=>{if(e.target.closest('button'))cancelReturn492()},true);
 function cancelLanding490(){
  if(!landing490)return;
  const t=landing490;landing490=null;
@@ -368,7 +410,7 @@ function finishTransfer478(t,landed=false){
   window.cargoCue473?.('place');window.cargoLand490(t.target,t.item)
  }
 }
-function cancelTransfer478(){finishTransfer478(transfer478);cancelLanding490()}
+function cancelTransfer478(){finishTransfer478(transfer478);cancelLanding490();cancelReturn492()}
 for(const type of ['blur','resize','pagehide'])window.addEventListener(type,cancelTransfer478);
 window.addEventListener('scroll',cancelTransfer478,true);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelTransfer478()});
