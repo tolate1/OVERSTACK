@@ -250,6 +250,11 @@ def trade(page, ctx, size):
     assert page.evaluate('cash466()') is False
     assert page.locator('.settlementFx468').count()==1
     assert page.locator('.machineRender471').count()==1
+    assert page.evaluate('S.sale466.manifest471.length===1&&S.sale466.manifest471[0].value===3000')
+    assert '3000' in page.locator('.saleReceipt471 summary').inner_text()
+    page.locator('.saleReceipt471 summary').click()
+    assert '3000' in page.locator('.receiptLines471').inner_text()
+    page.locator('.saleReceipt471 summary').click()
     shot(page, f'sale-early-{size[0]}')
     page.wait_for_function("document.querySelector('.saleAmount')?.dataset.settled==='true' && document.querySelector('.saleAmount').textContent==='+3000'", timeout=4000)
     assert page.locator('.saleAmount').inner_text()=='+3000'
@@ -470,6 +475,7 @@ def pickup_fragmentation(page, ctx, size):
     page.click('#cargoAccept')
     motion_hold(page,size,'pickup-rotation-after')
     assert page.evaluate("S.cargo465.pending===null && S.cargo465.items.length===6 && S.cargo465.items.find(p=>p.id==='rod').w===4")
+    assert page.locator('[data-id="rod"] .loot467-art').get_attribute('viewBox')=='0 94 256 68'
     shot(page,'cargo-rotated-pickup')
     page.evaluate("""() => {
         const items=Array.from({length:30},(_,i)=>({id:'full-'+i,x:i%6,y:Math.floor(i/6),w:1,h:1,art:'chip',kind467:'microchip',name:'Микросхема',rarity:0,value:45}));
@@ -579,7 +585,7 @@ def sale_persistence(page, ctx, size):
         save(); // Persist the completed in-memory sale state before ordinary reload.
     }""")
     page.reload(wait_until='load');page.wait_for_function('window.__test')
-    assert page.evaluate("""() => {const run=read(STORE),meta=read('overstack.meta466');return meta.credits===3000&&meta.receipts['qa-normal-sale']===3000&&run.state.sale466.done===true&&run.state.sale466.active===false&&run.state.cargo465.items.length===0}""")
+    assert page.evaluate("""() => {const run=read(STORE),meta=read('overstack.meta466');return meta.credits===3000&&meta.receipts['qa-normal-sale']===3000&&run.state.sale466.done===true&&run.state.sale466.active===false&&run.state.cargo465.items.length===0&&run.state.sale466.manifest471[0].value===3000}""")
     page.evaluate('restore()')
     assert page.evaluate('meta466().credits===3000&&S.sale466.done&&!S.sale466.active&&S.cargo465.items.length===0&&!cash466()')
 
@@ -592,6 +598,7 @@ def sale_persistence(page, ctx, size):
     }""")
     page.reload(wait_until='load');page.wait_for_function('window.__test');page.evaluate('restore()')
     assert page.evaluate('cash466()===true&&cash466()===false&&meta466().credits===3000&&S.sale466.done&&!S.sale466.active&&S.cargo465.items.length===0')
+    assert page.evaluate('S.sale466.manifest471.length===1&&S.sale466.manifest471[0].value===3000')
     page.evaluate('save()');page.reload(wait_until='load');page.wait_for_function('window.__test');page.evaluate('restore()')
     assert page.evaluate('meta466().credits===3000&&S.sale466.done&&!S.sale466.active&&!cash466()')
 

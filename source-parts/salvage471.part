@@ -17,6 +17,14 @@
 @keyframes evacShip471{0%{transform:translateY(0) scale(1)}24%{transform:translateY(-7px) scale(.98)}100%{transform:translate(12px,-100%) scale(.52);opacity:0}}
 .evacLoss471{font:12px/1.4 system-ui;color:#d5c7a7;margin:4px 0}
 @media(prefers-reduced-motion:reduce){.evacVisual471[data-launch="true"] img{animation:none!important}.cargo467 .cargoReveal>svg,.cargo467 .cargoReveal:before{animation:none!important}}
+.saleReceipt471{flex:none;border:1px solid #7f948366;border-radius:3px;background:#182520;color:#d6dfd4;font:12px/1.4 system-ui}
+.saleReceipt471 summary{display:flex;justify-content:space-between;gap:8px;padding:9px;cursor:pointer;list-style:none}
+.saleReceipt471 summary:before{content:'+';font-weight:700;color:#b9c9b1}.saleReceipt471[open] summary:before{content:'−'}
+.saleReceipt471 summary span{flex:1}.saleReceipt471 strong{font-variant-numeric:tabular-nums;color:#e3c99a}
+.receiptLines471{max-height:105px;overflow:auto;border-top:1px solid #7e93834d;padding:5px 9px}
+.receiptLines471 div{display:flex;justify-content:space-between;gap:8px;padding:3px 0}
+.receiptLines471 b{font-variant-numeric:tabular-nums;font-weight:500;color:#e3c99a}
+@media(max-height:650px){.saleReceipt471 summary{padding:5px;font-size:10px}.receiptLines471{max-height:54px}.meta467 .saleStage{min-height:135px}}
 </style>
 <script id="salvage471-script">
 (()=>{
@@ -25,7 +33,9 @@ const baked=__SALVAGE_ASSETS471__,src=k=>'data:image/png;base64,'+k,frames=baked
 window.lootArt471=(p,kind)=>{
  if(!baked[kind])return null;
  let portrait=kind==='rod',turn=(portrait&&p.w>p.h)||(kind==='drive'&&p.h>p.w);
- return '<svg class="loot467-art" data-render471="'+kind+'" viewBox="0 0 256 256" aria-hidden="true"><g transform="'+(turn?'rotate(90 128 128)':'')+'"><image width="256" height="256" href="'+src(baked[kind])+'"/></g></svg>';
+ // Transparent bounds measured from the actual baked PNGs, with a small safe margin.
+ const view=portrait?(turn?'0 94 256 68':'94 0 68 256'):kind==='drive'?(turn?'48 0 160 256':'0 48 256 160'):'0 0 256 256';
+ return '<svg class="loot467-art" data-render471="'+kind+'" viewBox="'+view+'" aria-hidden="true"><g transform="'+(turn?'rotate(90 128 128)':'')+'"><image width="256" height="256" href="'+src(baked[kind])+'"/></g></svg>';
 };
 const crateBase=window.crateMotion;
 window.crateMotionOverride467=function(el,initialOpen){
@@ -44,7 +54,16 @@ window.crateMotionOverride467=function(el,initialOpen){
   raf=requestAnimationFrame(step);
  };
 };
-const sale0=saleResult466;saleResult466=function(...a){const r=sale0.apply(this,a),machine=document.querySelector('.settlementMachine467');if(machine){const img=document.createElement('img');img.className='machineRender471';img.alt='';img.src=src(baked.settlement);machine.prepend(img)}return r};
+const sale0=saleResult466;saleResult466=function(...a){
+ const r=sale0.apply(this,a),machine=document.querySelector('.settlementMachine467'),panel=document.querySelector('.meta-sale');if(machine){const img=document.createElement('img');img.className='machineRender471';img.alt='';img.src=src(baked.settlement);machine.prepend(img)}
+ const sale=S?.sale466,lines=sale?.manifest471;
+ if(panel&&Array.isArray(lines)&&lines.length&&lines.every(p=>Number.isSafeInteger(p.value)&&p.value>0)&&lines.reduce((n,p)=>n+p.value,0)===sale.amount){
+  const receipt=document.createElement('details');receipt.className='saleReceipt471';const head=document.createElement('summary');const count=document.createElement('span'),amount=document.createElement('strong');
+  count.textContent='Передано · '+lines.length+' шт.';amount.textContent=String(sale.amount)+' кредитов';head.append(count,amount);receipt.append(head);
+  const list=document.createElement('div');list.className='receiptLines471';for(const p of lines){const row=document.createElement('div'),name=document.createElement('span'),value=document.createElement('b');name.textContent=p.name;value.textContent=String(p.value);row.append(name,value);list.append(row)}receipt.append(list);panel.querySelector('.saleLedger')?.before(receipt)
+ }
+ return r
+};
 const evac0=renderEvac;renderEvac=function(...a){
  const r=evac0.apply(this,a),scene=document.querySelector('.evac-scene'),button=scene?.querySelector('#evac');if(!scene||!button)return r;
  clearFinale();scene.querySelector('.finale-stage')?.remove();

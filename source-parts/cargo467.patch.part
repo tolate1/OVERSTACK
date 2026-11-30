@@ -462,7 +462,7 @@ function decorate(lab=false){
   inspect.querySelector('.inspectArt').innerHTML=p?art(p):'<svg viewBox="0 0 60 60" aria-hidden="true"><rect x="10" y="10" width="40" height="40" rx="3" fill="none" stroke="#718278"/><path d="M30 10v40M10 30h40" stroke="#718278"/><path d="M23 23h14v14H23z" fill="#6b8176" opacity=".65"/></svg>';
   inspect.querySelector('.inspectCopy small').textContent=p?names[p.rarity]:'ГРУЗОВОЙ ОТСЕК';
   inspect.querySelector('.inspectCopy strong').textContent=p?p.name:'Выбери предмет';
-  inspect.querySelector('.inspectMeta').textContent=p?p.w+' × '+p.h+' · '+(p.w*p.h)+' яч.':'Зажми и перемести · автоупаковка';
+  inspect.querySelector('.inspectMeta').textContent=p?p.w+' × '+p.h+' · '+(p.w*p.h)+' яч. · '+Math.round(p.value/(p.w*p.h))+' кр./яч.':'Зажми и перемести · автоупаковка';
   const iv=inspect.querySelector('.inspectValue');iv.textContent=p?String(p.value):'';if(p)iv.insertAdjacentHTML('beforeend',credit466());
  }
  new MutationObserver(sync).observe(grid,{childList:true});
