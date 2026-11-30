@@ -317,6 +317,8 @@ function synthCargo467(ctx,destination,kind,rarity=0,start=ctx.currentTime){
 let lastCargoSlot467=-Infinity;
 function cargoSound467(kind,rarity=0){
  if(!sound||debug||document.hidden)return;
+ const cue={open:'crate-open',accept:'loot-reveal',slot:'loot-place',rotate:'loot-place',discard:'loot-place'}[kind];
+ if(cue&&window.playGameAudio468){window.playGameAudio468(cue,'ui',rarity>=2?1.1:1);return}
  try{
   audio??=new (window.AudioContext||window.webkitAudioContext)();
   if(audio.state==='suspended'){audio.resume().catch(()=>{});return}
