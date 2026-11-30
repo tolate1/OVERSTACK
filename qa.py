@@ -384,6 +384,7 @@ def trade_touch_tap(page, ctx, size):
     page.evaluate("__test.reset(461);S.phase='exit';S.cargo465={items:[{...Cargo465.roll(465,1),id:'sale-item',value:3000,x:0,y:0}],pending:null,opened:[]};trade466();window.__touchSeen=false;document.querySelector('#tradeGo').addEventListener('pointerdown',e=>{window.__touchSeen=e.pointerType==='touch'})")
     box=page.locator('#tradeGo').bounding_box()
     page.touchscreen.tap(box['x']+box['width']/2,box['y']+box['height']/2)
+    page.wait_for_function('S.sale466?.active',timeout=5000)
     assert page.evaluate('window.__touchSeen&&S.sale466.active')
 
 def catalog_identity(page, ctx, size):
