@@ -25,6 +25,48 @@
 .lootSlot475[data-state="left"],.lootSlot475[data-state="taken"]{opacity:.48}
 @media(max-height:650px){.lootTray475{padding:3px 5px;margin:0 0 3px}.lootSlot475 svg{width:24px;height:24px}.lootSlot475 small{font-size:9px}.lootSlots475{margin-top:2px;gap:3px}}
 @media(prefers-reduced-motion:reduce){.lootSlot475 svg{animation:none!important}}
+
+/* R1 physical manifest presentation: isolated from legacy cargo and trade screens. */
+.cargo467.lootManifest477 .cargoCrate{display:none}
+.cargo467.lootManifest477 .lootTray475{margin:8px 0 7px;padding:8px;background:#17201e;border:1px solid #71827970;border-radius:5px;box-shadow:inset 0 1px #d6e1d315,inset 0 -4px 8px #080e0c66}
+.lootManifest477 .lootTrayLabel475{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:8px;align-items:center;letter-spacing:0}
+.lootManifest477 .lootTrayLabel475>img{width:48px;height:44px;object-fit:contain;filter:drop-shadow(0 3px 3px #0008)}
+.lootManifest477 .lootHeader477{min-width:0;display:grid;gap:3px}
+.lootManifest477 .lootHeader477 strong{font-size:12px;color:#e1e7db}
+.lootManifest477 .lootHeader477 span{font-size:10px;color:#b6c1b6;font-variant-numeric:tabular-nums}
+.lootManifest477 .lootSkip476{min-height:44px;padding:0 6px;font-size:11px}
+.lootManifest477 .lootSlots475{display:grid;grid-template-columns:repeat(var(--loot-count),minmax(0,1fr));gap:5px;margin:5px 0 0}
+.lootManifest477 .lootSlot475{position:relative;display:grid;grid-template-rows:auto minmax(34px,1fr) auto auto;justify-items:center;align-content:start;gap:3px;min-width:0;padding:5px 3px 6px;border:1px solid #72877955;border-radius:3px;background:linear-gradient(180deg,#222d28,#141d1a);overflow:visible;box-shadow:inset 0 2px 5px #0005}
+.lootManifest477 .lootSlot475 .lootTier477{justify-self:start;min-height:12px;font:700 10px/12px system-ui;color:var(--slot-rare);letter-spacing:.08em}
+.lootManifest477 .lootSlot475 svg{width:100%;height:42px;max-width:64px;filter:drop-shadow(0 3px 2px #0009);animation:none}
+.lootManifest477 .lootSlot475 small{font:600 10px/1.15 system-ui;color:#e1e7dc;text-align:center;white-space:normal;overflow-wrap:anywhere;overflow:visible;text-overflow:clip;min-height:23px;max-width:100%}
+.lootManifest477 .lootSlot475 .lootMeta477{display:block;font:500 10px/1.2 system-ui;color:#bfcabd;text-align:center;font-variant-numeric:tabular-nums;white-space:normal}
+.lootManifest477 .lootSlot475[data-state="hidden"]{border-color:#71827945}
+.lootManifest477 .lootSlot475[data-state="hidden"] svg{filter:brightness(.07) drop-shadow(0 0 1px #a3b19d);opacity:.85}
+.lootManifest477 .lootSlot475[data-state="current"]{border-color:var(--slot-rare);box-shadow:inset 0 0 0 1px #e3e9d31c,inset 0 2px 5px #0005}
+.lootManifest477 .lootSlot475[data-state="waiting"]{border-color:color-mix(in srgb,var(--slot-rare),transparent 55%)}
+.lootManifest477 .lootSlot475[data-state="taken"],.lootManifest477 .lootSlot475[data-state="left"]{opacity:1;background:#131b19}
+.lootManifest477 .lootSlot475[data-state="taken"] svg,.lootManifest477 .lootSlot475[data-state="left"] svg{opacity:.48}
+.lootManifest477 .lootSlot475[data-state="taken"] .lootMeta477{color:#b0d4af}
+.lootManifest477 .lootSlot475[data-state="left"] .lootMeta477{color:#b4bab2}
+.lootManifest477 .lootSlot475[data-fresh477="true"] svg{animation:manifestReveal477 .36s cubic-bezier(.17,.78,.22,1) both}
+@keyframes manifestReveal477{from{filter:brightness(.06);opacity:.6;transform:translateY(3px) scale(.92)}to{filter:drop-shadow(0 3px 2px #0009);opacity:1;transform:none}}
+.cargo467.lootManifest477 .cargoReveal{grid-template-columns:62px minmax(0,1fr) 74px;grid-template-areas:"art info take" "art info leave";grid-template-rows:44px 44px;gap:3px 7px;min-height:0;margin:0 0 7px;padding:6px;background:linear-gradient(105deg,#28342d,#17201e 60%);box-shadow:inset 0 1px #dce5d318;border-left:3px solid var(--rare)}
+.cargo467.lootManifest477 .cargoReveal>svg{grid-area:art;width:62px;height:68px;align-self:center;animation:none;filter:drop-shadow(0 4px 3px #0009)}
+.cargo467.lootManifest477 .cargoReveal>span{grid-area:info;min-width:0;align-self:center;font-size:13px;line-height:1.23;overflow-wrap:anywhere}
+.cargo467.lootManifest477 .cargoReveal>span .revealRarity{font-size:9px;line-height:1.2}
+.cargo467.lootManifest477 .cargoReveal>span>small{font-size:11px;margin-top:5px;flex-wrap:wrap}
+.cargo467.lootManifest477 .cargoReveal #cargoAccept{grid-area:take;min-height:44px;width:100%;padding:3px;font-size:12px}
+.cargo467.lootManifest477 .cargoReveal #cargoReject{grid-area:leave;min-height:44px;width:100%;padding:3px;font-size:11px}
+.cargo467.lootManifest477 .cargoReveal:before{animation:none;background:radial-gradient(ellipse at 12% 50%,color-mix(in srgb,var(--rare),transparent 79%),transparent 65%)}
+.cargo467.lootManifest477 .cargoReveal[data-revealing474="true"]>svg{filter:brightness(.08);opacity:.82}
+.cargo467.lootManifest477 .cargoReveal[data-revealing474="false"]>svg{animation:none}
+.cargo467.lootManifest477 .cargoReveal[data-fresh477="true"][data-revealing474="false"]>svg{animation:manifestReveal477 .36s ease-out both}
+.cargo467.lootManifest477 #cargoGrid{margin-top:0}
+.cargo467.lootManifest477.cargo-spent #cargoGrid{margin-top:0}
+@media(max-width:350px){.lootManifest477 .lootSlot475 small{font-size:9px}.lootManifest477 .lootSlot475 .lootMeta477{font-size:9px}.cargo467.lootManifest477 .cargoReveal{grid-template-columns:48px minmax(0,1fr) 70px;gap:3px 5px}.cargo467.lootManifest477 .cargoReveal>svg{width:48px;height:58px}.cargo467.lootManifest477 .cargoReveal>span{font-size:12px}}
+@media(max-height:650px){.cargo467.lootManifest477 .lootTray475{margin:3px 0 5px;padding:5px}.lootManifest477 .lootTrayLabel475>img{height:34px;width:38px}.lootManifest477 .lootTrayLabel475{grid-template-columns:38px minmax(0,1fr) auto}.lootManifest477 .lootSlots475{gap:3px;margin-top:2px}.lootManifest477 .lootSlot475{gap:2px;padding:3px 2px;grid-template-rows:auto 28px auto auto}.lootManifest477 .lootSlot475 svg{height:28px}.cargo467.lootManifest477 .cargoReveal{padding:4px;margin-bottom:4px}}
+@media(prefers-reduced-motion:reduce){.lootManifest477 .lootSlot475 svg,.cargo467.lootManifest477 .cargoReveal>svg{animation:none!important}}
 </style>
 <script id="loot474-script">
 (()=>{
@@ -126,16 +168,51 @@ const tick0=tick;tick=function(dt){
 const openCargo0=openCargo;openCargo=function(...args){
  const result=openCargo0.apply(this,args),z=args[1]===true?null:S?.loot474,panel=document.querySelector('.cargo467:not(.trade466)'),grid=panel?.querySelector('#cargoGrid');
  if(!z||z.room!==S.room||!z.contents||!panel||!grid)return result;
+ panel.classList.add('lootManifest477');
  const tray=document.createElement('section');tray.className='lootTray475';tray.setAttribute('aria-label','Содержимое контейнера');
- const label=document.createElement('div');label.className='lootTrayLabel475';const heading=document.createElement('strong'),counter=document.createElement('span');heading.textContent='СОДЕРЖИМОЕ';const skip=document.createElement('button');skip.type='button';skip.className='lootSkip476';skip.textContent='Пропустить';skip.setAttribute('aria-label','Пропустить раскрытие предметов');label.append(heading,counter,skip);tray.append(label);
- const slots=document.createElement('div');slots.className='lootSlots475';tray.append(slots);panel.querySelector('#cargoPending').before(tray);
- const items=z.contents.map((p,i)=>{const box=document.createElement('div');box.className='lootSlot475';box.dataset.index=String(i);box.style.setProperty('--slot-rare',['#c1c5c5','#79b68c','#a78bd1','#d8b36b'][p.rarity]);box.innerHTML=cargoArt(p);const text=document.createElement('small');text.textContent='?';box.append(text);slots.append(box);return {box,text,p}});
- let shown=z.cursor>0||reduced()?items.length:0;
- function sync(){if(!panel.isConnected)return;skip.hidden=shown>=items.length;counter.textContent=z.cursor+' / '+items.length+' разобрано';for(let i=0;i<items.length;i++){const {box,text,p}=items[i];box.dataset.state=i<z.cursor?z.outcomes[i]:i<shown?i===z.cursor?'current':'waiting':'hidden';text.textContent=i>=shown?'?':i<z.cursor?(z.outcomes[i]==='taken'?'Взят':'Оставлен'):p.name}
- const card=panel.querySelector('.cargoReveal');if(card){card.dataset.revealing474=String(shown<items.length);for(const btn of card.querySelectorAll('button'))btn.disabled=shown<items.length}}
- const guard=e=>{if(shown<items.length&&e.target.closest('#cargoAccept,#cargoReject')){e.preventDefault();e.stopImmediatePropagation()}};panel.addEventListener('click',guard,true);grid.addEventListener('cargo473change',sync);skip.onclick=()=>{if(!panel.isConnected||S?.loot474!==z)return;shown=items.length;sync()};sync();
- function stage(){if(!panel.isConnected||S?.loot474!==z)return;if(shown>=items.length)return;const p=items[shown++].p;sync();window.cargoCue473?.('accept',p.rarity);if(shown<items.length)setTimeout(stage,280)}
- if(shown<items.length)setTimeout(stage,300);
+ const label=document.createElement('div');label.className='lootTrayLabel475';
+ const model=document.createElement('img');model.alt='';model.src=window.crateFrames474.at(-1).src;
+ const header=document.createElement('div');header.className='lootHeader477';
+ const heading=document.createElement('strong'),counter=document.createElement('span');heading.textContent='Грузовой контейнер';counter.setAttribute('role','status');header.append(heading,counter);
+ const skip=document.createElement('button');skip.type='button';skip.className='lootSkip476';skip.textContent='Пропустить';skip.setAttribute('aria-label','Пропустить раскрытие предметов');label.append(model,header,skip);tray.append(label);
+ const slots=document.createElement('div');slots.className='lootSlots475';slots.style.setProperty('--loot-count',z.contents.length);tray.append(slots);panel.querySelector('#cargoPending').before(tray);
+ const tiers=['I','II','III','IV'];
+ const items=z.contents.map((p,i)=>{const box=document.createElement('div');box.className='lootSlot475';box.dataset.index=String(i);box.style.setProperty('--slot-rare',['#c1c5c5','#79b68c','#a78bd1','#d8b36b'][p.rarity]);box.innerHTML=cargoArt(p);const tier=document.createElement('span');tier.className='lootTier477';box.prepend(tier);const text=document.createElement('small'),meta=document.createElement('span');meta.className='lootMeta477';box.append(text,meta);slots.append(box);return {box,text,tier,meta,p}});
+ let shown=z.cursor>0||reduced()?items.length:0,lastCard=null,initial=true;
+ function sync(){
+  if(!panel.isConnected||S?.loot474!==z)return;
+  const complete=z.cursor===items.length,ready=shown>=items.length;
+  skip.hidden=ready;heading.textContent=complete?'Контейнер разобран':'Грузовой контейнер';
+  const rest=z.contents.slice(z.cursor).reduce((sum,p)=>sum+p.value,0);
+  const count=z.cursor+' / '+items.length+' разобрано';
+  counter.textContent=ready&&!complete?count+' · '+rest+' кр. осталось':count;
+  for(let i=0;i<items.length;i++){
+   const {box,text,tier,meta,p}=items[i],next=i<z.cursor?z.outcomes[i]:i<shown?i===z.cursor?'current':'waiting':'hidden';
+   if(box.dataset.state===next)continue;
+   if(box.dataset.state==='hidden'&&next!=='hidden'&&!initial&&!reduced())box.dataset.fresh477='true';
+   else delete box.dataset.fresh477;
+   box.dataset.state=next;
+   tier.textContent=next==='hidden'?'—':tiers[p.rarity];
+   text.textContent=next==='hidden'?'Неизвестно':p.name;
+   meta.textContent=next==='hidden'?'—':next==='taken'?'В грузе':next==='left'?'Оставлен':p.w+'×'+p.h+' · '+p.value+' кр.';
+   box.setAttribute('aria-label',next==='hidden'?'Неизвестный предмет':p.name+', '+meta.textContent+', класс '+tiers[p.rarity]);
+  }
+  const card=panel.querySelector('.cargoReveal');
+  if(card){
+   const hidden=String(!ready),changed=card!==lastCard||card.dataset.revealing474!==hidden;
+   if(changed){card.dataset.revealing474=hidden;if(ready&&!initial&&!reduced())card.dataset.fresh477='true';else delete card.dataset.fresh477;}
+   for(const btn of card.querySelectorAll('button'))if(btn.disabled!==!ready)btn.disabled=!ready;
+  }
+  lastCard=card;initial=false;
+ }
+ const guard=e=>{if(shown<items.length&&e.target.closest('#cargoAccept,#cargoReject')){e.preventDefault();e.stopImmediatePropagation()}};
+ panel.addEventListener('click',guard,true);grid.addEventListener('cargo473change',sync);skip.onclick=()=>{if(!panel.isConnected||S?.loot474!==z)return;shown=items.length;sync()};sync();
+ function stage(){
+  if(!panel.isConnected||S?.loot474!==z||shown>=items.length)return;
+  const p=items[shown++].p;sync();window.cargoCue473?.('accept',p.rarity);
+  if(shown<items.length)setTimeout(stage,p.rarity>=2?410:330)
+ }
+ if(shown<items.length)setTimeout(stage,280);
  return result
 };
 const draw0=draw;draw=function(...a){

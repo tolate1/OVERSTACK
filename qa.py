@@ -990,6 +990,40 @@ def loot_skip_476(page, ctx, size):
     assert page.evaluate('S.loot474.cursor===1&&S.cargo465.items.length===1')
     shot(page,'world-crate-skip')
 
+def manifest_layout_477(page, ctx, size):
+    page.emulate_media(reduced_motion='reduce')
+    page.evaluate("__test.reset(47533);__test.clear();__test.debugOff();take(S.offered[0])")
+    p=page.locator('.worldLoot474')
+    if not page.evaluate('__test.worldLoot474().near'):
+        p.click()
+        page.wait_for_function('__test.worldLoot474().near')
+    p.click()
+    page.locator('.lootManifest477 .lootTray475').wait_for()
+    manifest=page.evaluate('S.loot474.contents')
+    assert len(manifest)==3
+    assert page.locator('.lootSlot475 small').all_text_contents()==[p['name'] for p in manifest]
+    assert page.locator('.lootSlot475 .lootTier477').all_text_contents()==['I','II','IV']
+    assert page.locator('.lootSlot475 .lootMeta477').all_text_contents()==[f"{p['w']}×{p['h']} · {p['value']} кр." for p in manifest]
+    assert page.locator('.lootSlot475[data-state=current]').count()==1
+    assert page.locator('.lootSlot475[data-state=waiting]').count()==2
+    assert page.locator('.lootSkip476').is_hidden()
+    assert page.evaluate("""()=>[...document.querySelectorAll('.lootSlot475 small,.lootMeta477,.lootSlot475')].every(e=>e.scrollWidth<=e.clientWidth+1)""")
+    for selector in ['#cargoAccept','#cargoReject','.lootTray475','#cargoGrid']:
+        box=page.locator(selector).bounding_box()
+        assert box and box['x']>=0 and box['x']+box['width']<=size[0]+1
+    shot(page,'manifest-ready-477-'+str(size[0]))
+    page.click('#cargoAccept')
+    assert page.locator('.lootSlot475[data-state=taken] .lootMeta477').inner_text()=='В грузе'
+    assert page.locator('.lootSlot475[data-state=current] small').inner_text()==manifest[1]['name']
+    page.click('#cargoReject')
+    assert page.locator('.lootSlot475[data-state=left] .lootMeta477').inner_text()=='Оставлен'
+    assert page.locator('.lootSlot475[data-state=current] small').inner_text()==manifest[2]['name']
+    shot(page,'manifest-last-477-'+str(size[0]))
+    page.click('#cargoAccept')
+    assert page.evaluate('S.loot474.cursor===3&&validSave(read(STORE))')
+    assert page.locator('.lootHeader477 strong').inner_text()=='Контейнер разобран'
+    shot(page,'manifest-complete-477-'+str(size[0]))
+
 def lab_meta(page, ctx, size):
     page.goto(url+'/Component_Lab_4.67.html',wait_until='load',timeout=45000)
     frame=page.frame_locator('#frame')
@@ -1046,7 +1080,7 @@ try:
                 for fn in (home,combat,home_hulls):
                     report['cases'].append(check(browser,fn,size))
             for size in [(320,568),(390,844),(430,932)]:
-                for fn in (cargo,cargo_rarity,trade,garage,pickup_overflow_retry,cargo_stability_473,cargo_repeat_473,world_loot_474,world_loot_press_476):
+                for fn in (cargo,cargo_rarity,trade,garage,pickup_overflow_retry,cargo_stability_473,cargo_repeat_473,world_loot_474,world_loot_press_476,manifest_layout_477):
                     report['cases'].append(check(browser,fn,size))
             for fn in (lab_cargo,reduced_cargo,packing_stress,cargo_cancel,cargo_audio,trade_gestures,trade_touch_tap,catalog_identity,pickup_fragmentation,sale_navigation,pickup_rearrange,pickup_budget,sale_persistence,trade_scaling,trade_vfx_capture,natural_combat_capture,audio_live,performance_probe,trade_transfer_restore,lab_meta,evacuation_471,weapon_vfx_472,expedition_policy_472,trade_write_failure_473,multi_loot_475,loot_motion_475,world_loot_touch_476,loot_skip_476):
                 report['cases'].append(check(browser,fn,(390,844)))
