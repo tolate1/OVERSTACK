@@ -145,6 +145,49 @@
 @media(min-height:780px) and (min-width:365px){.cargo467.lootManifest477.cargo-pending .lootTrayLabel475>img{min-width:120px}}
 #modal[data-screen="cargo465"] .cargo467.lootManifest477:not(.trade466){overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain}
 .cargo467.lootManifest477 footer{flex-shrink:0;scroll-margin-bottom:12px}
+
+/* 4.89: four one-shot optical signatures behind actual salvage geometry.
+   No animated layout, colored surface replacement, particles or extra delay. */
+.lootManifest477 [data-tier489="0"]{--light489:#c1c5c5;--duration489:180ms;--pattern489:identifyI489}
+.lootManifest477 [data-tier489="1"]{--light489:#79b68c;--duration489:250ms;--pattern489:identifyII489}
+.lootManifest477 [data-tier489="2"]{--light489:#a78bd1;--duration489:340ms;--pattern489:identifyIII489}
+.lootManifest477 [data-tier489="3"]{--light489:#d8b36b;--duration489:440ms;--pattern489:identifyIV489}
+.lootManifest477 .lootSlot475{isolation:isolate;overflow:hidden}
+.lootManifest477 .lootSlot475[data-state="current"],.lootManifest477 .lootSlot475[data-state="waiting"]{
+ background:radial-gradient(ellipse at 50% 46%,#95a49317,transparent 68%),linear-gradient(180deg,#222d28,#141d1a)
+}
+.lootManifest477 .lootSlot475[data-fresh477="true"][data-tier489]:before{
+ content:"";position:absolute;inset:13px 2px auto;height:50px;pointer-events:none;z-index:-1;
+ background:radial-gradient(ellipse at 50% 55%,color-mix(in srgb,var(--light489),transparent 42%),transparent 72%);
+ animation:var(--pattern489) var(--duration489) ease-out both;
+}
+.lootManifest477 .lootSlot475[data-fresh477="true"][data-tier489]>svg{
+ animation:objectIdentify489 var(--duration489) ease-out both
+}
+.lootManifest477 .lootSlot475[data-fresh477="true"][data-tier489="1"]:before{
+ background:linear-gradient(112deg,transparent 23%,#79b68c47 50%,transparent 75%)
+}
+.lootManifest477 .lootSlot475[data-fresh477="true"][data-tier489="2"]:before{
+ background:radial-gradient(ellipse at 50% 55%,#a78bd18a,transparent 68%),linear-gradient(90deg,transparent,#a78bd126,transparent)
+}
+.lootManifest477 .lootSlot475[data-fresh477="true"][data-tier489="3"]:before{
+ background:radial-gradient(ellipse at 50% 60%,#d8b36b91,transparent 68%),linear-gradient(115deg,transparent 35%,#e8d2a153 50%,transparent 64%)
+}
+@keyframes objectIdentify489{0%{filter:brightness(.09) drop-shadow(0 3px 2px #0009);opacity:.72}100%{filter:drop-shadow(0 3px 2px #0009);opacity:1}}
+@keyframes identifyI489{0%{opacity:0}35%{opacity:.65}100%{opacity:0}}
+@keyframes identifyII489{0%{opacity:0;transform:translateX(-22%)}40%{opacity:.8}100%{opacity:0;transform:translateX(22%)}}
+@keyframes identifyIII489{0%{opacity:0;transform:scale(.62)}32%{opacity:.95;transform:scale(1)}54%{opacity:.26}72%{opacity:.55}100%{opacity:0;transform:scale(1.08)}}
+@keyframes identifyIV489{0%{opacity:0;transform:scale(.72) translateX(-12%)}35%{opacity:1;transform:scale(1)}65%{opacity:.65;transform:scale(1.06) translateX(8%)}100%{opacity:0;transform:scale(1.15) translateX(16%)}}
+.cargo467.lootManifest477 .cargoReveal[data-focus489]:before{
+ inset:0 auto 0 0;width:96px;
+ background:radial-gradient(ellipse at 42% 50%,color-mix(in srgb,var(--light489),transparent 30%),transparent 72%);
+ animation:var(--pattern489) var(--duration489) ease-out both;animation-delay:0s
+}
+@media(max-height:650px){.lootManifest477 .lootSlot475[data-fresh477="true"][data-tier489]:before{height:36px}}
+@media(prefers-reduced-motion:reduce){
+ .lootManifest477 .lootSlot475:before,.cargo467.lootManifest477 .cargoReveal[data-focus489]:before{animation:none!important;opacity:0!important}
+ .lootManifest477 .lootSlot475 svg{animation:none!important}
+}
 </style>
 <script id="loot474-script">
 (()=>{
@@ -329,7 +372,7 @@ const openCargo0=openCargo;openCargo=function(...args){
  const tiers=['I','II','III','IV'];
  const items=z.contents.map((p,i)=>{const box=document.createElement('div');box.className='lootSlot475';box.dataset.index=String(i);box.style.setProperty('--slot-rare',['#c1c5c5','#79b68c','#a78bd1','#d8b36b'][p.rarity]);box.innerHTML=cargoArt(p);const tier=document.createElement('span');tier.className='lootTier477';box.prepend(tier);const text=document.createElement('small'),meta=document.createElement('span');meta.className='lootMeta477';box.append(text,meta);slots.append(box);return {box,text,tier,meta,p}});
  let shown=z.cursor>0||reduced()?items.length:0,lastCard=null,initial=true;
- function sync(){
+ function sync(quiet=false){
   if(!panel.isConnected||S?.loot474!==z)return;
   const complete=z.cursor===items.length,ready=shown>=items.length;
   skip.hidden=ready;heading.textContent=complete?'Контейнер разобран':'Грузовой контейнер';
@@ -346,9 +389,10 @@ const openCargo0=openCargo;openCargo=function(...args){
   for(let i=0;i<items.length;i++){
    const {box,text,tier,meta,p}=items[i],next=i<z.cursor?z.outcomes[i]:i<shown?i===z.cursor?'current':'waiting':'hidden';
    if(box.dataset.state===next)continue;
-   if(box.dataset.state==='hidden'&&next!=='hidden'&&!initial&&!reduced())box.dataset.fresh477='true';
+   if(box.dataset.state==='hidden'&&next!=='hidden'&&!initial&&!quiet&&!reduced())box.dataset.fresh477='true';
    else delete box.dataset.fresh477;
    box.dataset.state=next;
+   if(next==='hidden')delete box.dataset.tier489;else box.dataset.tier489=String(p.rarity);
    tier.textContent=next==='hidden'?'—':tiers[p.rarity];
    if(next==='hidden')text.textContent='Неизвестно';
    else if(p.name==='Энергостержень')text.replaceChildren(document.createTextNode('Энерго'),document.createElement('wbr'),document.createTextNode('стержень'));
@@ -359,13 +403,30 @@ const openCargo0=openCargo;openCargo=function(...args){
   const card=panel.querySelector('.cargoReveal');
   if(card){
    const hidden=String(!ready),changed=card!==lastCard||card.dataset.revealing474!==hidden;
-   if(changed){card.dataset.revealing474=hidden;if(ready&&!initial&&!reduced())card.dataset.fresh477='true';else delete card.dataset.fresh477;}
+   if(changed){
+    card.dataset.revealing474=hidden;delete card.dataset.fresh477;delete card.dataset.focus489;
+    if(ready){
+     card.dataset.tier489=String(z.contents[z.cursor].rarity);
+     // Subsequent current-item selection: one light accent on the card, not
+     // its replaceable SVG. Initial identification already animates the slots.
+     if(card!==lastCard&&!initial&&!quiet&&!reduced())card.dataset.focus489='true';
+    }else delete card.dataset.tier489;
+   }
    for(const btn of card.querySelectorAll('button'))if(btn.disabled!==!ready)btn.disabled=!ready;
   }
   lastCard=card;initial=false;
  }
  const guard=e=>{if(shown<items.length&&e.target.closest('#cargoAccept,#cargoReject')){e.preventDefault();e.stopImmediatePropagation()}};
- panel.addEventListener('click',guard,true);grid.addEventListener('cargo473change',sync);skip.onclick=()=>{if(!panel.isConnected||S?.loot474!==z)return;shown=items.length;sync()};sync();
+ panel.addEventListener('click',guard,true);
+ // Interaction removes the transient light without restarting on rotation.
+ const clearFocus=e=>{const card=e.target.closest('.cargoReveal');if(card)delete card.dataset.focus489};
+ panel.addEventListener('pointerdown',clearFocus,true);panel.addEventListener('click',clearFocus,true);
+ grid.addEventListener('cargo473change',()=>sync());
+ skip.onclick=()=>{
+  if(!panel.isConnected||S?.loot474!==z)return;
+  shown=items.length;for(const {box} of items)delete box.dataset.fresh477;sync(true)
+ };
+ sync();
  function stage(){
   if(!panel.isConnected||S?.loot474!==z||shown>=items.length)return;
   const p=items[shown++].p;sync();window.cargoCue473?.('reveal',p.rarity);

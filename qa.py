@@ -1379,6 +1379,53 @@ def crate_scene_485(page, ctx, size):
     shot(page,'crate-scene-settled-485')
     assert page.evaluate("S.loot474.cursor===0&&S.cargo465.items.length===0&&validSave(read(STORE))")
 
+def rarity_reveal_489(page, ctx, size):
+    # Four rarity signatures via actual deterministic encounters. CSS lighting
+    # never changes item geometry, timing of storage commits, or control locks.
+    page.emulate_media(reduced_motion='no-preference')
+    def encounter(seed):
+        page.evaluate(f"__test.reset({seed});__test.clear();__test.debugOff();take(S.offered[0])")
+        p=page.locator('.worldLoot474')
+        if not page.evaluate('__test.worldLoot474().near'):
+            p.click()
+            page.wait_for_function('__test.worldLoot474().near&&!__test.worldLoot474().flight')
+        p.click()
+        page.locator('.lootTray475').wait_for()
+        page.wait_for_function("!document.querySelector('#cargoAccept').disabled")
+        return page.evaluate("""()=>[...document.querySelectorAll('.lootSlot475')].map(e=>({
+          tier:Number(e.dataset.tier489),name:getComputedStyle(e,':before').animationName,
+          duration:parseFloat(getComputedStyle(e,':before').animationDuration)
+        }))""")
+    rows=encounter(47533)
+    assert [r['tier'] for r in rows]==[0,1,3], rows
+    assert [r['name'] for r in rows]==['identifyI489','identifyII489','identifyIV489'], rows
+    page.click('#cargoAccept')
+    assert page.locator('.cargoReveal').get_attribute('data-focus489')=='true'
+    page.click('#cargoReject')
+    assert page.locator('.cargoReveal').get_attribute('data-tier489')=='3'
+    assert page.locator('.cargoReveal').get_attribute('data-focus489')=='true'
+    shot(page,'rarity-legendary-focus-489')
+    page.click('#lootRotate480')
+    assert page.locator('.cargoReveal').get_attribute('data-focus489') is None
+    assert page.evaluate('S.loot474.cursor===2&&validSave(read(STORE))')
+    rare_seed=page.evaluate("""()=>{for(let i=1;i<=10000;i++)if(Cargo465.roll(i,1).rarity===2)return i;throw Error('No rare seed')}""")
+    rare=encounter(rare_seed)
+    assert any(r['tier']==2 and r['name']=='identifyIII489' for r in rare), rare
+    durations={r['tier']:r['duration'] for r in rows+rare}
+    assert all(abs(durations[k]-v)<.001 for k,v in enumerate([.18,.25,.34,.44])), durations
+    page.emulate_media(reduced_motion='reduce')
+    assert page.evaluate("""()=>[...document.querySelectorAll('.lootSlot475')].every(e=>getComputedStyle(e,':before').animationName==='none')""")
+    page.emulate_media(reduced_motion='no-preference')
+    page.evaluate("__test.reset(47533);__test.clear();__test.debugOff();take(S.offered[0])")
+    p=page.locator('.worldLoot474')
+    if not page.evaluate('__test.worldLoot474().near'):
+        p.click()
+        page.wait_for_function('__test.worldLoot474().near&&!__test.worldLoot474().flight')
+    page.evaluate("()=>{const b=document.querySelector('.worldLoot474');b.click();b.click();document.querySelector('.lootSkip476').click()}")
+    assert page.locator('.lootSlot475[data-fresh477]').count()==0
+    assert page.locator('.cargoReveal[data-focus489]').count()==0
+    assert page.evaluate("S.loot474.cursor===0&&validSave(read(STORE))")
+
 def lab_meta(page, ctx, size):
     page.goto(url+'/Component_Lab_4.67.html',wait_until='load',timeout=45000)
     frame=page.frame_locator('#frame')
@@ -1394,7 +1441,7 @@ def check(browser, fn, size):
     options = {'viewport':{'width':size[0],'height':size[1]},'device_scale_factor':1}
     if fn.__name__ in ('trade_touch_tap','world_loot_touch_476'):
         options['has_touch']=True
-    recording = size == (390,844) and fn.__name__ in ('home','cargo','trade','garage','pickup_rearrange','pickup_fragmentation','trade_vfx_capture','natural_combat_capture','evacuation_471','world_loot_474','loot_motion_475','manifest_transfer_478','direct_pickup_479','rotate_pending_480','loaded_hinge_483')
+    recording = size == (390,844) and fn.__name__ in ('home','cargo','trade','garage','pickup_rearrange','pickup_fragmentation','trade_vfx_capture','natural_combat_capture','evacuation_471','world_loot_474','loot_motion_475','manifest_transfer_478','direct_pickup_479','rotate_pending_480','loaded_hinge_483','rarity_reveal_489')
     if recording:
         options.update(record_video_dir=str(folder/'motion'),record_video_size={'width':390,'height':844})
     context = browser.new_context(**options)
@@ -1437,7 +1484,7 @@ try:
             for size in [(320,568),(390,844),(430,932)]:
                 for fn in (cargo,cargo_rarity,trade,garage,pickup_overflow_retry,cargo_stability_473,cargo_repeat_473,world_loot_474,world_loot_press_476,manifest_layout_477,valuable_discard_481):
                     report['cases'].append(check(browser,fn,size))
-            for fn in (lab_cargo,reduced_cargo,packing_stress,cargo_cancel,cargo_audio,trade_gestures,trade_touch_tap,catalog_identity,pickup_fragmentation,sale_navigation,pickup_rearrange,pickup_budget,sale_persistence,trade_scaling,trade_vfx_capture,natural_combat_capture,audio_live,performance_probe,trade_transfer_restore,lab_meta,evacuation_471,weapon_vfx_472,expedition_policy_472,trade_write_failure_473,multi_loot_475,loot_motion_475,world_loot_touch_476,loot_skip_476,manifest_transfer_478,direct_pickup_479,rotate_pending_480,physical_crate_contents_482,loaded_hinge_483,crate_scene_485):
+            for fn in (lab_cargo,reduced_cargo,packing_stress,cargo_cancel,cargo_audio,trade_gestures,trade_touch_tap,catalog_identity,pickup_fragmentation,sale_navigation,pickup_rearrange,pickup_budget,sale_persistence,trade_scaling,trade_vfx_capture,natural_combat_capture,audio_live,performance_probe,trade_transfer_restore,lab_meta,evacuation_471,weapon_vfx_472,expedition_policy_472,trade_write_failure_473,multi_loot_475,loot_motion_475,world_loot_touch_476,loot_skip_476,manifest_transfer_478,direct_pickup_479,rotate_pending_480,physical_crate_contents_482,loaded_hinge_483,crate_scene_485,rarity_reveal_489):
                 report['cases'].append(check(browser,fn,(390,844)))
         finally:
             browser.close()
