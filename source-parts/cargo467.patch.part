@@ -85,6 +85,24 @@
 .cargo467 footer button:focus-visible,.cargo467 #cargoOpen:focus-visible,.cargo467 #cargoAccept:focus-visible,.cargo467 #cargoReject:focus-visible,.cargo467 #cargoTrade466:focus-visible{outline:2px solid #e0e9d8;outline-offset:-3px}
 @media(max-height:650px){.cargo467.cargo-pending .cargoCrate{min-height:80px;grid-template-columns:37% 1fr;padding:3px 8px;margin-top:5px}.cargo467.cargo-pending .crate465{max-width:90px;justify-self:center}.cargo467.cargo-pending .cargoReveal{min-height:59px;margin-bottom:6px}.cargo467.cargo-pending .cargoReveal>svg{height:46px}.cargo467.cargo-pending .cargoCapacity{margin-top:5px}.cargo467.cargo-pending #cargoStatus{padding:1px 0;min-height:12px}}
 
+
+/* Pass 5: backlight remains separate from the neutral item art. */
+.cargo467 #cargoGrid .cargoItem{--cargo-light:#b5c3c0;--cargo-level:.14}
+.cargo467 #cargoGrid .cargoItem[data-rarity="1"]{--cargo-light:#69be83;--cargo-level:.25}
+.cargo467 #cargoGrid .cargoItem[data-rarity="2"]{--cargo-light:#a77add;--cargo-level:.36}
+.cargo467 #cargoGrid .cargoItem[data-rarity="3"]{--cargo-light:#e4b85e;--cargo-level:.42}
+.cargo467 #cargoGrid .cargoItem:before{background:radial-gradient(ellipse at 50% 70%,color-mix(in srgb,var(--cargo-light),transparent 32%),transparent 72%);opacity:calc(var(--cargo-level)*1.6);inset:0;filter:none}
+.cargo467 #cargoGrid .cargoItem[data-rarity="3"]:before{background:radial-gradient(ellipse at 50% 48%,#ecc2779c,transparent 71%),linear-gradient(100deg,transparent 15%,#c9a15b22 48%,transparent 80%)}
+.cargo467 #cargoGrid .cargoItem[data-rarity="2"]:after,.cargo467 #cargoGrid .cargoItem[data-rarity="3"]:after{width:12px}
+.cargo467 #cargoGrid .cargoItem small{font-weight:620;letter-spacing:.015em}
+.cargo467 .cargoReveal[data-repeat="true"]::before,.cargo467 .cargoReveal[data-repeat="true"]>svg{animation:none}
+.cargo467 #cargoGrid .cargoItem[data-arrival="true"]>svg{animation:cargo467-arrival .32s cubic-bezier(.15,.7,.25,1) both}
+@keyframes cargo467-arrival{0%{opacity:.45;transform:translateY(-8px) scale(.8)}65%{opacity:1;transform:translateY(1px) scale(1.035)}100%{opacity:1;transform:translateY(0) scale(1)}}
+.cargo467 #cargoGrid .cargoItem[data-repack]{outline:1px dashed #cbd9c4;outline-offset:-3px;background-color:#202a25}
+.cargo467 #cargoGrid[data-preview="invalid"]::after{border-color:#e0a195}
+.cargo467 .cargoInspect .inspectArt{background:radial-gradient(ellipse at 50% 64%,color-mix(in srgb,var(--inspect-rare,#a8b1aa),transparent 62%),transparent 74%)}
+@media(prefers-reduced-motion:reduce){.cargo467 #cargoGrid .cargoItem[data-arrival="true"]>svg{animation:none!important}}
+
 </style>
 <script id="cargo467-script">
 (()=>{
@@ -115,6 +133,60 @@ Cargo465.move=function(items,id,x,y,rotate=false){
   const t=spots[0];result.push({...item,x:t.x,y:t.y});
  }
  return result;
+};
+
+
+/* Menu-only layered sound; use the existing sound setting and audio context.
+   All envelopes end at zero, no random noise or combat RNG consumption. */
+const cargoVoices467={
+ grab:[[0,.043,205,158,.028,'triangle'],[.005,.028,850,590,.011,'sine']],
+ slot:[[0,.029,420,310,.012,'triangle']],
+ place:[[0,.095,190,92,.048,'triangle'],[.009,.055,630,360,.018,'sine'],[.035,.037,290,210,.012,'triangle']],
+ blocked:[[0,.105,162,100,.032,'triangle'],[.035,.085,108,76,.019,'sine']],
+ rotate:[[0,.055,290,180,.023,'triangle'],[.058,.044,480,260,.015,'sine']],
+ discard:[[0,.14,180,60,.033,'triangle'],[.025,.075,540,160,.012,'sine']],
+ open:[[0,.13,135,72,.047,'triangle'],[.065,.07,720,360,.017,'triangle'],[.15,.22,95,58,.039,'sine'],[.36,.12,480,240,.014,'triangle']],
+ accept:[[0,.09,200,112,.039,'triangle'],[.055,.16,420,520,.023,'sine'],[.11,.16,630,740,.017,'sine']],
+ reject:[[0,.085,250,104,.024,'triangle'],[.045,.055,520,180,.009,'sine']]
+};
+function synthCargo467(ctx,destination,kind,rarity=0,start=ctx.currentTime){
+ const recipe=cargoVoices467[kind];
+ if(!recipe)return 0;
+ const tier=Math.max(0,Math.min(3,Number(rarity)||0)),master=ctx.createGain();master.gain.value=.78;master.connect(destination);
+ let end=0;
+ for(const [offset,duration,from,to,amp,type] of recipe){
+  const at=start+offset,osc=ctx.createOscillator(),gain=ctx.createGain();
+  osc.type=type;const pitch=kind==='accept'?1+tier*.11:1;
+  osc.frequency.setValueAtTime(from*pitch,at);osc.frequency.exponentialRampToValueAtTime(to*pitch,at+duration);
+  gain.gain.setValueAtTime(.0001,at);gain.gain.linearRampToValueAtTime(amp,at+Math.min(.008,duration*.22));gain.gain.exponentialRampToValueAtTime(.0001,at+duration);gain.gain.linearRampToValueAtTime(0,at+duration+.004);
+  osc.connect(gain);gain.connect(master);osc.start(at);osc.stop(at+duration+.006);end=Math.max(end,offset+duration+.006);
+  osc.onended=()=>{osc.disconnect();gain.disconnect()};
+ }
+ if(kind==='accept'&&tier>=2){const osc=ctx.createOscillator(),gain=ctx.createGain(),at=start+.18;osc.type='sine';osc.frequency.setValueAtTime(tier===3?1040:880,at);gain.gain.setValueAtTime(0,at);gain.gain.linearRampToValueAtTime(.012,at+.01);gain.gain.exponentialRampToValueAtTime(.0001,at+.22);osc.connect(gain);gain.connect(master);osc.start(at);osc.stop(at+.225);osc.onended=()=>{osc.disconnect();gain.disconnect()};end=Math.max(end,.405)}
+ return end;
+}
+let lastCargoSlot467=-Infinity;
+function cargoSound467(kind,rarity=0){
+ if(!sound||debug||document.hidden)return;
+ try{
+  audio??=new (window.AudioContext||window.webkitAudioContext)();
+  if(audio.state==='suspended'){audio.resume().catch(()=>{});return}
+  if(kind==='slot'){if(audio.currentTime-lastCargoSlot467<.075)return;lastCargoSlot467=audio.currentTime}
+  synthCargo467(audio,audio.destination,kind,rarity);
+ }catch{}
+}
+/* Offline-only probe for CI; no live audio side effects. */
+__test.cargoAudio467=async()=>{
+ const C=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+ if(!C)throw new Error('OfflineAudioContext unavailable');
+ const out={};
+ for(const [kind,tier] of [...Object.keys(cargoVoices467).map(k=>[k,0]),['accept',3]]){
+  const ctx=new C(1,32000,32000);const duration=synthCargo467(ctx,ctx.destination,kind,tier,.01);const buffer=await ctx.startRendering(),data=buffer.getChannelData(0);
+  let peak=0,energy=0,tail=0,weighted=0;
+  for(let i=0;i<data.length;i++){const a=Math.abs(data[i]);peak=Math.max(peak,a);energy+=a*a;weighted+=a*i;if(i>data.length*.9)tail=Math.max(tail,a)}
+  out[kind+'-'+tier]={peak,rms:Math.sqrt(energy/data.length),tail,weighted,duration};
+ }
+ return out;
 };
 
 let serial=0;
@@ -162,10 +234,12 @@ function decorate(lab=false){
  panel.querySelector('footer').before(inspect);
  const updateCrate=crateMotion(el,!!state.pending||(!lab&&state.opened.includes(S.room)));
  const colors=['#c1c5c5','#79b68c','#a78bd1','#d8b36b'],names=['ОБЫЧНЫЙ','НЕОБЫЧНЫЙ','ЭПИЧЕСКИЙ','ЛЕГЕНДАРНЫЙ'];
- let inspected=null,inspectKey='',grip=null,previewKey='';
+ let inspected=null,inspectKey='',grip=null,previewKey='',lastRevealId=null,arrivalId=null;
  function sync(){
   const chosen=grid.querySelector('.chosen'),p=state.items.find(i=>i.id===chosen?.dataset.id);inspected=p||null;
   rotate.disabled=!p;drop.disabled=!p;if(trade)trade.disabled=!state.items.length||!!state.pending;
+  for(const item of grid.children){const entry=state.items.find(i=>i.id===item.dataset.id);if(entry)item.dataset.rarity=String(entry.rarity);if(item.dataset.id===arrivalId)item.dataset.arrival='true'}
+  arrivalId=null;
   const isOpen=!!state.pending||(!lab&&state.opened.includes(S.room));el.classList.toggle('opened',isOpen);updateCrate(isOpen);
   panel.classList.toggle('cargo-pending',!!state.pending);panel.classList.toggle('cargo-has-selection',!!p);
   const labelText=state.pending?'НАЙДЕН ПРЕДМЕТ':isOpen?'ГРУЗ ИЗВЛЕЧЁН':'ГРУЗОВОЙ МОДУЛЬ';
@@ -173,7 +247,7 @@ function decorate(lab=false){
   const buttonText=isOpen?'Контейнер открыт':'Открыть контейнер';
   if(b.textContent!==buttonText)b.textContent=buttonText;
   const revealCard=pending.querySelector('.cargoReveal');
-  if(revealCard&&state.pending&&!revealCard.dataset.rarity){revealCard.dataset.rarity=String(state.pending.rarity);const title=document.createElement('span');title.className='revealRarity';title.textContent=names[state.pending.rarity];revealCard.querySelector('span').prepend(title)}
+  if(revealCard&&state.pending&&!revealCard.dataset.rarity){if(lastRevealId===state.pending.id)revealCard.dataset.repeat='true';lastRevealId=state.pending.id;revealCard.dataset.rarity=String(state.pending.rarity);const title=document.createElement('span');title.className='revealRarity';title.textContent=names[state.pending.rarity];revealCard.querySelector('span').prepend(title)}
   const reveal=pending.querySelector('.cargoReveal span small');
   if(reveal&&!reveal.querySelector('svg')){reveal.textContent=reveal.textContent.replace('◈','');reveal.insertAdjacentHTML('beforeend',credit466())}
   const key=p?JSON.stringify([p.id,p.w,p.h,p.value,p.rarity]):'empty';
@@ -189,18 +263,26 @@ function decorate(lab=false){
  new MutationObserver(sync).observe(pending,{childList:true});
  sync();
  function clearPreview(){delete grid.dataset.preview;for(const item of grid.querySelectorAll('[data-repack]'))delete item.dataset.repack;grip=null;previewKey=''}
- grid.addEventListener('pointerdown',e=>{const target=e.target.closest('[data-id]'),p=state.items.find(i=>i.id===target?.dataset.id);if(!p)return;const rect=grid.getBoundingClientRect();grip={id:p.id,x:e.clientX-rect.left-p.x*rect.width/6,y:e.clientY-rect.top-p.y*rect.height/5,startX:p.x,startY:p.y};previewKey=''},true);
+ grid.addEventListener('pointerdown',e=>{const target=e.target.closest('[data-id]'),p=state.items.find(i=>i.id===target?.dataset.id);if(!p)return;const rect=grid.getBoundingClientRect();grip={id:p.id,x:e.clientX-rect.left-p.x*rect.width/6,y:e.clientY-rect.top-p.y*rect.height/5,startX:p.x,startY:p.y,cache:new Map(),moved:false};previewKey='';cargoSound467('grab')},true);
  grid.addEventListener('pointermove',e=>{if(!grip)return;const p=state.items.find(i=>i.id===grip.id);if(!p)return;const rect=grid.getBoundingClientRect(),x=Math.round((e.clientX-rect.left-grip.x)/(rect.width/6)),y=Math.round((e.clientY-rect.top-grip.y)/(rect.height/5)),key=x+':'+y;if(key===previewKey)return;previewKey=key;
   for(const item of grid.querySelectorAll('[data-repack]'))delete item.dataset.repack;
-  if(x<0||y<0||x+p.w>6||y+p.h>5){delete grid.dataset.preview;return}
-  const packed=Cargo465.move(state.items,p.id,x,y);grid.dataset.preview=packed?'valid':'invalid';
+  if(x<0||y<0||x+p.w>6||y+p.h>5){grip.moved=true;delete grid.dataset.preview;return}
+  grip.moved=grip.moved||x!==grip.startX||y!==grip.startY;const packed=grip.cache.has(key)?grip.cache.get(key):Cargo465.move(state.items,p.id,x,y);grip.cache.set(key,packed);grid.dataset.preview=packed?'valid':'invalid';if(packed&&grip.moved)cargoSound467('slot');
   for(const [k,v] of Object.entries({px:x,py:y,pw:p.w,ph:p.h}))grid.style.setProperty('--'+k,v);
   if(packed)for(const q of packed){const old=state.items.find(i=>i.id===q.id);if(q.id!==p.id&&old&&(q.x!==old.x||q.y!==old.y)){const item=Array.from(grid.children).find(i=>i.dataset.id===q.id);if(item)item.dataset.repack='true'}}
  });
- grid.addEventListener('pointerup',()=>{if(grip){const p=state.items.find(i=>i.id===grip.id);if(p&&(p.x!==grip.startX||p.y!==grip.startY))tone(148,.075,.014)}clearPreview()});
+ grid.addEventListener('pointerup',()=>{if(grip){const p=state.items.find(i=>i.id===grip.id);if(p&&(p.x!==grip.startX||p.y!==grip.startY))cargoSound467('place');else if(grip.moved&&status.textContent)cargoSound467('blocked')}clearPreview()});
  grid.addEventListener('pointercancel',clearPreview);grid.addEventListener('lostpointercapture',()=>{if(grip){grid.onpointercancel?.();clearPreview()}});
- b.addEventListener('click',()=>{if(state.pending){tone(105,.14,.018);setTimeout(()=>{if(el.isConnected)tone(310,.10,.012)},95)}});
- panel.addEventListener('click',e=>{const id=e.target.closest('button')?.id;if(id==='cargoAccept'&&!state.pending){tone(330,.12,.016);setTimeout(()=>{if(panel.isConnected)tone(495,.08,.011)},70)}else if(id==='cargoRotate'&&inspected)tone(180,.065,.012);else if(id==='cargoDrop')tone(95,.13,.012)});
+ let beforeAction=null;
+ panel.addEventListener('click',e=>{const id=e.target.closest('button')?.id;beforeAction={id,pending:state.pending,selected:inspected,items:state.items.length}},true);
+ panel.addEventListener('click',e=>{
+  const id=e.target.closest('button')?.id,a=beforeAction;beforeAction=null;if(!a||id!==a.id)return;
+  if(id==='cargoOpen'&&state.pending&&!a.pending)cargoSound467('open');
+  else if(id==='cargoAccept'&&a.pending){if(!state.pending){arrivalId=a.pending.id;cargoSound467('accept',a.pending.rarity)}else cargoSound467('blocked')}
+  else if(id==='cargoReject'&&a.pending&&!state.pending)cargoSound467('reject');
+  else if(id==='cargoRotate'&&a.selected){const p=state.items.find(i=>i.id===a.selected.id);cargoSound467(p&&(p.w!==a.selected.w||p.h!==a.selected.h||p.w===p.h)&&!status.textContent?'rotate':'blocked')}
+  else if(id==='cargoDrop'&&state.items.length<a.items)cargoSound467('discard');
+ });
 
 }
 openCargo=function(...args){const result=originalOpen.apply(this,args);decorate(args[1]===true);return result};

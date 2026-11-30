@@ -132,6 +132,7 @@ def cargo_rarity(page, ctx, size):
     assert page.locator('#cargoGrid .cargoItem').count()==4
     page.wait_for_timeout(500)
     assert page.locator('#cargoGrid .loot467-art').count()==4
+    assert sorted(page.locator('#cargoGrid .cargoItem').evaluate_all('(nodes)=>nodes.map(n=>n.dataset.rarity)')) == ['0','1','2','3']
     assert page.locator('#cargoValue .credit466').count()==1
     assert page.locator('#cargoRotate').is_disabled()
     assert page.locator('#cargoDrop').is_disabled()
@@ -255,6 +256,18 @@ def cargo_cancel(page, ctx, size):
     assert page.locator('#cargoGrid [data-repack]').count()==0
     shot(page,'cargo-cancel')
 
+def cargo_audio(page, ctx, size):
+    stats = page.evaluate('window.__test.cargoAudio467()')
+    assert len(stats)==10
+    for name, value in stats.items():
+        assert 0.001 < value['peak'] < 0.25, (name,value)
+        assert value['rms'] > 0.0001, (name,value)
+        assert value['tail'] < 0.0001, (name,value)
+        assert 0 < value['duration'] < 0.8, (name,value)
+    assert stats['accept-0']['weighted'] != stats['accept-3']['weighted']
+    assert len(set(round(v['weighted'],5) for v in stats.values()))==10
+    (folder/'cargo-audio.json').write_text(json.dumps(stats,indent=2),encoding='utf-8')
+
 def check(browser, fn, size):
     name = f'{fn.__name__}-{size[0]}'
     errors = []
@@ -292,7 +305,7 @@ try:
             for size in [(320,568),(390,844),(430,932)]:
                 for fn in (cargo,cargo_rarity):
                     report['cases'].append(check(browser,fn,size))
-            for fn in (trade,garage,lab_cargo,reduced_cargo,packing_stress,cargo_cancel):
+            for fn in (trade,garage,lab_cargo,reduced_cargo,packing_stress,cargo_cancel,cargo_audio):
                 report['cases'].append(check(browser,fn,(390,844)))
         finally:
             browser.close()
