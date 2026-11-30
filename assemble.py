@@ -1,5 +1,7 @@
 from pathlib import Path
-import hashlib, json
+import hashlib, json, base64
+from art.hauler470 import render
+from art.salvage471 import bake, alpha_bounds
 root = Path(__file__).resolve().parent
 manifest = json.loads((root / 'source-parts/manifest.json').read_text(encoding='utf-8'))
 for name, spec in manifest.items():
@@ -9,3 +11,59 @@ for name, spec in manifest.items():
         raise SystemExit(f'{name}: SHA-256 mismatch: {digest}')
     (root / name).write_bytes(data)
     print(f'{name}: {len(data)} bytes; SHA-256 {digest} verified')
+# Candidate is a deterministic composition of two independently verified sources.
+game = (root / 'OVERSTACK.html').read_bytes()
+patch = (root / 'cargo467.patch.html').read_bytes() + (root / 'extraction467.scene.html').read_bytes() + (root / 'extraction468.polish.html').read_bytes() + (root / 'extraction469.redesign.html').read_bytes() + (root / 'trade470.html').read_bytes() + (root / 'salvage471.html').read_bytes() + (root / 'combat472.html').read_bytes() + (root / 'stability473.html').read_bytes() + (root / 'loot474.html').read_bytes()
+# Candidate-only controller and persistence hooks; original source and baseline stay intact.
+cargo_start=game.index(b'function openCargo(')
+cargo_end=game.index(b'\n\n\nconst META466=',cargo_start)
+game=game[:cargo_start]+(root/'cargo473.controller.js').read_bytes()+game[cargo_end:]
+def hook473(original,replacement):
+    global game
+    original=original.encode('utf-8');replacement=replacement.encode('utf-8')
+    if game.count(original)!=1: raise SystemExit('4.73 hook mismatch: '+original[:80].decode('utf-8'))
+    game=game.replace(original,replacement,1)
+hook473("function save(){if(debug||!S||S.phase==='dead')return;let state=JSON.parse(JSON.stringify(S));if(state.phase==='pause')state.phase=state.resume;if(state.phase==='transition')return;write(STORE,{v:1,seed,spawnState,combatState,lootState,state});lastSave=performance.now()}", "function save(){if(window.__runtimeFault473)return false;if(debug)return true;if(!S||S.phase==='dead')return false;let state=JSON.parse(JSON.stringify(S));if(state.phase==='pause')state.phase=state.resume;if(state.phase==='transition')return false;const next={v:1,seed,spawnState,combatState,lootState,state};lastSave=performance.now();if(!validSave(next)){saveOK=false;return false}const previous=read(STORE),ok=write(STORE,next);if(ok){saveOK=true;if(validSave(previous))try{localStorage.setItem(STORE+'.previous473',JSON.stringify(previous))}catch{}}return ok}")
+hook473("function read(k){try{return JSON.parse(localStorage.getItem(k)||'null')}catch{return null}}", "function read(k){try{const raw=localStorage.getItem(k);if(raw===null)return null;let data=null;try{data=JSON.parse(raw)}catch{}if(k===STORE&&!validSave(data)){try{const previous=JSON.parse(localStorage.getItem(STORE+'.previous473')||'null');if(validSave(previous))return previous}catch{}}if(k==='overstack.meta466'&&!validMeta473(data)){try{const previous=JSON.parse(localStorage.getItem(k+'.previous473')||'null');if(validMeta473(previous))return previous}catch{}return null}return data}catch{return null}}")
+hook473("function drop(k){try{localStorage.removeItem(k)}catch{saveOK=false}}","function drop(k){try{localStorage.removeItem(k);if(k===STORE)localStorage.removeItem(STORE+'.previous473')}catch{saveOK=false}}")
+hook473("if(!validSave(o)){drop(STORE);title();return}","if(!validSave(o)){title();return}")
+hook473("if(!e.isPrimary||e.button!==0||feedGesture||!S)return;let phase=S.phase;","if(!e.isPrimary||e.button!==0||feedGesture||!S||e.target.closest('.cargo465'))return;let phase=S.phase;")
+hook473("&&Array.isArray(o.state.shopBought)}","&&Array.isArray(o.state.shopBought)&&(o.state.cargo465==null||validCargo473(o.state.cargo465.items,o.state.cargo465.pending,o.state.cargo465.opened))&&validLoot475(o.state)}")
+hook473("function storeMeta466(m){if(debug){debugMeta466=structuredClone(m);return true}return write(META466,m)}","function storeMeta466(m){if(debug){debugMeta466=structuredClone(m);return true}try{if(localStorage.getItem(META466)!==null&&!validMeta473(read(META466)))return false}catch{return false}if(!validMeta473(m)||!write(META466,m))return false;try{localStorage.setItem(META466+'.previous473',JSON.stringify(m))}catch{}return true}")
+hook473("function frame(now){feelPrune(now);","let cargoDraw473=0;function frame(now){if(window.__runtimeFault473)return;try{feelPrune(now);")
+hook473("draw();if(++frameCount%4===0)hud();requestAnimationFrame(frame)}","const cargoStatic=S?.phase!=='active'&&!$('#modal').hidden&&$('#modal').dataset.screen==='cargo465'&&!!$('#cargoGrid');if(!cargoStatic||now-cargoDraw473>=250){draw();cargoDraw473=now;if(++frameCount%4===0||cargoStatic)hud()}requestAnimationFrame(frame)}catch(error){window.__runtimeFault473=true;console.error(error);window.overstackFault473?.(error)}}")
+hook473("if(!debug&&!cargoState().opened.includes(S.room))openCargo(()=>{modal(false);hud()})","if(!debug&&!cargoState().opened.includes(S.room))window.startLoot474?.()")
+hook473("acquired=feedChoice;take(feedChoice)}if(S?.phase==='shop')","acquired=feedChoice;take(feedChoice);if(S?.loot474?.room===S.room&&!debug)return}if(S?.phase==='shop')")
+hook473("e.target.closest('.cargo465'))return;let phase","e.target.closest('.cargo465,[data-loot474]')||window.manualLoot475?.(e.target))return;let phase")
+# Bake authored meshes offline; mobile devices only draw the cached raster assets.
+for token, view, weapon in [('HAULER_TOP','top',None),('HAULER_ISO','isometric',None),('WEAPON_PULSE','isometric','pulse'),('WEAPON_RAIL','isometric','rail'),('WEAPON_TESLA','isometric','tesla')]:
+    key = ('__'+token+'470__').encode()
+    if patch.count(key)!=1: raise SystemExit('Missing art token '+token)
+    patch=patch.replace(key,base64.b64encode(render(view,weapon=weapon)))
+salvage, crate_frames, settlement = bake()
+assets471 = {k:base64.b64encode(v).decode('ascii') for k,v in salvage.items()}
+assets471['bounds'] = {k:alpha_bounds(v) for k,v in salvage.items()}
+assets471['crate'] = [base64.b64encode(v).decode('ascii') for v in crate_frames]
+assets471['settlement'] = base64.b64encode(settlement).decode('ascii')
+if patch.count(b'__SALVAGE_ASSETS471__') != 1:
+    raise SystemExit('Missing salvage asset token')
+patch=patch.replace(b'__SALVAGE_ASSETS471__',json.dumps(assets471,separators=(',',':')).encode())
+# Route the original synth effects through the same mixer as recorded samples.
+for original,replacement in [(b'g.connect(audio.destination);o.start(t);',b'g.connect(window.audioBusEnsure468?.()?.ui||audio.destination);o.start(t);'),(b'master.connect(audio.destination);let o=',b'master.connect(window.audioBusEnsure468?.()?.combat||audio.destination);let o=')]:
+    if game.count(original)!=1: raise SystemExit('Legacy audio output hook mismatch')
+    game=game.replace(original,replacement,1)
+weapon_audio_before = b"damage(t,baseDamage()*2,'weapon466')}}combatSfx('crit')}"
+weapon_audio_after = b"damage(t,baseDamage()*2,'weapon466')}}combatSfx(id==='tesla'?'teslaWeapon470':'railWeapon470')}"
+if game.count(weapon_audio_before)!=1: raise SystemExit('Weapon audio hook mismatch')
+game=game.replace(weapon_audio_before,weapon_audio_after,1)
+marker = b'</body></html>'
+if not game.rstrip().endswith(marker):
+    raise SystemExit('Missing expected closing document marker')
+game = game.rstrip()[:-len(marker)] + patch + marker + b'\n'
+(root / 'OVERSTACK.html').write_bytes(game)
+print('4.79 candidate SHA-256:', hashlib.sha256(game).hexdigest())
+# Dedicated standalone cargo component lab. Uses exactly the candidate game bytes.
+lab = '''<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OVERSTACK 4.75 Cargo Lab</title><style>body{margin:0;background:#171b1b;color:#e0e3db;font:14px system-ui}header{padding:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}button,select{background:#303a34;color:inherit;border:1px solid #69766b;border-radius:6px;padding:8px}iframe{display:block;margin:auto;border:1px solid #555;max-width:100%;width:390px;height:844px}</style><header><strong>OVERSTACK / Cargo Lab 4.79</strong><button id="empty">Пустой отсек</button><button id="rarity">4 редкости</button><button id="trade">Торговля</button><button id="sale">Продажа</button><button id="garage">Арсенал</button><button id="evac">Эвакуация</button><select id="size"><option value="390,844">390 × 844</option><option value="320,568">320 × 568</option><option value="430,932">430 × 932</option></select></header><iframe id="frame" title="Cargo component" sandbox="allow-scripts allow-same-origin"></iframe><script>const game=__GAME__;const frame=document.getElementById("frame");frame.srcdoc=game;function scene(name){frame.contentWindow.postMessage({kind:"cargo467lab",name},"*")}document.getElementById("empty").onclick=()=>scene("empty");document.getElementById("rarity").onclick=()=>scene("rarity");for(const name of ["trade","sale","garage","evac"])document.getElementById(name).onclick=()=>scene(name);document.getElementById("size").onchange=e=>{const [w,h]=e.target.value.split(",");frame.style.width=w+"px";frame.style.height=h+"px"};frame.onload=()=>scene("empty");</script></html>'''
+hook = """<script>window.addEventListener('message',e=>{if(e.source!==parent||e.data?.kind!=='cargo467lab')return;__test.reset(461);S.phase='exit';window.cargoLab465={items:[],pending:null,opened:[]};if(e.data.name==='evac'){S.room=16;S.phase='evac';renderEvac();return}if(e.data.name==='garage'){debugMeta466={credits:3000,owned:[],receipts:{},equipped:'pulse'};garage466();return}if(e.data.name==='trade'){S.cargo465={items:[{...Cargo465.roll(465,1),id:'lab-trade',value:3000,x:0,y:0}],pending:null,opened:[]};trade466();return}if(e.data.name==='sale'){debugMeta466={credits:3000,owned:[],receipts:{},equipped:'pulse'};S.sale466={id:'lab-sale',amount:3000,done:true,active:false,manifest471:[{name:'Энергостержень',kind:'rod',w:1,h:4,value:1600},{name:'Оптический блок',kind:'optic',w:2,h:2,value:1400}]};saleResult466();return}if(e.data.name==='rarity'){const kinds=['chip','servo','optic','rod'],positions=[[0,0],[2,0],[0,2],[5,0]];for(let i=0;i<4;i++){for(let room=1;room<=4096;room++){const p=Cargo465.roll(465,room);if(p.rarity===i&&p.art===kinds[i]){window.cargoLab465.items.push({...p,id:'lab-'+i,x:positions[i][0],y:positions[i][1]});break}}}}openCargo(()=>{},true)});</script>""".encode("utf-8")
+lab_game=game.replace(marker,hook+marker)
+(root / 'Component_Lab_4.67.html').write_text(lab.replace('__GAME__',json.dumps(lab_game.decode('utf-8'),ensure_ascii=False).replace('<','\\u003c')),encoding='utf-8')

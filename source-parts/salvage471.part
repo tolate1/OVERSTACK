@@ -1,0 +1,89 @@
+<style id="salvage471-style">
+.cargo467 .crate465 .crateRender471{position:absolute;inset:-8%;width:116%;height:116%;object-fit:contain;filter:drop-shadow(0 3px 4px #0009);pointer-events:none}
+.cargo467 .crate465[data-baked471] .crate467-art{opacity:0}
+.cargo467 .cargoReveal[data-rarity]:not([data-repeat])>svg{animation-delay:.88s}
+.cargo467 .cargoReveal[data-rarity]:not([data-repeat]):before{animation-delay:.78s}
+.cargo467 .cargoReveal[data-locked471="true"]{pointer-events:none}
+.cargo467 .cargoReveal[data-locked471="true"] button{opacity:.5}
+.meta467 .settlementMachine467 .machineRender471{position:absolute;inset:-12% 0;width:100%;height:124%;object-fit:contain;filter:drop-shadow(0 6px 7px #0008)}
+.meta467 .settlementMachine467>svg{opacity:0}
+.meta467 .settlementMachine467 .saleToken466{top:20%;left:39%;width:22%;height:37%}
+#modal[data-screen="evac-scene"] .evacVisual471{position:relative;isolation:isolate;overflow:hidden;flex:1 1 160px;min-height:136px;max-height:360px;border:1px solid #9ba99d44;background:linear-gradient(0deg,#111b1bd9,transparent 60%),var(--evac-world471) center/cover}
+.evacVisual471 img{position:absolute;width:45%;height:65%;object-fit:contain;left:27.5%;top:18%;filter:drop-shadow(0 12px 9px #000a)}
+.evacVisual471:before{content:"";position:absolute;inset:18%;background:radial-gradient(ellipse at 50% 68%,#b9d6b122,transparent 70%);pointer-events:none}
+.evacVisual471 canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.evacVisual471 .evacStatus471{position:absolute;bottom:8px;left:9px;right:9px;display:flex;justify-content:space-between;color:#d4ded4;font:600 10px system-ui;letter-spacing:.07em}
+.evacVisual471[data-launch="true"] img{animation:evacShip471 1.6s cubic-bezier(.55,.05,.8,.35) both}
+@keyframes evacShip471{0%{transform:translateY(0) scale(1)}24%{transform:translateY(-7px) scale(.98)}100%{transform:translate(12px,-100%) scale(.52);opacity:0}}
+.evacLoss471{font:12px/1.4 system-ui;color:#d5c7a7;margin:4px 0}
+@media(prefers-reduced-motion:reduce){.evacVisual471[data-launch="true"] img{animation:none!important}.cargo467 .cargoReveal>svg,.cargo467 .cargoReveal:before{animation:none!important}}
+.saleReceipt471{flex:none;border:1px solid #7f948366;border-radius:3px;background:#182520;color:#d6dfd4;font:12px/1.4 system-ui}
+.saleReceipt471 summary{display:flex;justify-content:space-between;gap:8px;padding:9px;cursor:pointer;list-style:none}
+.saleReceipt471 summary:before{content:'+';font-weight:700;color:#b9c9b1}.saleReceipt471[open] summary:before{content:'−'}
+.saleReceipt471 summary span{flex:1}.saleReceipt471 strong{font-variant-numeric:tabular-nums;color:#e3c99a}
+.receiptLines471{max-height:105px;overflow:auto;border-top:1px solid #7e93834d;padding:5px 9px}
+.receiptLines471 div{display:flex;justify-content:space-between;gap:8px;padding:3px 0}
+.receiptLines471 b{font-variant-numeric:tabular-nums;font-weight:500;color:#e3c99a}
+@media(max-height:650px){.saleReceipt471 summary{padding:5px;font-size:10px}.receiptLines471{max-height:54px}.meta467 .saleStage{min-height:135px}}
+</style>
+<script id="salvage471-script">
+(()=>{
+'use strict';
+const baked=__SALVAGE_ASSETS471__,src=k=>'data:image/png;base64,'+k,frames=baked.crate.map(v=>{const img=new Image();img.src=src(v);return img});
+window.crateFrames474=frames;
+const lootUrls473=Object.fromEntries(Object.keys(baked.bounds).map(k=>{try{const b=Uint8Array.from(atob(baked[k]),c=>c.charCodeAt(0));return [k,URL.createObjectURL(new Blob([b],{type:'image/png'}))]}catch{return [k,src(baked[k])]}}));
+window.lootArt471=(p,kind)=>{
+ if(!baked[kind])return null;
+ let portrait=kind==='rod',turn=(portrait&&p.w>p.h)||(kind==='drive'&&p.h>p.w);
+ // Transparent bounds measured from the actual baked PNGs, with a small safe margin.
+ const bounds=baked.bounds[kind],view=(turn?[256-bounds[1]-bounds[3],bounds[0],bounds[3],bounds[2]]:bounds).join(' ');
+ return '<svg class="loot467-art" data-render471="'+kind+'" data-turn472="'+(turn?'1':'0')+'" viewBox="'+view+'" aria-hidden="true"><g transform="'+(turn?'rotate(90 128 128)':'')+'"><image width="256" height="256" href="'+lootUrls473[kind]+'"/></g></svg>';
+};
+const crateBase=window.crateMotion;
+window.crateMotionOverride467=function(el,initialOpen){
+ const old=crateBase(el,initialOpen),img=document.createElement('img');img.className='crateRender471';img.alt='';el.append(img);el.dataset.baked471='true';
+ let opened=initialOpen,raf=0,index=initialOpen?frames.length-1:0,opening=false;
+ const owner=el.closest('.cargo467');owner?.addEventListener('click',e=>{if(opening&&e.target.closest('#cargoAccept,#cargoReject')){e.preventDefault();e.stopImmediatePropagation()}},true);
+ const set=i=>{index=i;img.src=frames[i].src;el.dataset.frame471=String(i)};
+ set(index);
+ return function(next){
+  old(next);if(next===opened)return;opened=next;cancelAnimationFrame(raf);
+  const panel=el.closest('.cargo467'),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches,end=next?frames.length-1:0,start=index;
+  const lock=locked=>{const card=panel?.querySelector('.cargoReveal');if(!card)return;card.dataset.locked471=String(locked);for(const b of card.querySelectorAll('button'))b.disabled=locked};
+  if(reduced){set(end);lock(false);return}
+  opening=true;lock(true);const at=performance.now();
+  function step(now){if(!el.isConnected)return;const p=Math.min(1,(now-at)/1050),i=Math.round(start+(end-start)*p);if(i!==index)set(i);if(p<1)raf=requestAnimationFrame(step);else{opening=false;lock(false)}}
+  raf=requestAnimationFrame(step);
+ };
+};
+const sale0=saleResult466;saleResult466=function(...a){
+ const r=sale0.apply(this,a),machine=document.querySelector('.settlementMachine467'),panel=document.querySelector('.meta-sale');if(machine){const img=document.createElement('img');img.className='machineRender471';img.alt='';img.src=src(baked.settlement);machine.prepend(img)}
+ const sale=S?.sale466,lines=sale?.manifest471;
+ if(panel&&Array.isArray(lines)&&lines.length&&lines.every(p=>Number.isSafeInteger(p.value)&&p.value>0)&&lines.reduce((n,p)=>n+p.value,0)===sale.amount){
+  const receipt=document.createElement('details');receipt.className='saleReceipt471';const head=document.createElement('summary');const count=document.createElement('span'),amount=document.createElement('strong');
+  count.textContent='Передано · '+lines.length+' шт.';amount.textContent=String(sale.amount)+' кредитов';head.append(count,amount);receipt.append(head);
+  const list=document.createElement('div');list.className='receiptLines471';for(const p of lines){const row=document.createElement('div'),name=document.createElement('span'),value=document.createElement('b');name.textContent=p.name;value.textContent=String(p.value);row.append(name,value);list.append(row)}receipt.append(list);panel.querySelector('.saleLedger')?.before(receipt)
+ }
+ return r
+};
+const evac0=renderEvac;renderEvac=function(...a){
+ const r=evac0.apply(this,a),scene=document.querySelector('.evac-scene'),button=scene?.querySelector('#evac');if(!scene||!button)return r;
+ clearFinale();scene.querySelector('.finale-stage')?.remove();
+ const old=scene.querySelector('.expedition-visual'),visual=document.createElement('div');visual.className='evacVisual471';visual.style.setProperty('--evac-world471','url('+dnaGrounds[biome461()]?.src+')');
+ const ship=document.createElement('img');ship.src=bayArt[S.hero].hangar;ship.alt='';const canvas=document.createElement('canvas'),status=document.createElement('div');status.className='evacStatus471';status.innerHTML='<span>ЭВАКУАЦИЯ</span><span>ГОТОВНОСТЬ</span>';visual.append(ship,canvas,status);if(old)old.replaceWith(visual);else scene.prepend(visual);
+ const loss=document.createElement('p');loss.className='evacLoss471';loss.textContent=value466()>0?'Несданный груз: '+value466()+' кредитов. При завершении экспедиции он не переносится.':'Сохранённые кредиты остаются в гараже.';button.before(loss);
+ const finish=button.onclick,run=S,loop=scene.querySelector('#loop');let started=false;
+ button.onclick=()=>{
+  if(started||S!==run||S.phase!=='evac')return;started=true;
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){finish.call(button);return}
+  button.disabled=true;if(loop)loop.disabled=true;visual.dataset.launch='true';status.lastElementChild.textContent='ЗАПУСК';window.playGameAudio468?.('dash-burst','ui',.75);
+  const g=canvas.getContext('2d'),at=performance.now(),ratio=Math.min(2,devicePixelRatio||1);canvas.width=Math.max(1,Math.round(visual.clientWidth*ratio));canvas.height=Math.max(1,Math.round(visual.clientHeight*ratio));
+  function frame(now){if(!visual.isConnected||S!==run||S.phase!=='evac')return;const t=(now-at)/1000,w=canvas.width,h=canvas.height;g.clearRect(0,0,w,h);const amp=Math.min(1,t*4)*Math.max(0,1-t/1.3),y=h*(.69-.40*t*t);if(t<1.25){const glow=g.createRadialGradient(w*.50,y,2,w*.50,y,h*.28);glow.addColorStop(0,'rgba(186,227,207,'+amp*.38+')');glow.addColorStop(1,'rgba(186,227,207,0)');g.fillStyle=glow;g.fillRect(0,0,w,h);for(let i=0;i<24;i++){const age=(t*1.8+i/24)%1;g.globalAlpha=(1-age)*amp;g.fillStyle='#bce6d3';g.fillRect(w*.5+(i%7-3)*age*6*ratio,y+age*age*70*ratio,2*ratio,(2+age*7)*ratio)}g.globalAlpha=1}
+   if(t<1.6)requestAnimationFrame(frame);else if(S===run&&S.phase==='evac')finish.call(button)}
+  requestAnimationFrame(frame);
+ };
+ return r;
+};
+__test.evac471=()=>{S.phase='evac';S.room=16;renderEvac()};
+})();
+</script>

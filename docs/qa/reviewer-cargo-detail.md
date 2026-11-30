@@ -1,0 +1,5 @@
+# Reviewer response — cargo detail and action evidence
+
+Independent report [7270247590](https://github.com/tolate1/OVERSTACK/pull/1#issuecomment-7270247590) is NOT APPROVED. Prior candidate c658aec completed both browser jobs in run 46363120469; Reviewer had independently verified Firefox full-frame equality only at time of review. No developer rating.
+
+Candidate changes: power supply now has a fan/connector housing rather than a chip-like silhouette; Roman tier markers supplement colored light; compact spent crate; distinct select/held/repack treatment; delayed reveal; trade swipe threshold/cancel logic and single-line action. Existing mechanics and original HUD/backgrounds preserved. QA adds real Playwright touch tap (not touch drag), short mouse swipe/cancel/click tests, timestamps and pre/post holds in existing action videos, audible offline PCM WAV files, marker and spent-state assertions. WAV samples are generated from the existing synth, not recordings of live device mix. Touch drag, complete natural runs, real-device metrics and further trade/sale/arsenal art remain outstanding. New candidate requires fresh CI and independent review. Issue #2 open.

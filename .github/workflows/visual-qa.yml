@@ -22,12 +22,24 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Parse Python build and QA sources
+        run: python -m py_compile assemble.py qa.py syntax_check.py art/*.py
       - name: Verify and assemble original source
         run: python assemble.py
+      - name: Parse candidate and baseline JavaScript
+        run: python syntax_check.py
       - name: Install pinned Playwright
         run: pip install -r requirements.txt
       - name: Install browser and OS dependencies
         run: python -m playwright install --with-deps ${{ matrix.browser }}
+      - name: Provide a real audio output sink for Linux browser tests
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends pulseaudio pulseaudio-utils
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=overstack_ci
+          pactl set-default-sink overstack_ci
+          pactl info
       - name: Run visual and functional regression tests
         run: python qa.py --browser ${{ matrix.browser }}
       - uses: actions/upload-artifact@v4
@@ -45,7 +57,10 @@ jobs:
           path: |
             OVERSTACK.html
             baseline.html
+            Component_Lab_4.67.html
             source-parts/manifest.json
             docs/
+            assets/audio/
+            art/
           if-no-files-found: warn
           retention-days: 30

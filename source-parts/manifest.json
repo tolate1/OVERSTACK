@@ -47,5 +47,65 @@
       "source-parts/018.part",
       "source-parts/024.part"
     ]
+  },
+  "cargo467.patch.html": {
+    "sha256": "07a097bf6224fe5da6748d535ffda41bd05ed0b8bacfd6ef803c471db538a344",
+    "parts": [
+      "source-parts/cargo467.patch.part"
+    ]
+  },
+  "extraction467.scene.html": {
+    "sha256": "71f64376ff94db6d54632b73f15cdf0ccfdd87b13bae2a7371d981ac275c3e5f",
+    "parts": [
+      "source-parts/extraction467.scene.part"
+    ]
+  },
+  "extraction468.polish.html": {
+    "sha256": "11725563bc426bb68697ce217a71b2c36aed929330ea8bdadbd0631b31899f86",
+    "parts": [
+      "source-parts/extraction468.polish.part"
+    ]
+  },
+  "extraction469.redesign.html": {
+    "sha256": "23c3fd675d9a51c58b2aaec79660640b70db665945706924570fc14e4267ec92",
+    "parts": [
+      "source-parts/extraction469.redesign.part"
+    ]
+  },
+  "trade470.html": {
+    "sha256": "3d79bd7fc1ee458a663642de93212d052ccc6938253630f903610a23221918cc",
+    "parts": [
+      "source-parts/trade470.part"
+    ]
+  },
+  "salvage471.html": {
+    "sha256": "72943f677caa416980718da9fdfab5ea4f580d438dd56cfaddad34d452d115ce",
+    "parts": [
+      "source-parts/salvage471.part"
+    ]
+  },
+  "combat472.html": {
+    "sha256": "cc008b81cd7c3efc26317486518b27724b7b59325be21d8fa7a874e5019e4cef",
+    "parts": [
+      "source-parts/combat472.part"
+    ]
+  },
+  "cargo473.controller.js": {
+    "sha256": "f03cbcd20f6b53dc255f54684a4aa8e3e2d8a3025251f9ce655c7047e99740e3",
+    "parts": [
+      "source-parts/cargo473.controller.part"
+    ]
+  },
+  "stability473.html": {
+    "sha256": "506ce12f2cf529f773461c1c93c3de43d52420bb065ad24c81e7fcf2cba42eca",
+    "parts": [
+      "source-parts/stability473.part"
+    ]
+  },
+  "loot474.html": {
+    "sha256": "ecf13662f1c88c8adbe16bef1d852a8d409af149a2aa92442e2f6e27ac82c2a7",
+    "parts": [
+      "source-parts/loot474.part"
+    ]
   }
 }

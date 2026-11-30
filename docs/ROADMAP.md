@@ -39,3 +39,17 @@ Cargo foundation implemented; 10 browser checks passed. Next: crate art, touch a
 
 ## 4.65
 Cargo: bounded repacking fallback, animated relocation, capacity meter. Browser regression 10/10; art not approved. Next: container and item art, tactile audio.
+
+## 4.69 — full-game quality program (single-agent development and self-assessment)
+- P0: finish the current Firefox/WebKit regression gate; resolve failures before visual expansion. Candidate code 1c69e52; no merge. Preserve the baseline HUD and original biome art.
+- P1: establish common geometry/material/texture/light standards from existing ship; art pass on crate, loot catalog, cargo, trader, settlement and garage, including physical construction and phone-scale visual hierarchy. Separate each material and each asset in the benchmark.
+- P1: design distinct in-world trade objective (hold/transfer under pressure) and test fairness, one-use decision, risk and reward. See extraction contract; proposed, not shipped.
+- P1: stage meaningful interactions, emitter-based particles, coherent VFX and sound; compare actual clips and audio, not feature counts. Integrate all states in Component Lab.
+- P1: natural expedition and economy balance across seeds and builds, late combat density, physical mobile performance/touch/audio, persistence and failure injection. Track each of 20 mandatory domains in docs/AAA_BENCHMARK.md. N/A is not a pass; internal evidence-based scores control acceptance. No external reviewer dependency.
+- P2: cinematic evacuation and reward sequence; complete remaining whole-game component matrix, preserving approved combat HUD and original backgrounds.
+
+## Owner workflow decision — single conversation
+One agent implements substantial batches, captures the running game, performs strict whole-game scoring, fixes its own findings and reruns tests before delivering one consolidated report. No separate reviewer or handoff. Maintain 8/10 minimum per mandatory criterion, protected HUD/biome art, and honest N/A for unavailable evidence. Intermediate approval is not needed. Issue #2 remains open; no force push. No merge until the internal quality gate and regressions pass.
+
+## PRIORITY OVERRIDE — roguelike extraction loop
+All unrelated expansion is deferred. Follow [ROGUELIKE_AAA_ROADMAP.md](ROGUELIKE_AAA_ROADMAP.md) in dependency order P0 → R1 world loot → R2 tactile cargo → R3 risk/sale/currency → R4 hangar → R5 integrated benchmark. 4.74 starts R1; no acceptance until each mandatory criterion passes.

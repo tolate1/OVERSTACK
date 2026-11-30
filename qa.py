@@ -1,4 +1,5 @@
-import argparse, base64, json, threading, traceback, time
+import argparse, base64, json, threading, traceback, time, wave
+from PIL import Image, ImageChops
 from pathlib import Path
 from functools import partial
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
@@ -10,7 +11,13 @@ parser.add_argument('--browser', choices=['firefox', 'webkit'], required=True)
 args = parser.parse_args()
 folder = root / 'qa-results' / args.browser
 folder.mkdir(parents=True, exist_ok=True)
-server = ThreadingHTTPServer(('127.0.0.1', 0), partial(SimpleHTTPRequestHandler, directory=str(root)))
+class QAHandler(SimpleHTTPRequestHandler):
+    def end_headers(self):
+        self.send_header('Access-Control-Allow-Origin', '*')
+        self.send_header('Cross-Origin-Resource-Policy', 'cross-origin')
+        super().end_headers()
+
+server = ThreadingHTTPServer(('127.0.0.1', 0), partial(QAHandler, directory=str(root)))
 threading.Thread(target=server.serve_forever, daemon=True).start()
 url = f'http://127.0.0.1:{server.server_port}'
 
@@ -18,14 +25,46 @@ def ready(page, name='OVERSTACK.html'):
     page.goto(url + '/' + name, wait_until='load', timeout=45000)
     page.wait_for_function('window.__test && dnaGrounds.every(i=>i.complete&&i.naturalWidth)&&Object.values(renderedActors).every(i=>i.complete&&i.naturalWidth)', timeout=30000)
     page.evaluate('document.fonts.ready')
+    if name == 'OVERSTACK.html':
+        page.wait_for_function("typeof __test.tradeThreat468==='function'&&typeof __test.startPerf468==='function'&&typeof __test.tradeApproach469==='function'&&typeof __test.transfer470==='function'&&typeof __test.evac471==='function'&&typeof __test.stability473==='function'&&typeof __test.worldLoot474==='function'", timeout=5000)
 
 def shot(page, name):
     page.screenshot(path=str(folder / (name + '.png')), timeout=15000)
+
+def motion_hold(page, size, label, ms=1000):
+    if size != (390,844):
+        return
+    marks = page.evaluate("""label => {window.__qaMarks ??= [];window.__qaMarks.push({label,ms:performance.now()});return window.__qaMarks}""",label)
+    (folder/'motion').mkdir(exist_ok=True)
+    (folder/'motion'/f'{label}.json').write_text(json.dumps(marks,indent=2),encoding='utf-8')
+    page.wait_for_timeout(ms)
 
 def home(page, ctx, size):
     assert page.get_by_role('heading', name='OVERSTACK', exact=True).is_visible()
     page.wait_for_timeout(750)
     shot(page, f'home-{size[0]}')
+    page.wait_for_timeout(1750)
+    shot(page, f'home-settled-{size[0]}')
+    assert_home_bounds(page, size)
+
+def assert_home_bounds(page, size):
+    stage=page.locator('.front-stage')
+    assert stage.count()==1
+    game=page.locator('#game').bounding_box()
+    st=stage.bounding_box()
+    for selector in ('.launch-diorama','.launch-deck','.launch-diorama img'):
+        box=stage.locator(selector).bounding_box()
+        assert box and st and game
+        assert box['x']>=max(0,game['x'],st['x'])-1 and box['x']+box['width']<=min(size[0],game['x']+game['width'],st['x']+st['width'])+1, ('home stage bounds',selector,box,st,game,size)
+
+def home_hulls(page, ctx, size):
+    for hull in page.evaluate('Object.keys(HERO)'):
+        page.evaluate("hull=>{const p=profile();p.selectedHero=hull;write(PROFILE,p);title()}",hull)
+        page.locator('.launch-diorama img').evaluate("img=>img.decode()")
+        assert_home_bounds(page,size)
+        page.wait_for_timeout(250)
+        assert_home_bounds(page,size)
+        shot(page,f'home-hull-{hull}-{size[0]}')
 
 def deterministic_combat(page):
     # Freeze only the render clock inside this synchronous capture. Native browser
@@ -37,8 +76,14 @@ def deterministic_combat(page):
         try {
             __test.reset(461);
             for(let i=0;i<12;i++){t+=1000/60;__test.tick(1);}
-            draw();draw();
-            return cv.toDataURL();
+            draw();draw();hud();
+            const captured=cv.toDataURL();
+            // Hold the exact rendered frame until the screenshot completes.
+            // No pixels/effects are masked; the original draw and HUD ran above.
+            const render=draw,update=hud;
+            draw=()=>{};hud=()=>{};
+            window.__qaReleaseFrame=()=>{draw=render;hud=update;delete window.__qaReleaseFrame};
+            return captured;
         } finally {
             if(original)Object.defineProperty(performance,'now',original);
             else delete performance.now;
@@ -57,37 +102,75 @@ def combat(page, ctx, size):
             (folder/f'{label}-{size[0]}.png').write_bytes(base64.b64decode(data.split(',',1)[1]))
         shot(page, f'combat-{size[0]}')
         shot(base, f'combat-baseline-{size[0]}')
+        # Independently compare full viewport pixels, not PNG file encoding.
+        with Image.open(folder/f'combat-{size[0]}.png') as current, Image.open(folder/f'combat-baseline-{size[0]}.png') as previous:
+            diff = ImageChops.difference(current.convert('RGB'), previous.convert('RGB'))
+            bbox = diff.getbbox()
+            pixels = sum(1 for p in diff.getdata() if p != (0,0,0))
+            diff.save(folder/f'combat-diff-{size[0]}.png')
+            (folder/f'combat-diff-{size[0]}.json').write_text(json.dumps({'pixels':pixels,'bbox':bbox,'canvas_identical':actual==expected},indent=2),encoding='utf-8')
         assert actual == expected, 'Deterministic combat canvas differs from 4.65'
+        assert pixels == 0, f'Full combat frame differs: {pixels} pixels, bbox {bbox}'
         assert not errors, errors
     finally:
+        for p in (page,base):
+            if not p.is_closed():
+                p.evaluate('window.__qaReleaseFrame?.()')
         base.close()
 
 def cargo(page, ctx, size):
     page.evaluate('__test.reset(461);__test.clear();__test.pick();__test.pause()')
     page.click('#cargoAccess')
-    shot(page, 'crate-closed')
+    assert page.locator('.crate467-art').count()==1
+    assert page.locator('.crateRender471').count()==1
+    assert page.locator('.crate465').get_attribute('data-frame471')=='0'
+    assert page.locator('#cargoValue .credit466').count()==1
+    assert page.locator('.crate465').get_attribute('data-motion') == 'closed'
+    closed_pose = page.locator('.crate-lid-real').get_attribute('transform')
+    shot(page, f'crate-closed-{size[0]}')
+    motion_hold(page,size,'crate-before')
     page.click('#cargoOpen')
-    shot(page, 'crate-open-early')
-    page.wait_for_timeout(500)
+    assert page.locator('.crate465.opened').count()==1
+    shot(page, f'crate-open-early-{size[0]}')
+    page.wait_for_function("document.querySelector('.crate465')?.dataset.motion==='open'", timeout=3000)
+    assert page.locator('.crate-lid-real').get_attribute('transform') != closed_pose
+    assert page.locator('.crate465').get_attribute('data-frame471')=='17'
+    assert page.locator('.cargoReveal .revealRarity').is_visible()
     assert page.locator('#cargoAccept').is_visible()
-    shot(page, 'crate-open')
+    assert not page.locator('#cargoTrade466').is_visible()
+    for control in ('#cargoAccept','#cargoReject','#cargoRotate','#cargoDrop'):
+        box = page.locator(control).bounding_box()
+        assert box and box['y'] >= 0 and box['y'] + box['height'] <= size[1] + 1, (control, box, size)
+    shot(page, f'crate-open-{size[0]}')
+    motion_hold(page,size,'crate-opened')
     page.click('#cargoAccept')
+    motion_hold(page,size,'cargo-accepted')
     assert page.evaluate('S.cargo465.items.length') == 1
     assert page.locator('#cargoOpen').is_disabled()
-    page.evaluate("S.cargo465.items=[{...Cargo465.roll(465,1),id:'a',x:0,y:0,w:2,h:2},{...Cargo465.roll(465,2),id:'b',x:2,y:0,w:2,h:2}];openCargo()")
+    assert page.locator('.cargo467.cargo-spent').count()==1
+    page.evaluate("S.cargo465.items=[{...Array.from({length:4096},(_,i)=>Cargo465.roll(465,i+1)).find(p=>p.kind467==='power'),id:'a',x:0,y:0},{...Array.from({length:4096},(_,i)=>Cargo465.roll(465,i+1)).find(p=>p.kind467==='optic'),id:'b',x:2,y:0}];openCargo()")
+    motion_hold(page,size,'repack-before')
     r = page.locator('#cargoGrid').bounding_box()
     page.mouse.move(r['x']+15,r['y']+15)
     page.mouse.down()
     page.mouse.move(r['x']+r['width']/3+15,r['y']+15,steps=8)
+    assert page.locator('#cargoGrid').get_attribute('data-preview') == 'valid'
+    assert page.locator('[data-id="b"]').get_attribute('data-repack') == 'true'
+    shot(page, f'cargo-preview-{size[0]}')
     page.mouse.up()
+    assert page.locator('#cargoGrid').get_attribute('data-preview') is None
     assert page.evaluate("S.cargo465.items.find(p=>p.id==='a').x") == 2
     assert page.evaluate("S.cargo465.items.find(p=>p.id==='b').x") == 0
-    shot(page, 'cargo-repack-early')
-    page.wait_for_timeout(350)
+    shot(page, f'cargo-repack-early-{size[0]}')
+    page.wait_for_function("[...document.querySelectorAll('#cargoGrid .cargoItem')].every(e=>e.getAnimations().every(a=>a.playState!=='running'&&a.playState!=='pending'))",timeout=1500)
     a = page.locator('[data-id="a"]').bounding_box()
     b = page.locator('[data-id="b"]').bounding_box()
     assert a and b and (a['x'] >= b['x'] + b['width'] - 1 or b['x'] >= a['x'] + a['width'] - 1 or a['y'] >= b['y'] + b['height'] - 1 or b['y'] >= a['y'] + a['height'] - 1), 'Loot overlaps after animation'
-    shot(page, 'cargo')
+    shot(page, f'cargo-{size[0]}')
+    motion_hold(page,size,'repack-after')
+    assert page.locator('.cargoInspect .inspectCopy strong').inner_text() != 'Выбери предмет'
+    assert page.locator('.cargoInspect').is_visible()
+    assert page.locator('#cargoRotate').is_enabled()
     page.click('#cargoRotate')
     page.click('#cargoDrop')
     assert page.evaluate('S.cargo465.items.length') == 1
@@ -114,50 +197,981 @@ def cargo_rarity(page, ctx, size):
     assert page.evaluate('new Set(S.cargo465.items.map(p=>p.rarity)).size===4')
     assert page.locator('#cargoGrid .cargoItem').count()==4
     page.wait_for_timeout(500)
-    shot(page,'cargo-four-rarities')
+    assert page.locator('#cargoGrid .loot467-art').count()==4
+    assert sorted(page.locator('#cargoGrid .cargoItem').evaluate_all('(nodes)=>nodes.map(n=>n.dataset.rarity)')) == ['0','1','2','3']
+    assert sorted(page.locator('#cargoGrid .cargoTier').all_text_contents()) == ['I','II','III','IV']
+    assert page.locator('#cargoValue .credit466').count()==1
+    assert page.locator('#cargoRotate').is_disabled()
+    assert page.locator('#cargoDrop').is_disabled()
+    assert page.locator('.crate465.opened').count() == 1
+    assert page.evaluate("document.querySelector('.cargo467').scrollWidth <= document.querySelector('.cargo467').clientWidth + 1")
+    shot(page,f'cargo-four-rarities-{size[0]}')
+
+def finish_trade_fixture(page):
+    # Controlled mechanics fixture: not evidence of a natural expedition.
+    page.evaluate('__test.damageAll()')
+    assert page.evaluate('S.sale466.active&&!S.sale466.done&&meta466().credits===0&&S.cargo465.items.length===1')
+    page.evaluate("S.x=12;S.y=12;__test.tick(60)")
+    assert page.evaluate('__test.transfer470().held===0')
+    page.evaluate("const z=S.sale466.transfer470;S.x=z.x;S.y=z.y;S.inv=99;__test.tick(Math.ceil(z.required*30)+2)")
+    assert page.evaluate('S.sale466.active&&S.sale466.transfer470.wave&&S.enemies.length>0&&meta466().credits===0')
+    page.evaluate('__test.damageAll()')
+    assert page.evaluate('S.sale466.active&&meta466().credits===0')
+    page.evaluate("const z=S.sale466.transfer470;__test.tick(Math.ceil((z.required-z.held)*60)+3)")
+    assert page.evaluate('S.sale466.done&&!S.sale466.active&&meta466().credits===3000')
 
 def trade(page, ctx, size):
     page.evaluate("__test.reset(461);debugMeta466={credits:0,owned:[],receipts:{},equipped:'pulse'};S.phase='exit';S.cargo465={items:[{...Cargo465.roll(465,1),id:'sale-item',value:3000,x:0,y:0}],pending:null,opened:[]};trade466()")
     page.locator('#tradeGo').wait_for()
-    shot(page, 'trade')
-    page.click('#tradeGo')
-    assert page.evaluate('S.sale466.active && S.enemies.length===2')
-    shot(page, 'trade-fight')
-    page.evaluate('__test.damageAll()')
+    assert page.locator('.meta-trade .encounterTag').count()==1
+    assert page.locator('.meta-trade .tradeSummary').count()==1
+    page.locator('.tradeArt466[data-ready="true"]').wait_for()
+    shot(page, f'trade-{size[0]}')
+    motion_hold(page,size,'trade-before')
+    # Exercise the actual horizontal swipe gesture, not only the click fallback.
+    box = page.locator('#tradeGo').bounding_box()
+    page.mouse.move(box['x']+16,box['y']+box['height']/2)
+    page.mouse.down()
+    page.mouse.move(box['x']+min(100,box['width']-8),box['y']+box['height']/2,steps=12)
+    page.mouse.up()
+    page.locator('.tradeApproach469').wait_for(timeout=3000)
+    page.wait_for_timeout(440)
+    shot(page, f'trade-approach-{size[0]}')
+    page.wait_for_function('S.sale466?.active && S.enemies.length===2', timeout=5000)
+    shot(page, f'trade-fight-{size[0]}')
+    assert page.evaluate('!cash466()&&S.sale466.active')
+    page.evaluate('S.x=S.sale466.transfer470.x;S.y=S.sale466.transfer470.y;S.inv=99;__test.tick(90)')
+    shot(page, f'trade-hold-{size[0]}')
+    page.evaluate('S.sale466.transfer470.held=0;S.x=12;S.y=12')
+    motion_hold(page,size,'trade-started')
+    finish_trade_fixture(page)
     page.locator('#saleContinue').wait_for()
     assert page.evaluate('meta466().credits===3000 && S.cargo465.items.length===0 && S.sale466.done')
     assert page.evaluate('cash466()') is False
-    shot(page, 'sale-early')
-    page.wait_for_timeout(750)
-    shot(page, 'sale')
+    assert page.locator('.settlementFx468').count()==1
+    assert page.locator('.machineRender471').count()==1
+    assert page.evaluate('S.sale466.manifest471.length===1&&S.sale466.manifest471[0].value===3000')
+    assert '3000' in page.locator('.saleReceipt471 summary').inner_text()
+    page.locator('.saleReceipt471 summary').click()
+    assert '3000' in page.locator('.receiptLines471').inner_text()
+    page.locator('.saleReceipt471 summary').click()
+    shot(page, f'sale-early-{size[0]}')
+    page.wait_for_function("document.querySelector('.saleAmount')?.dataset.settled==='true' && document.querySelector('.saleAmount').textContent==='+3000'", timeout=4000)
+    assert page.locator('.saleAmount').inner_text()=='+3000'
+    assert page.locator('.saleLedger strong').inner_text().strip()=='3000'
+    shot(page, f'sale-{size[0]}')
+    motion_hold(page,size,'sale-settled')
     page.click('#saleContinue')
     page.evaluate('trade466()')
     assert page.locator('#tradeGo').count() == 0
 
 def garage(page, ctx, size):
     page.evaluate("__test.reset(461);debugMeta466={credits:3000,owned:[],receipts:{},equipped:'pulse'};garage466()")
-    shot(page, 'garage-before')
+    assert page.locator('.meta-garage [data-status="equipped"]').count()==1
+    assert page.locator('.weaponModel466 svg').count()==3
+    assert page.locator('.weaponModel466 .weaponRender470').count()==3
+    page.wait_for_function("Array.from(document.querySelectorAll('.weaponRender470')).every(i=>i.complete&&i.naturalWidth===384)")
+    assert page.locator('[data-weapon466="tesla"]').get_attribute('data-status')=='locked'
+    shot(page, f'garage-before-{size[0]}')
+    motion_hold(page,size,'garage-before')
     assert page.locator('[data-weapon466="tesla"]').is_disabled()
+    page.evaluate("window.__garagePanel471=document.querySelector('.meta-garage')")
     page.click('[data-weapon466="rail"]')
     assert page.evaluate("meta466().credits===500 && meta466().equipped==='rail'")
-    page.click('[data-weapon466="pulse"]')
-    page.click('[data-weapon466="rail"]')
+    assert page.evaluate("window.__garagePanel471===document.querySelector('.meta-garage')")
+    assert page.locator('.weaponFacts471').is_visible()
+    motion_hold(page,size,'garage-purchased')
+    page.locator('[data-weapon466="pulse"]').click()
+    assert page.evaluate("meta466().equipped==='pulse'&&window.__garagePanel471===document.querySelector('.meta-garage')")
+    page.locator('[data-weapon466="rail"]').click()
     assert page.evaluate('meta466().credits===500')
-    shot(page, 'garage')
+    assert page.locator('[data-weapon466="rail"]').get_attribute('data-status')=='equipped'
+    shot(page, f'garage-{size[0]}')
+    motion_hold(page,size,'garage-equipped')
+    page.locator('.weaponBench467 button').click()
+    # Video captures motion at 390; other sizes capture the settled state.
+    page.wait_for_timeout(520 if size==(390,844) else 1300)
+    shot(page,f'garage-weapon-demo-{size[0]}')
+    page.locator('.weaponBench467 button').click()
+    motion_hold(page,size,'garage-preview',ms=800)
+    shot(page,f'garage-preview-{size[0]}')
+
+def lab_cargo(page, ctx, size):
+    page.goto(url + '/Component_Lab_4.67.html', wait_until='load', timeout=45000)
+    frame = page.frame_locator('#frame')
+    frame.locator('.cargo467').wait_for(timeout=30000)
+    page.click('#rarity')
+    frame.locator('#cargoGrid .cargoItem').nth(3).wait_for(timeout=15000)
+    assert frame.locator('.loot467-art').count()==4
+    page.click('#empty')
+    frame.locator('#cargoOpen').wait_for()
+    frame.locator('#cargoOpen').click()
+    frame.locator('#cargoAccept').wait_for()
+    shot(page,'cargo-lab')
+
+def reduced_cargo(page, ctx, size):
+    page.emulate_media(reduced_motion='reduce')
+    page.evaluate('__test.reset(461);__test.clear();__test.pick();__test.pause()')
+    page.click('#cargoAccess')
+    page.click('#cargoOpen')
+    assert page.locator('.crate465').get_attribute('data-motion') == 'open'
+    assert page.locator('.crate465').get_attribute('data-frame471')=='17'
+    assert page.locator('.cargoReveal .revealRarity').is_visible()
+    assert page.evaluate("getComputedStyle(document.querySelector('.cargoReveal>svg')).animationName==='none'")
+    page.click('#cargoAccept')
+    assert page.evaluate('S.cargo465.items.length') == 1
+    shot(page,'cargo-reduced')
+
+def packing_stress(page, ctx, size):
+    stats = page.evaluate("""() => {
+        const assert=(ok,msg)=>{if(!ok)throw new Error(msg)};
+        let random=467;const next=n=>{random=(Math.imul(random,1664525)+1013904223)>>>0;return random%n};
+        const near=[{id:'a',x:0,y:0,w:1,h:1,value:20},{id:'b',x:4,y:3,w:1,h:1,value:90}];
+        const moved=Cargo465.move(near,'a',4,3);
+        assert(moved&&Math.abs(moved.find(p=>p.id==='b').x-4)+Math.abs(moved.find(p=>p.id==='b').y-3)===1,'Neighbour not moved to nearest cell');
+        let success=0,rejected=0,cases=0,maxMs=0;
+        const sizes=[[1,1],[2,1],[1,2],[2,2],[1,4],[4,1]];
+        for(let trial=0;trial<80;trial++){
+            let items=[];
+            for(let i=0;i<18;i++){
+                const [w,h]=sizes[next(sizes.length)],slot=Cargo465.slot(items,w,h);
+                if(slot)items.push({id:'i'+i,...slot,w,h,value:i+1,rarity:i%4});
+            }
+            if(!items.length)continue;
+            for(let attempt=0;attempt<8;attempt++){
+                const p=items[next(items.length)],x=next(6),y=next(5),rotate=next(2)===1;
+                const original=JSON.stringify(items),start=performance.now(),out=Cargo465.move(items,p.id,x,y,rotate);
+                maxMs=Math.max(maxMs,performance.now()-start);cases++;
+                assert(JSON.stringify(items)===original,'Input mutation');
+                if(!out){rejected++;continue}
+                success++;
+                assert(out.length===items.length,'Lost item');
+                assert(new Set(out.map(i=>i.id)).size===items.length,'Duplicate item');
+                for(const item of out){
+                    const before=items.find(i=>i.id===item.id);
+                    assert(before&&before.value===item.value&&before.rarity===item.rarity,'Changed value or rarity');
+                    assert(Cargo465.fits(out.filter(i=>i.id!==item.id),item.x,item.y,item.w,item.h),'Overlap or bounds');
+                    assert(item.id===p.id?item.w===(rotate?p.h:p.w)&&item.h===(rotate?p.w:p.h):item.w===before.w&&item.h===before.h,'Unexpected dimensions');
+                }
+                const fixed=out.find(i=>i.id===p.id);
+                assert(fixed.x===x&&fixed.y===y,'Dragged item not at target');
+                assert(JSON.stringify(Cargo465.move(items,p.id,x,y,rotate))===JSON.stringify(out),'Non-deterministic packing');
+                items=out;
+            }
+        }
+        assert(cases===640&&success>0&&rejected>0,'Incomplete test coverage');
+        return {cases,success,rejected,maxMs};
+    }""")
+    (folder/'packing-stress.json').write_text(json.dumps(stats,indent=2),encoding='utf-8')
+
+def cargo_cancel(page, ctx, size):
+    page.evaluate("""() => {
+        __test.reset(461);S.phase='exit';
+        S.cargo465={items:[{...Array.from({length:4096},(_,i)=>Cargo465.roll(465,i+1)).find(p=>p.kind467==='power'),id:'a',x:0,y:0},{...Array.from({length:4096},(_,i)=>Cargo465.roll(465,i+1)).find(p=>p.kind467==='optic'),id:'b',x:2,y:0}],pending:null,opened:[S.room]};
+        openCargo();
+    }""")
+    before=page.evaluate('JSON.stringify(S.cargo465.items)')
+    page.locator('#cargoGrid').evaluate("el=>el.addEventListener('pointerdown',e=>{window.qaPointer473=e.pointerId},{capture:true,once:true})")
+    r=page.locator('#cargoGrid').bounding_box()
+    page.mouse.move(r['x']+15,r['y']+15)
+    page.mouse.down()
+    page.mouse.move(r['x']+r['width']/3+15,r['y']+15,steps=6)
+    assert page.locator('#cargoGrid').get_attribute('data-preview')=='valid'
+    pointer_id=page.evaluate('window.qaPointer473')
+    assert isinstance(pointer_id,int)
+    page.locator('#cargoGrid').dispatch_event('pointercancel',{'pointerId':pointer_id,'isPrimary':True})
+    page.mouse.up()
+    assert page.evaluate('JSON.stringify(S.cargo465.items)')==before
+    assert page.locator('#cargoGrid').get_attribute('data-preview') is None
+    assert page.locator('#cargoGrid .held').count()==0
+    assert page.locator('#cargoGrid [data-repack]').count()==0
+    shot(page,'cargo-cancel')
+
+def cargo_audio(page, ctx, size):
+    stats = page.evaluate('window.__test.cargoAudio467()')
+    assert len(stats)==14
+    (folder/'audio').mkdir(exist_ok=True)
+    for name, value in stats.items():
+        pcm=base64.b64decode(value.pop('pcm16'))
+        with wave.open(str(folder/'audio'/f'{name}.wav'),'wb') as out:
+            out.setnchannels(1)
+            out.setsampwidth(2)
+            out.setframerate(value['sampleRate'])
+            out.writeframes(pcm)
+        assert 0.001 < value['peak'] < 0.25, (name,value)
+        assert value['rms'] > 0.0001, (name,value)
+        assert value['tail'] < 0.0001, (name,value)
+        assert 0 < value['duration'] < 0.8, (name,value)
+    assert stats['accept-0']['weighted'] != stats['accept-3']['weighted']
+    assert len(set(round(v['weighted'],5) for v in stats.values()))==14
+    assert len({round(stats[f'reveal-{t}']['duration'],3) for t in range(4)})==4
+    (folder/'cargo-audio.json').write_text(json.dumps(stats,indent=2),encoding='utf-8')
+
+def trade_gestures(page, ctx, size):
+    setup="__test.reset(461);S.phase='exit';S.cargo465={items:[{...Cargo465.roll(465,1),id:'sale-item',value:3000,x:0,y:0}],pending:null,opened:[]};trade466()"
+    page.evaluate(setup)
+    box=page.locator('#tradeGo').bounding_box()
+    x,y=box['x']+16,box['y']+box['height']/2
+    page.mouse.move(x,y);page.mouse.down();page.mouse.move(x+24,y,steps=4);page.mouse.up()
+    assert page.evaluate('!S.sale466')
+    page.mouse.move(x,y);page.mouse.down();page.mouse.move(x+60,y,steps=6)
+    page.locator('#tradeGo').dispatch_event('pointercancel',{'pointerId':1})
+    page.mouse.up()
+    assert page.evaluate('!S.sale466')
+    page.click('#tradeGo')
+    page.wait_for_function('S.sale466?.active', timeout=5000)
+    assert page.evaluate('S.sale466.active')
+
+def trade_touch_tap(page, ctx, size):
+    page.evaluate("__test.reset(461);S.phase='exit';S.cargo465={items:[{...Cargo465.roll(465,1),id:'sale-item',value:3000,x:0,y:0}],pending:null,opened:[]};trade466();window.__touchSeen=false;document.querySelector('#tradeGo').addEventListener('pointerdown',e=>{window.__touchSeen=e.pointerType==='touch'})")
+    box=page.locator('#tradeGo').bounding_box()
+    page.touchscreen.tap(box['x']+box['width']/2,box['y']+box['height']/2)
+    page.wait_for_function('S.sale466?.active',timeout=5000)
+    assert page.evaluate('window.__touchSeen&&S.sale466.active')
+
+def catalog_identity(page, ctx, size):
+    result=page.evaluate("""() => {
+        const types=new Map();
+        for(let i=1;i<=4096;i++){const p=Cargo465.roll(465,i);types.set(p.kind467,p)}
+        const expected=['microchip','power','drive','bearing','optic','rod'];
+        if(expected.some(k=>!types.has(k)))throw Error('Missing catalog type');
+        for(const [kind,p] of types){
+            const legacy={...p};delete legacy.kind467;
+            if(__test.cargoKind467(legacy)!==kind)throw Error('Legacy identity');
+            const repricedLegacy={...legacy,value:legacy.value+987};
+            if(__test.cargoKind467(repricedLegacy)!==kind)throw Error('Legacy repricing changed identity');
+            const changed={...p,name:'Translated',value:p.value+987,w:p.h,h:p.w};
+            if(__test.cargoKind467(changed)!==kind)throw Error('Rotation/locale changed identity');
+        }
+        __test.reset(461);S.phase='exit';
+        const items=[];for(const k of ['rod','optic','power','drive','bearing','microchip']){const p=types.get(k),slot=Cargo465.slot(items,p.w,p.h);if(!slot)throw Error('Missing space in catalog presentation');items.push({...p,...slot,id:p.kind467})}
+        S.cargo465={items,pending:null,opened:[S.room]};openCargo();
+        return Array.from(types.keys());
+    }""")
+    assert len(result)==6
+    assert page.locator('#cargoGrid [data-kind]').count()==6
+    assert page.locator('#cargoGrid [data-render471]').count()==6
+    assert len(set(page.locator('#cargoGrid [data-render471]').evaluate_all('(nodes)=>nodes.map(n=>n.dataset.render471)')))==6
+    shot(page,'cargo-catalog-all')
+    page.locator('[data-kind="power"]').click()
+    assert page.locator('.cargoInspect').is_visible()
+
+
+def pickup_fragmentation(page, ctx, size):
+    page.evaluate("""() => {
+        const types=new Map();
+        for(let i=1;i<=4096;i++){const p=Cargo465.roll(465,i);types.set(p.kind467,p)}
+        const items=[];
+        for(const k of ['microchip','bearing','optic','power','drive']){
+            const p=types.get(k),slot=Cargo465.slot(items,p.w,p.h);
+            if(!slot)throw Error('Invalid fragmentation fixture');
+            items.push({...p,...slot,id:k});
+        }
+        const rod={...types.get('rod'),id:'rod'};
+        if(Cargo465.slot(items,rod.w,rod.h))throw Error('Expected vertical fragmentation');
+        const original=JSON.stringify(items),packed=Cargo465.pickup467(items,rod);
+        if(!packed||packed.length!==6||JSON.stringify(items)!==original)throw Error('Pickup mutation or lost item');
+        const placed=packed.find(p=>p.id==='rod');
+        if(placed.w!==4||placed.h!==1||placed.x!==0||placed.y!==2)throw Error('Expected horizontal free slot');
+        for(const q of packed)if(!Cargo465.fits(packed.filter(p=>p.id!==q.id),q.x,q.y,q.w,q.h))throw Error('Invalid packing');
+        __test.reset(461);S.phase='exit';S.cargo465={items,pending:rod,opened:[S.room]};openCargo();
+    }""")
+    motion_hold(page,size,'pickup-rotation-before')
+    page.click('#cargoAccept')
+    motion_hold(page,size,'pickup-rotation-after')
+    assert page.evaluate("S.cargo465.pending===null && S.cargo465.items.length===6 && S.cargo465.items.find(p=>p.id==='rod').w===4")
+    rod=page.locator('[data-id="rod"] .loot467-art')
+    assert rod.get_attribute('data-turn472')=='1'
+    _,_,rw,rh=map(float,rod.get_attribute('viewBox').split())
+    assert rw>rh*2
+    shot(page,'cargo-rotated-pickup')
+    page.evaluate("""() => {
+        const items=Array.from({length:30},(_,i)=>({id:'full-'+i,x:i%6,y:Math.floor(i/6),w:1,h:1,art:'chip',kind467:'microchip',name:'Микросхема',rarity:0,value:45}));
+        const pending={...Cargo465.roll(465,1),id:'overflow'};
+        S.cargo465={items,pending,opened:[S.room]};openCargo();
+    }""")
+    page.click('#cargoAccept')
+    assert page.evaluate("S.cargo465.pending.id==='overflow' && S.cargo465.items.length===30 && new Set(S.cargo465.items.map(p=>p.id)).size===30")
+    assert 'Нет места' in page.locator('#cargoStatus').inner_text()
+    shot(page,'cargo-overflow-preserved')
+
+def sale_navigation(page, ctx, size):
+    setup="__test.reset(461);debugMeta466={credits:0,owned:[],receipts:{},equipped:'pulse'};S.phase='exit';S.cargo465={items:[{...Cargo465.roll(465,1),id:'sale-item',value:3000,x:0,y:0}],pending:null,opened:[]};trade466()"
+    for reduced in (True,False):
+        page.emulate_media(reduced_motion='reduce' if reduced else 'no-preference')
+        page.evaluate(setup)
+        page.click('#tradeGo')
+        page.wait_for_function('S.sale466?.active', timeout=5000)
+        finish_trade_fixture(page)
+        page.locator('#saleContinue').wait_for()
+        assert page.evaluate('meta466().credits===3000 && S.sale466.done && !cash466()')
+        if reduced:
+            assert page.locator('.saleAmount').inner_text()=='+3000'
+            assert page.locator('.saleAmount').get_attribute('data-settled')=='true'
+        page.click('#saleContinue')
+        assert page.evaluate('meta466().credits===3000 && !cash466()')
+        page.evaluate('garage466()')
+        assert '3000' in page.locator('.meta-garage header strong').inner_text()
+
+
+def pickup_rearrange(page, ctx, size):
+    page.evaluate("""() => {
+        const assert=(ok,msg)=>{if(!ok)throw Error(msg)};
+        const items=Array.from({length:6},(_,i)=>({id:'i'+i,x:1+2*(i%3),y:i<3?1:3,w:1,h:1,art:'chip',kind467:'microchip',name:'Микросхема',rarity:0,value:45+i}));
+        const pending={...Cargo465.roll(465,1),id:'large',w:2,h:2,art:'optic',kind467:'optic',name:'Оптический блок',rarity:2,value:620};
+        assert(!Cargo465.slot(items,2,2),'Fixture not fragmented');
+        let oracle=false;for(const q of items)for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+            const rest=items.filter(i=>i.id!==q.id),x=q.x+dx,y=q.y+dy;
+            if(Cargo465.fits(rest,x,y,q.w,q.h)&&Cargo465.slot([...rest,{...q,x,y}],2,2))oracle=true;
+        }
+        assert(oracle,'No one-step oracle solution');
+        const before=JSON.stringify(items),plan=Cargo465.pickup467(items,pending);
+        assert(plan&&plan.length===7&&Cargo465.pickupStats467.mode==='repacked','No rearrangement');
+        const cost=plan.filter(q=>q.id!==pending.id).reduce((n,q)=>{const prev=items.find(i=>i.id===q.id);return n+Math.abs(q.x-prev.x)+Math.abs(q.y-prev.y)},0);
+        assert(cost===1&&JSON.stringify(items)===before,'Nonminimal or mutated');
+        assert(plan.every(q=>Cargo465.fits(plan.filter(i=>i.id!==q.id),q.x,q.y,q.w,q.h)),'Overlap');
+        assert(Cargo465.pickup467(plan,pending)===null,'Duplicate accepted');
+        __test.reset(461);S.phase='exit';S.cargo465={items,pending,opened:[S.room]};openCargo();
+    }""")
+    assert 'Сдвиг предметов: 1' in page.locator('.pickupHint467').inner_text()
+    assert page.locator('.pickupMoveGhost468').count() >= 1
+    shot(page,f'pickup-plan-{size[0]}')
+    motion_hold(page,size,'pickup-rearrange-before')
+    page.click('#cargoAccept')
+    assert page.evaluate('S.cargo465.items.length===7 && S.cargo465.pending===null && S.cargo465.items.reduce((a,b)=>a+b.value,0)===905')
+    page.wait_for_function('window.__osMotion468.lastMoves>=1',timeout=2000)
+    shot(page,f'pickup-rearrange-early-{size[0]}')
+    motion_hold(page,size,'pickup-rearrange-after')
+    shot(page,f'pickup-rearrange-{size[0]}')
+
+def pickup_budget(page, ctx, size):
+    stats=page.evaluate("""() => {
+        let seed=217;const rnd=n=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return (seed>>>8)%n};
+        const sizes=[[1,1],[2,1],[1,2],[2,2],[1,4],[4,1]],times=[],probes=[],modes={};
+        for(let t=0;t<100;t++){
+            let items=[];for(let i=0;i<22;i++){let [w,h]=sizes[rnd(sizes.length)],spots=[];for(let y=0;y<5;y++)for(let x=0;x<6;x++)if(Cargo465.fits(items,x,y,w,h))spots.push({x,y});if(spots.length)items.push({id:'i'+i,w,h,...spots[rnd(spots.length)],value:i+1,rarity:i%4});}
+            if(t%2===0)items=items.filter((q,i)=>i%4!==0);
+            let [w,h]=sizes[rnd(sizes.length)],p={id:'new'+t,w,h,value:100,rarity:2},before=JSON.stringify(items),out=Cargo465.pickup467(items,p),s=Cargo465.pickupStats467;
+            times.push(s.ms);probes.push(s.probes);modes[s.mode]=(modes[s.mode]||0)+1;
+            if(s.probes>__test.pickupBudget467||JSON.stringify(items)!==before)throw Error('Budget or mutation');
+            if(out){if(out.length!==items.length+1||new Set(out.map(q=>q.id)).size!==out.length||out.some(q=>!Cargo465.fits(out.filter(i=>i.id!==q.id),q.x,q.y,q.w,q.h)))throw Error('Invalid packing');for(const q of items){const v=out.find(i=>i.id===q.id);if(!v||v.value!==q.value||v.rarity!==q.rarity||v.w!==q.w||v.h!==q.h)throw Error('Changed item');}}
+        }
+        times.sort((a,b)=>a-b);return {cases:100,p50:times[49],p95:times[94],max:times[99],maxProbes:Math.max(...probes),modes};
+    }""")
+    (folder/'pickup-budget.json').write_text(json.dumps(stats,indent=2),encoding='utf-8')
+    assert stats['cases']==100
+
+def pickup_overflow_retry(page, ctx, size):
+    page.evaluate("""() => {
+        __test.reset(461);S.phase='exit';
+        const items=Array.from({length:30},(_,i)=>({id:'full-'+i,x:i%6,y:Math.floor(i/6),w:1,h:1,art:'chip',kind467:'microchip',name:'Микросхема',rarity:0,value:45}));
+        S.cargo465={items,pending:{...Cargo465.roll(465,1),id:'retry',w:1,h:1},opened:[S.room]};__test.debugOff();save();openCargo();
+    }""")
+    for selector in ('#cargoAccept','#cargoReject','#cargoRotate','#cargoDrop'):
+        box=page.locator(selector).bounding_box()
+        assert box and box['y']>=0 and box['y']+box['height']<=size[1]+1, (selector,box,size)
+    page.click('#cargoAccept')
+    assert page.evaluate('S.cargo465.pending.id==="retry" && S.cargo465.items.length===30')
+    shot(page,f'overflow-full-{size[0]}')
+    page.reload(wait_until='load')
+    page.wait_for_function('window.__test')
+    page.evaluate('restore();openCargo()')
+    assert page.evaluate('!debug && S.cargo465.pending.id==="retry" && S.cargo465.items.length===30')
+    page.locator('[data-id="full-0"]').click()
+    page.click('#cargoDrop')
+    page.click('#cargoAccept')
+    assert page.evaluate('S.cargo465.items.length===30 && S.cargo465.pending===null')
+    shot(page,f'overflow-retry-{size[0]}')
+
+def sale_persistence(page, ctx, size):
+    # Normal reload: the sale is already committed and must stay done/inactive.
+    page.evaluate("""() => {
+        __test.reset(46801);S.phase='exit';S.cargo465={items:[{...Cargo465.roll(465,1),id:'qa-normal-sale',value:3000,x:0,y:0}],pending:null,opened:[]};
+        S.sale466={id:'qa-normal-sale',amount:3000,active:true,done:false};__test.debugOff();
+        localStorage.setItem('overstack.meta466',JSON.stringify({credits:0,owned:[],receipts:{},equipped:'pulse'}));save();
+        if(!cash466()||meta466().credits!==3000||S.cargo465.items.length!==0||!S.sale466.done||S.sale466.active)throw Error('Normal sale commit failed');
+        save(); // Persist the completed in-memory sale state before ordinary reload.
+    }""")
+    page.reload(wait_until='load');page.wait_for_function('window.__test')
+    assert page.evaluate("""() => {const run=read(STORE),meta=read('overstack.meta466');return meta.credits===3000&&meta.receipts['qa-normal-sale']===3000&&run.state.sale466.done===true&&run.state.sale466.active===false&&run.state.cargo465.items.length===0&&run.state.sale466.manifest471[0].value===3000}""")
+    page.evaluate('restore()')
+    assert page.evaluate('meta466().credits===3000&&S.sale466.done&&!S.sale466.active&&S.cargo465.items.length===0&&!cash466()')
+
+    # Interrupted commit: metadata receipt exists but persisted expedition still has active sale + cargo.
+    page.evaluate("""() => {
+        __test.reset(46802);S.phase='exit';S.cargo465={items:[{...Cargo465.roll(465,1),id:'qa-crash-sale',value:3000,x:0,y:0}],pending:null,opened:[]};
+        S.sale466={id:'qa-crash-sale',amount:3000,active:true,done:false};__test.debugOff();save();
+        localStorage.setItem('overstack.meta466',JSON.stringify({credits:3000,owned:[],receipts:{'qa-crash-sale':3000},equipped:'pulse'}));
+        const stale=read(STORE).state;if(!stale.sale466.active||stale.sale466.done||stale.cargo465.items.length!==1)throw Error('Crash-window fixture not stale');
+    }""")
+    page.reload(wait_until='load');page.wait_for_function('window.__test');page.evaluate('restore()')
+    assert page.evaluate('cash466()===true&&cash466()===false&&meta466().credits===3000&&S.sale466.done&&!S.sale466.active&&S.cargo465.items.length===0')
+    assert page.evaluate('S.sale466.manifest471.length===1&&S.sale466.manifest471[0].value===3000')
+    page.evaluate('save()');page.reload(wait_until='load');page.wait_for_function('window.__test');page.evaluate('restore()')
+    assert page.evaluate('meta466().credits===3000&&S.sale466.done&&!S.sale466.active&&!cash466()')
+
+    # A failed metadata write or a mismatched receipt cannot consume the cargo.
+    page.evaluate("""() => {
+        __test.reset(46803);S.phase='exit';S.cargo465={items:[{...Cargo465.roll(465,1),id:'qa-write-failure',value:3000,x:0,y:0}],pending:null,opened:[]};
+        S.sale466={id:'qa-write-failure',amount:3000,active:true,done:false};__test.debugOff();localStorage.setItem('overstack.meta466',JSON.stringify({credits:0,owned:[],receipts:{},equipped:'pulse'}));save();
+        const original=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k==='overstack.meta466')throw new DOMException('Quota test','QuotaExceededError');return original.call(this,k,v)};
+        const result=cash466();Storage.prototype.setItem=original;
+        if(result||S.cargo465.items.length!==1||!S.sale466.active||S.sale466.done||meta466().credits!==0)throw Error('Write failure consumed sale');
+        S.sale466.id='qa-invalid-receipt';localStorage.setItem('overstack.meta466',JSON.stringify({credits:0,owned:[],receipts:{'qa-invalid-receipt':2500},equipped:'pulse'}));
+        if(cash466()||S.cargo465.items.length!==1||!S.sale466.active)throw Error('Mismatched receipt consumed sale');
+        localStorage.setItem('overstack.meta466',JSON.stringify({credits:0,owned:[],receipts:{},equipped:'pulse'}));
+    }""")
+    assert page.evaluate('cash466()===true&&meta466().credits===3000&&S.cargo465.items.length===0&&S.sale466.done')
+    page.evaluate('save()')
+    page.evaluate('garage466()');page.click('[data-weapon466="rail"]');page.reload(wait_until='load');page.wait_for_function('window.__test')
+    assert page.evaluate('meta466().credits===500&&meta466().equipped==="rail"')
+    page.evaluate('restore();S.cargo465={items:[{...Cargo465.roll(465,1),id:"unsold",x:0,y:0}],pending:null,opened:[]};end(false)')
+    assert page.evaluate('read(STORE)===null&&meta466().credits===500')
+    shot(page,'persistence-defeat')
+
+def trade_scaling(page, ctx, size):
+    result=page.evaluate("""() => {__test.reset(46810);S.phase='exit';S.room=1;S.bag={};const early=__test.tradeThreat468();S.room=16;const late=__test.tradeThreat468();S.bag={focus:20,surge:20,lance:20,rocket:20,storm:20,needle:20,shell:20,damper:20,reflect:20,medic:20,patch:20};const powered=__test.tradeThreat468();S.cargo465={items:[{...Cargo465.roll(465,1),id:'low-value',value:1,x:0,y:0}],pending:null,opened:[]};const lowCargo=__test.tradeThreat468();S.cargo465.items[0].value=999999;const highCargo=__test.tradeThreat468();return {early,late,powered,lowCargo,highCargo}}""")
+    assert result['late']['count']>result['early']['count'] and result['late']['hpScale']>result['early']['hpScale']
+    assert result['powered']['power']>result['late']['power'] and result['lowCargo']['power']==result['highCargo']['power']
+    page.evaluate("""() => {S.phase='exit';S.room=16;S.cargo465={items:[{...Cargo465.roll(465,1),id:'trade-scale',value:3000,x:0,y:0}],pending:null,opened:[]};trade466()}""")
+    page.click('#tradeGo');page.wait_for_function('S.sale466?.active',timeout=5000)
+    assert page.evaluate("S.encounter.id==='trade466'&&S.enemies.length===S.encounter.total&&S.encounter.total===5")
+    shot(page,'trade-scaled-late-sector')
+
+def trade_vfx_capture(page, ctx, size):
+    page.evaluate("""() => {__test.reset(46811);__test.debugOff();S.phase='exit';S.room=12;S.cargo465={items:[{...Cargo465.roll(465,1),id:'vfx-trade',value:3000,x:0,y:0}],pending:null,opened:[]};trade466()}""")
+    page.locator('.tradeMotion468').wait_for();shot(page,'trade-preview-animation');page.click('#tradeGo')
+    page.wait_for_function('S.sale466?.active',timeout=5000)
+    assert page.evaluate("S.encounter.id==='trade466'&&S.enemies.length>=4")
+    page.keyboard.down('d');page.wait_for_timeout(700);page.keyboard.up('d');page.keyboard.down('s');page.wait_for_timeout(650);page.keyboard.up('s');page.keyboard.press('Space');page.wait_for_timeout(2800)
+    shot(page,'trade-combat-lighting');assert page.evaluate("S.time>0&&S.encounter.id==='trade466'")
+
+def natural_combat_capture(page, ctx, size):
+    page.evaluate('__test.reset(46812);__test.debugOff()')
+    page.keyboard.down('d');page.wait_for_timeout(850);page.keyboard.up('d');page.keyboard.down('s');page.wait_for_timeout(700);page.keyboard.up('s');page.keyboard.down('a');page.wait_for_timeout(650);page.keyboard.up('a');page.keyboard.press('Space');page.wait_for_timeout(5200)
+    state=page.evaluate('__test.state()');assert state['time']>=4.5 or state['phase']=='dead'
+    shot(page,'natural-combat-seeded')
+
+def audio_live(page, ctx, size):
+    page.click('#settings');page.locator('#frontSound').wait_for();
+    if not page.evaluate('sound'): page.click('#frontSound')
+    assert page.evaluate('sound===true');page.locator('.sound-mix468').wait_for()
+    page.locator('[data-mix468="combat"]').fill('76');page.locator('[data-mix468="music"]').fill('18');page.locator('[data-mix468="ambience"]').fill('14');page.locator('[data-mix468="combat"]').dispatch_event('change')
+    assert page.evaluate("profile().audioMix468.combat===76&&profile().audioMix468.music===18")
+    support=page.evaluate('__test.startAudioCapture468()')
+    before=page.evaluate('__test.audioState468().played')
+    page.locator('#audioDemo470').click()
+    samples=[]
+    for _ in range(55):
+        page.wait_for_timeout(100)
+        samples.append(page.evaluate('__test.audioSample470()'))
+    data=page.evaluate('__test.stopAudioCapture468()') if support.get('supported') else {'supported':False}
+    (folder/'audio').mkdir(exist_ok=True)
+    if data.get('supported'):
+        ext='webm' if 'webm' in data['mime'] else 'ogg' if 'ogg' in data['mime'] else 'm4a'
+        (folder/'audio'/('live-browser-demo.'+ext)).write_bytes(base64.b64decode(data['base64']))
+    state=page.evaluate('__test.audioState468()')
+    peak=max(v['peak'] for v in samples);rms=max(v['rms'] for v in samples)
+    report={'mime':data.get('mime'),'bytes':data.get('bytes',0),'mix':state,'supported':data.get('supported',False),'peak':peak,'rms':rms,'played_delta':state['played']-before}
+    (folder/'audio'/'live-browser-demo.json').write_text(json.dumps(report,indent=2),encoding='utf-8')
+    assert state['context']=='running',report
+    assert state['played']-before>=6,report
+    assert peak>.02 and rms>.002,report
+
+
+def performance_probe(page, ctx, size):
+    page.evaluate('__test.reset(46813);__test.debugOff();__test.startPerf468()');page.keyboard.down('d');page.wait_for_timeout(1100);page.keyboard.up('d')
+    stress=page.evaluate("""() => {const shapes=[[1,1],[2,1],[1,2],[2,2],[1,4],[4,1]],times=[];let seed=46813;const rnd=n=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed%n};for(let trial=0;trial<80;trial++){const items=[];for(let i=0;i<22;i++){const [w,h]=shapes[rnd(shapes.length)],slots=[];for(let y=0;y<5;y++)for(let x=0;x<6;x++)if(Cargo465.fits(items,x,y,w,h))slots.push({x,y});if(slots.length)items.push({id:'p'+trial+'-'+i,w,h,...slots[rnd(slots.length)],value:i+1})}const p={id:'stress-'+trial,w:2,h:2,value:900},start=performance.now(),out=Cargo465.pickup467(items,p);times.push(performance.now()-start);if(out&&out.some(q=>!Cargo465.fits(out.filter(v=>v.id!==q.id),q.x,q.y,q.w,q.h)))throw Error('packing overlap')}times.sort((a,b)=>a-b);return {cases:times.length,p95:+times[Math.floor(times.length*.95)].toFixed(2),max:+Math.max(...times).toFixed(2)}}""")
+    page.wait_for_timeout(1800);perf=page.evaluate('__test.stopPerf468()');(folder/'performance').mkdir(exist_ok=True)
+    (folder/'performance'/'ci-desktop-probe.json').write_text(json.dumps({'environment':'GitHub Actions desktop browser; not physical phone','frames':perf,'packing':stress},indent=2),encoding='utf-8')
+    assert perf['frames']>30 and stress['cases']==80
+
+def trade_transfer_restore(page, ctx, size):
+    page.emulate_media(reduced_motion='reduce')
+    page.evaluate("""() => {__test.reset(47001);__test.debugOff();S.phase='exit';S.cargo465={items:[{...Cargo465.roll(465,1),id:'recovery-cargo',value:3000,x:0,y:0}],pending:null,opened:[]};trade466()}""")
+    page.click('#tradeGo')
+    page.wait_for_function('S.sale466?.active',timeout=5000)
+    page.evaluate("S.x=S.sale466.transfer470.x;S.y=S.sale466.transfer470.y;__test.tick(90);save();pause()")
+    before=page.evaluate('S.sale466.transfer470.held')
+    assert 0<before<6
+    page.reload(wait_until='load');page.wait_for_function('window.__test');page.evaluate('restore()')
+    assert page.evaluate('S.sale466.active&&!S.sale466.done&&S.cargo465.items.length===1&&meta466().credits===0')
+    assert abs(page.evaluate('S.sale466.transfer470.held')-before)<0.15
+    shot(page,'trade-transfer-restored')
+
+def evacuation_471(page, ctx, size):
+    for reduced in (True,False):
+        page.emulate_media(reduced_motion='reduce' if reduced else 'no-preference')
+        page.evaluate("__test.reset(471);debugMeta466={credits:700,owned:[],receipts:{},equipped:'pulse'};S.cargo465={items:[{...Cargo465.roll(465,1),id:'evac-salvage',x:0,y:0,value:3000}],pending:null,opened:[]};__test.evac471()")
+        assert page.locator('.evacVisual471 img').is_visible()
+        assert '3000' in page.locator('.evacLoss471').inner_text()
+        shot(page,f'evac-ready-{size[0]}-{reduced}')
+        page.click('#evac')
+        if not reduced:
+            page.wait_for_timeout(400)
+            assert page.evaluate("S.phase==='evac'")
+            shot(page,f'evac-launch-{size[0]}')
+        page.locator('.debrief-scene.success-run').wait_for(timeout=5000)
+        assert page.evaluate("S.phase==='dead'&&meta466().credits===700")
+        shot(page,f'evac-result-{size[0]}-{reduced}')
+
+def weapon_vfx_472(page, ctx, size):
+    for weapon in ('rail','tesla'):
+        page.evaluate("""weapon=>{__test.reset(472);S.weapon466=weapon;S.enemies=[];if(S.encounter)S.encounter.reserve=[];__test.spawn('ram',S.x+95,S.y-20);__test.spawn('mortar',S.x+80,S.y+30);S.weaponNext466=0;__test.tick(3);draw()}""",weapon)
+        stats=page.evaluate('__test.vfx472()')
+        assert stats['emitted']>=1 and 0<stats['live']<=stats['limit']
+        shot(page,'weapon-vfx-'+weapon)
+        page.evaluate('__test.tick(90);draw()')
+        assert page.evaluate('__test.vfx472().live<=48')
+
+def expedition_policy_472(page, ctx, size):
+    # Accelerated AI pilot, not a natural human session. No health grants, forced kills or teleports.
+    page.emulate_media(reduced_motion='reduce')
+    results=[]
+    for seed_value in (47201,47202,47203):
+        page.evaluate("seed=>{debugMeta466={credits:0,owned:[],receipts:{},equipped:'pulse'};__test.reset(seed)}",seed_value)
+        history=[];last_room=0;cargo_opened=0
+        for _ in range(220):
+            state=page.evaluate("()=>({phase:S.phase,room:S.room,hp:S.hp,max:S.max,time:S.time,kills:S.kills,coins:S.coins,offered:S.offered,trade:!!S.sale466,credits:meta466().credits})")
+            if state['room']!=last_room:
+                history.append(state);last_room=state['room']
+            if state['phase']=='dead':break
+            if state['phase']=='active':
+                page.evaluate("""()=>{for(let i=0;i<120&&S.phase==='active';i++){
+                 if(i%12===0){let nearest=S.enemies.filter(e=>e.hp>0).sort((a,b)=>dist(a,S)-dist(b,S))[0];let dx=0,dy=0;
+                 if(S.encounter?.id==='trade466'&&S.sale466?.transfer470&&!S.sale466.transfer470.complete){const z=S.sale466.transfer470;dx=z.x-S.x;dy=z.y-S.y;if(Math.hypot(dx,dy)<15)dx=dy=0}
+                 else if(nearest){let x=nearest.x-S.x,y=nearest.y-S.y,l=Math.hypot(x,y)||1;let radial=l<90?-1:l>145?1:0;dx=x/l*radial-y/l*.7;dy=y/l*radial+x/l*.7;if(S.x<45)dx+=1;if(S.x>W-45)dx-=1;if(S.y<45)dy+=1;if(S.y>H-45)dy-=1}
+                 keys.clear();if(dx>.18)keys.add('d');if(dx<-.18)keys.add('a');if(dy>.18)keys.add('s');if(dy<-.18)keys.add('w');
+                 if(S.dash<=0&&S.bullets.some(b=>Math.hypot(b.x-S.x,b.y-S.y)<25))dash()}
+                 tick(1/60)}keys.clear();hud();draw()}""")
+            elif state['phase']=='reward':
+                page.evaluate("""()=>{const priorities=['patch','shell','medic','core','edge','spring','orbit','blast'];const id=[...S.offered].sort((a,b)=>(priorities.indexOf(a)<0?99:priorities.indexOf(a))-(priorities.indexOf(b)<0?99:priorities.indexOf(b)))[0];take(id);openCargo(()=>{modal(false);hud()})}""")
+                if page.locator('#cargoOpen').is_enabled():
+                    page.click('#cargoOpen');cargo_opened+=1
+                if page.locator('#cargoAccept').count():
+                    page.click('#cargoAccept')
+                    if page.locator('#cargoReject').count():page.click('#cargoReject')
+                if state['room']>=5 and not state['trade'] and page.locator('#cargoTrade466').count() and page.locator('#cargoTrade466').is_enabled():
+                    page.click('#cargoTrade466');page.click('#tradeGo');page.wait_for_function('S.phase==="active"',timeout=5000)
+                else:page.click('#cargoBack');page.evaluate('next()')
+            elif state['phase']=='exit':
+                if page.locator('#saleContinue').count():page.click('#saleContinue')
+                page.evaluate('next()')
+            elif state['phase']=='shop':
+                page.evaluate("heal();for(const o of S.shopItems)buy(o.id);__test.exitShop()")
+            elif state['phase']=='evac':
+                page.click('#evac');break
+            else:break
+        state=page.evaluate("__test.state()")
+        outcome='evacuated' if page.locator('.debrief-scene.success-run').count() else 'defeated' if state['phase']=='dead' else 'budget_or_unhandled'
+        results.append({'seed':seed_value,'outcome':outcome,'room':state['room'],'time':state['time'],'hp':state['hp'],'kills':state['kills'],'cargo_opened':cargo_opened,'credits':page.evaluate('meta466().credits'),'route':history})
+        shot(page,'expedition-policy-'+str(seed_value))
+    (folder/'expedition-policy.json').write_text(json.dumps({'method':'accelerated actual rules; synthetic policy; not human/device evidence','attempts':results},indent=2),encoding='utf-8')
+    assert all(v['time']>0 and v['room']>=1 for v in results)
+
+def cargo_stability_473(page, ctx, size):
+    page.emulate_media(reduced_motion='reduce')
+    page.evaluate("""()=>{__test.reset(47301);S.phase='exit';S.cargo465={items:[{...Cargo465.roll(465,1),id:'stable-a',w:1,h:1,x:0,y:0,value:45},{...Cargo465.roll(465,1),id:'stable-b',w:1,h:1,x:2,y:0,value:80}],pending:{...Cargo465.roll(465,1),id:'new-item',w:1,h:1,value:90},opened:[S.room]};__test.debugOff();save();openCargo();window.stableNode473=document.querySelector('[data-id="stable-a"]')}""")
+    before=page.evaluate('JSON.stringify(S.cargo465)')
+    grid=page.locator('#cargoGrid').bounding_box()
+    x,y=grid['x']+grid['width']/12,grid['y']+grid['height']/10
+    page.locator('#cargoGrid').evaluate("el=>el.addEventListener('pointerdown',e=>{window.qaPointer473=e.pointerId},{capture:true,once:true})")
+    page.mouse.move(x,y);page.mouse.down()
+    pointer_id=page.evaluate('window.qaPointer473')
+    assert isinstance(pointer_id,int)
+    assert page.evaluate('window.stableNode473===document.querySelector("[data-id=stable-a]")')
+    page.locator('#cargoGrid').dispatch_event('pointerup',{'pointerId':pointer_id+100,'pointerType':'touch','isPrimary':False})
+    assert page.locator('.cargoItem.held').count()==1
+    page.mouse.move(x+grid['width']/3,y,steps=12)
+    page.locator('#cargoGrid').dispatch_event('pointercancel',{'pointerId':pointer_id,'isPrimary':True})
+    page.mouse.up()
+    assert page.evaluate('JSON.stringify(S.cargo465)')==before
+    assert page.locator('.held').count()==0
+    page.evaluate("""()=>{window.originalSet473=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k===STORE)throw new DOMException('QA quota','QuotaExceededError');return originalSet473.call(this,k,v)}}""")
+    page.click('#cargoAccept')
+    assert page.evaluate('JSON.stringify(S.cargo465)')==before
+    assert 'Не удалось сохранить' in page.locator('#cargoStatus').inner_text()
+    page.evaluate('()=>{Storage.prototype.setItem=window.originalSet473}')
+    page.click('#cargoAccept')
+    assert page.evaluate('S.cargo465.items.length===3&&!S.cargo465.pending')
+    assert page.evaluate('window.stableNode473===document.querySelector("[data-id=stable-a]")')
+    saved=page.evaluate('JSON.stringify(S.cargo465)')
+    page.reload(wait_until='load');page.wait_for_function('window.__test');page.evaluate('restore();openCargo()')
+    assert page.evaluate('JSON.stringify(S.cargo465)')==saved
+    page.evaluate("const broken=read(STORE);broken.state.cargo465.items[1].x=broken.state.cargo465.items[0].x;broken.state.cargo465.items[1].y=broken.state.cargo465.items[0].y;localStorage.setItem(STORE,JSON.stringify(broken));window.__runtimeFault473=true")
+    page.reload(wait_until='load');page.wait_for_function('window.__test')
+    assert page.evaluate('!validSave(JSON.parse(localStorage.getItem(STORE)))')
+    page.evaluate('restore();openCargo()')
+    assert page.evaluate('JSON.stringify(S.cargo465)')==saved
+    shot(page,'cargo-stability-'+str(size[0]))
+
+def cargo_repeat_473(page, ctx, size):
+    page.emulate_media(reduced_motion='reduce')
+    page.evaluate("""()=>{__test.reset(47302);S.phase='exit';S.cargo465={items:Array.from({length:24},(_,i)=>({...Cargo465.roll(465,1),id:'repeat-'+i,w:1,h:1,x:i%6,y:Math.floor(i/6),value:45+i})),pending:null,opened:[S.room]};openCargo();window.node473=document.querySelector('[data-id="repeat-0"]')}""")
+    before=page.evaluate('S.cargo465.items.reduce((n,p)=>n+p.value,0)')
+    box=page.locator('#cargoGrid').bounding_box()
+    x,y=box['x']+box['width']/12,box['y']+box['height']/10
+    for _ in range(15):
+        page.mouse.move(x,y);page.mouse.down();page.mouse.move(x+box['width']/6,y,steps=4);page.mouse.up()
+        page.mouse.move(x+box['width']/6,y);page.mouse.down();page.mouse.move(x,y,steps=4);page.mouse.up()
+    assert page.evaluate('S.cargo465.items.length===24&&S.cargo465.items.reduce((n,p)=>n+p.value,0)')==before
+    assert page.evaluate('window.node473===document.querySelector("[data-id=repeat-0]")')
+    assert page.evaluate("S.cargo465.items.every(p=>Cargo465.fits(S.cargo465.items.filter(q=>q.id!==p.id),p.x,p.y,p.w,p.h))")
+    assert page.locator('.held').count()==0
+    shot(page,'cargo-repeat-'+str(size[0]))
+
+def trade_write_failure_473(page, ctx, size):
+    page.emulate_media(reduced_motion='reduce')
+    page.evaluate("""()=>{__test.reset(47305);S.phase='exit';S.cargo465={items:[{...Cargo465.roll(465,1),id:'retry-sale',x:0,y:0,value:3000}],pending:null,opened:[]};__test.debugOff();save();trade466();window.originalSet473=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k===STORE)throw new DOMException('QA quota','QuotaExceededError');return originalSet473.call(this,k,v)}}""")
+    page.click('#tradeGo')
+    assert page.locator('#tradeSaveError473').is_visible()
+    assert page.evaluate("S.phase==='exit'&&!S.sale466&&S.cargo465.items.length===1&&meta466().credits===0")
+    page.evaluate('()=>{Storage.prototype.setItem=window.originalSet473}')
+    page.click('#tradeGo')
+    page.wait_for_function('S.sale466?.active')
+    assert page.evaluate("JSON.parse(localStorage.getItem(STORE+'.previous473')).state.sale466.id===S.sale466.id")
+    page.evaluate("""()=>{S.sale466.transfer470.complete=true;S.sale466.transfer470.held=S.sale466.transfer470.required;S.enemies=[];window.originalSet473=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k===META466)throw new DOMException('QA quota','QuotaExceededError');return originalSet473.call(this,k,v)};clear()}""")
+    assert page.locator('#retrySale473').is_visible()
+    assert page.evaluate("S.phase==='pause'&&S.sale466.active&&S.cargo465.items.length===1&&meta466().credits===0")
+    page.evaluate('()=>{Storage.prototype.setItem=window.originalSet473}')
+    page.click('#retrySale473')
+    assert page.evaluate("S.sale466.done&&S.cargo465.items.length===0&&meta466().credits===3000")
+    shot(page,'trade-write-retry-473')
+    page.evaluate("localStorage.setItem(META466,'{bad');")
+    assert page.evaluate('meta466().credits===3000')
+
+def world_loot_474(page, ctx, size):
+    # Controlled post-combat fixture; genuine normal reward handler creates the crate.
+    page.evaluate("__test.reset(47401);__test.clear();__test.debugOff();take(S.offered[0])")
+    page.wait_for_function("__test.worldLoot474().state!==null")
+    assert page.locator('.worldLoot474').is_visible()
+    assert not page.locator('#cargoGrid').count()
+    start=page.evaluate("({x:S.x,y:S.y,loot:__test.worldLoot474().state,rng:lootState})")
+    prompt=page.locator('.worldLoot474').bounding_box()
+    assert prompt['x']>=0 and prompt['x']+prompt['width']<=size[0]
+    shot(page,'world-crate-discovery-'+str(size[0]))
+    page.locator('.worldLoot474').click()
+    page.wait_for_function('__test.worldLoot474().near&&!__test.worldLoot474().flight',timeout=5000)
+    assert page.evaluate("Math.hypot(S.x-"+str(start['x'])+",S.y-"+str(start['y'])+")>10")
+    assert page.evaluate('Math.hypot(S.x-S.loot474.x,S.y-S.loot474.y)>=48')
+    shot(page,'world-crate-arrival-'+str(size[0]))
+    page.locator('.worldLoot474').click()
+    page.wait_for_function('S.cargo465.pending!==null&&S.cargo465.opened.includes(S.room)')
+    assert page.evaluate('lootState')==start['rng']
+    page.locator('#cargoAccept').wait_for(timeout=5000)
+    shot(page,'world-crate-reveal-'+str(size[0]))
+    page.locator('#cargoAccept').click()
+    assert page.evaluate('S.cargo465.items.length===1&&!S.cargo465.pending')
+    value=page.evaluate('JSON.stringify(S.cargo465)')
+    page.click('#cargoBack')
+    assert not page.locator('.worldLoot474').is_visible()
+    page.reload(wait_until='load');page.wait_for_function('window.__test')
+    page.evaluate('restore();openCargo()')
+    assert page.evaluate('JSON.stringify(S.cargo465)')==value
+    assert page.locator('#cargoOpen').is_disabled()
+
+def multi_loot_475(page, ctx, size):
+    page.emulate_media(reduced_motion='reduce')
+    page.evaluate("__test.reset(47533);__test.clear();__test.debugOff();take(S.offered[0])")
+    assert page.locator('.worldLoot474').is_visible()
+    before=page.evaluate("({x:S.x,y:S.y,time:S.time,rng:[spawnState,combatState,lootState]})")
+    page.keyboard.down('d');page.wait_for_timeout(300);page.keyboard.up('d')
+    assert page.evaluate('Math.abs(S.x-'+str(before['x'])+')>5')
+    assert page.evaluate('S.time')==before['time']
+    if not page.evaluate('__test.worldLoot474().near'):
+        page.locator('.worldLoot474').click()
+        page.wait_for_function('__test.worldLoot474().near&&!__test.worldLoot474().flight')
+    page.locator('.worldLoot474').click()
+    page.locator('#cargoAccept').wait_for()
+    assert page.locator('.lootSlot475').count()==3
+    assert page.evaluate('S.loot474.contents.reduce((n,p)=>n+p.value,0)===Cargo465.roll(seed,S.room).value')
+    assert page.evaluate('[spawnState,combatState,lootState]')==before['rng']
+    shot(page,'multi-loot-contents')
+    ids=page.evaluate('S.loot474.contents.map(p=>p.id)')
+    page.click('#cargoAccept')
+    assert page.evaluate('S.loot474.cursor===1&&S.cargo465.items[0].id===S.loot474.contents[0].id')
+    page.click('#cargoBack')
+    room=page.evaluate('S.room')
+    page.evaluate('next()')
+    assert page.evaluate('S.room')==room
+    assert page.locator('#cargoReject').is_visible()
+    page.evaluate("()=>{window.oldSet475=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k===STORE)throw new DOMException('QA','QuotaExceededError');return oldSet475.call(this,k,v)}}")
+    page.click('#cargoReject')
+    assert page.evaluate('S.loot474.cursor===1&&S.cargo465.pending.id===S.loot474.contents[1].id')
+    page.evaluate("()=>{Storage.prototype.setItem=window.oldSet475}")
+    page.click('#cargoReject')
+    assert page.evaluate("S.loot474.cursor===2&&S.loot474.outcomes.join(',')==='taken,left'")
+    page.reload(wait_until='load');page.wait_for_function('window.__test')
+    page.evaluate('restore();openCargo()')
+    assert page.evaluate('S.loot474.contents.map(p=>p.id)')==ids
+    assert page.evaluate('S.loot474.cursor===2&&S.cargo465.pending.id===S.loot474.contents[2].id')
+    page.click('#cargoAccept')
+    assert page.evaluate("S.loot474.cursor===3&&!S.cargo465.pending&&S.cargo465.items.length===2&&S.loot474.outcomes.join(',')==='taken,left,taken'")
+    assert page.evaluate('validSave(read(STORE))')
+    shot(page,'multi-loot-collected')
+
+def loot_motion_475(page, ctx, size):
+    page.evaluate("__test.reset(47533);__test.clear();__test.debugOff();take(S.offered[0])")
+    p=page.locator('.worldLoot474')
+    assert p.is_visible()
+    # Canvas drag in cleared sector, not a swipe into another sector.
+    box=page.locator('canvas#cv').bounding_box() if page.locator('canvas#cv').count() else page.evaluate("()=>{let r=cv.getBoundingClientRect();return {x:r.left,y:r.top,width:r.width,height:r.height}}")
+    x,y=box['x']+box['width']*.5,box['y']+box['height']*.47
+    start=page.evaluate('({x:S.x,y:S.y,room:S.room})')
+    page.mouse.move(x,y);page.mouse.down();page.mouse.move(x-45,y,steps=6);page.wait_for_timeout(250);page.mouse.up()
+    assert page.evaluate('S.room')==start['room']
+    assert page.evaluate('Math.hypot(S.x-'+str(start['x'])+',S.y-'+str(start['y'])+')>5')
+    assert not page.evaluate('__test.worldLoot474().manual')
+    if not page.evaluate('__test.worldLoot474().near'):
+        p.click();page.wait_for_function('__test.worldLoot474().near&&!__test.worldLoot474().flight')
+    p.click()
+    page.locator('.lootTray475').wait_for()
+    page.wait_for_function("document.querySelectorAll('.lootSlot475[data-state=hidden]').length===0")
+    assert page.locator('.lootSlot475').count()==3
+    assert page.locator('#cargoAccept').is_enabled()
+    shot(page,'multi-loot-revealed')
+
+def world_loot_press_476(page, ctx, size):
+    # Regression: the shared :active button transform must not move this
+    # absolutely positioned, centre-anchored button away from a live pointer.
+    page.emulate_media(reduced_motion='reduce')
+    page.evaluate("__test.reset(47533);__test.clear();__test.debugOff();take(S.offered[0])")
+    p=page.locator('.worldLoot474')
+    p.wait_for()
+    before=p.bounding_box()
+    x,y=before['x']+before['width']/2,before['y']+before['height']/2
+    assert before['x']>=0 and before['y']>=0
+    assert before['x']+before['width']<=size[0] and before['y']+before['height']<=size[1]
+    page.mouse.move(x,y)
+    page.mouse.down()
+    try:
+        page.wait_for_timeout(160)
+        during=p.bounding_box()
+        assert abs(before['x']-during['x'])<1 and abs(before['y']-during['y'])<1
+        assert page.evaluate("([x,y])=>!!document.elementFromPoint(x,y)?.closest('.worldLoot474')",[x,y])
+    finally:
+        page.mouse.up()
+    page.wait_for_function("__test.worldLoot474().near||!!S.cargo465.pending")
+    if not page.evaluate('!!S.cargo465.pending'):
+        p.click()
+    page.locator('#cargoAccept').wait_for()
+    assert page.evaluate('S.loot474.contents.length===3&&S.loot474.cursor===0&&validSave(read(STORE))')
+    shot(page,'world-crate-press-'+str(size[0]))
+
+def world_loot_touch_476(page, ctx, size):
+    page.emulate_media(reduced_motion='reduce')
+    page.evaluate("__test.reset(47533);__test.clear();__test.debugOff();take(S.offered[0])")
+    p=page.locator('.worldLoot474')
+    if not page.evaluate('__test.worldLoot474().near'):
+        p.tap()
+        page.wait_for_function('__test.worldLoot474().near')
+    p.tap()
+    page.locator('#cargoAccept').wait_for()
+    assert page.evaluate('S.loot474.cursor===0&&S.loot474.contents.length===3')
+    page.locator('#cargoAccept').tap()
+    assert page.evaluate('S.loot474.cursor===1&&S.cargo465.items.length===1&&validSave(read(STORE))')
+
+def loot_skip_476(page, ctx, size):
+    page.evaluate("__test.reset(47533);__test.clear();__test.debugOff();take(S.offered[0])")
+    p=page.locator('.worldLoot474')
+    if not page.evaluate('__test.worldLoot474().near'):
+        p.click()
+        page.wait_for_function('__test.worldLoot474().near&&!__test.worldLoot474().flight')
+    # Synchronous repeated activation exercises the opening token rather than
+    # relying on a wall-clock race in a loaded CI browser.
+    page.evaluate("""()=>{const b=document.querySelector('.worldLoot474');b.click();
+      if(!__test.worldLoot474().opening)throw Error('opening did not start');
+      b.click();b.click()}""")
+    page.locator('.lootTray475').wait_for()
+    page.evaluate("""()=>{const b=document.querySelector('.lootSkip476');if(b&&!b.hidden)b.click()}""")
+    page.wait_for_function("document.querySelectorAll('.lootSlot475[data-state=hidden]').length===0")
+    assert page.locator('#cargoAccept').is_enabled()
+    assert page.evaluate('S.loot474.cursor===0&&S.cargo465.opened.filter(r=>r===S.room).length===1&&validSave(read(STORE))')
+    page.click('#cargoAccept')
+    assert page.evaluate('S.loot474.cursor===1&&S.cargo465.items.length===1')
+    shot(page,'world-crate-skip')
+
+def manifest_layout_477(page, ctx, size):
+    page.emulate_media(reduced_motion='reduce')
+    page.evaluate("__test.reset(47533);__test.clear();__test.debugOff();take(S.offered[0])")
+    p=page.locator('.worldLoot474')
+    if not page.evaluate('__test.worldLoot474().near'):
+        p.click()
+        page.wait_for_function('__test.worldLoot474().near')
+    p.click()
+    page.locator('.lootManifest477 .lootTray475').wait_for()
+    manifest=page.evaluate('S.loot474.contents')
+    assert len(manifest)==3
+    assert page.locator('.lootSlot475 small').all_text_contents()==[p['name'] for p in manifest]
+    assert page.locator('.lootSlot475 .lootTier477').all_text_contents()==['I','II','IV']
+    assert page.locator('.lootSlot475 .lootMeta477').all_text_contents()==[f"{p['w']}×{p['h']} · {p['value']} кр." for p in manifest]
+    assert page.locator('.lootSlot475[data-state=current]').count()==1
+    assert page.locator('.lootSlot475[data-state=waiting]').count()==2
+    assert page.locator('.lootSkip476').is_hidden()
+    assert page.evaluate("""()=>[...document.querySelectorAll('.lootSlot475 small,.lootMeta477,.lootSlot475')].every(e=>e.scrollWidth<=e.clientWidth+1)""")
+    for selector in ['#cargoAccept','#cargoReject','.lootTray475','#cargoGrid']:
+        box=page.locator(selector).bounding_box()
+        assert box and box['x']>=0 and box['x']+box['width']<=size[0]+1
+    shot(page,'manifest-ready-477-'+str(size[0]))
+    page.click('#cargoAccept')
+    assert page.locator('.lootSlot475[data-state=taken] .lootMeta477').inner_text()=='В грузе'
+    assert page.locator('.lootSlot475[data-state=current] small').inner_text()==manifest[1]['name']
+    page.click('#cargoReject')
+    assert page.locator('.lootSlot475[data-state=left] .lootMeta477').inner_text()=='Оставлен'
+    assert page.locator('.lootSlot475[data-state=current] small').inner_text()==manifest[2]['name']
+    shot(page,'manifest-last-477-'+str(size[0]))
+    page.click('#cargoAccept')
+    assert page.evaluate('S.loot474.cursor===3&&validSave(read(STORE))')
+    assert page.locator('.lootHeader477 strong').inner_text()=='Контейнер разобран'
+    shot(page,'manifest-complete-477-'+str(size[0]))
+
+def manifest_transfer_478(page, ctx, size):
+    # Actual normal encounter. Transfer only after the synchronous save commits.
+    page.evaluate("__test.reset(47533);__test.clear();__test.debugOff();take(S.offered[0])")
+    p=page.locator('.worldLoot474')
+    if not page.evaluate('__test.worldLoot474().near'):
+        p.click()
+        page.wait_for_function('__test.worldLoot474().near&&!__test.worldLoot474().flight')
+    p.click()
+    page.locator('.lootTray475').wait_for()
+    page.wait_for_function("document.querySelectorAll('.lootSlot475[data-state=hidden]').length===0&&!document.querySelector('#cargoAccept').disabled")
+    # Force a write failure: no phantom object or progression.
+    page.evaluate("""()=>{window.oldSet478=Storage.prototype.setItem;
+      Storage.prototype.setItem=function(k,v){if(k===STORE)throw new DOMException('QA','QuotaExceededError');return oldSet478.call(this,k,v)};
+      document.querySelector('#cargoAccept').click()}""")
+    assert page.evaluate("S.loot474.cursor===0&&S.cargo465.items.length===0&&!document.querySelector('.lootTransfer478')")
+    page.evaluate("()=>{Storage.prototype.setItem=window.oldSet478}")
+    # Synchronous inspection avoids relying on screenshot/IPC timing.
+    first=page.evaluate("""()=>{const id=S.cargo465.pending.id;document.querySelector('#cargoAccept').click();
+      const ghost=document.querySelector('.lootTransfer478'),target=document.querySelector('#cargoGrid [data-transfer478]');
+      return {id,ghost:ghost?.dataset.item,target:target?.dataset.id,stored:read(STORE).state.cargo465.items.some(p=>p.id===id),
+       cursor:S.loot474.cursor,blocked:ghost&&getComputedStyle(ghost).pointerEvents!=='none'}}""")
+    assert first['ghost']==first['target']==first['id'] and first['stored'] and first['cursor']==1 and not first['blocked']
+    shot(page,'loot-transfer-478-'+str(size[0]))
+    page.wait_for_function("!document.querySelector('.lootTransfer478,[data-transfer478]')")
+    assert page.evaluate("S.loot474.cursor===1&&validSave(read(STORE))")
+    # Interrupt after a second successful commit. Cleanup is visual only.
+    second=page.evaluate("""()=>{const id=S.cargo465.pending.id;document.querySelector('#cargoAccept').click();
+      const started=!!document.querySelector('.lootTransfer478');window.dispatchEvent(new Event('blur'));
+      return {started,clean:!document.querySelector('.lootTransfer478,[data-transfer478]'),cursor:S.loot474.cursor,
+       persisted:read(STORE).state.cargo465.items.some(p=>p.id===id)}}""")
+    assert second['started'] and second['clean'] and second['cursor']==2 and second['persisted']
+    # The production window blur handler intentionally opens Pause.
+    # Re-enter cargo through the real pause navigation, not a test-only override.
+    page.locator('#cargoAccess').wait_for()
+    page.click('#cargoAccess')
+    assert page.evaluate("S.loot474.cursor===2&&S.cargo465.pending.id===S.loot474.contents[2].id")
+    # Reduced-motion fallback must keep transaction and UI immediate.
+    page.emulate_media(reduced_motion='reduce')
+    page.click('#cargoAccept')
+    assert page.evaluate("S.loot474.cursor===3&&S.cargo465.items.length===3&&validSave(read(STORE))")
+    assert page.locator('.lootTransfer478,[data-transfer478]').count()==0
+    shot(page,'loot-transfer-complete-478-'+str(size[0]))
+    page.reload(wait_until='load');page.wait_for_function('window.__test')
+    page.evaluate('restore();openCargo()')
+    assert page.evaluate("S.loot474.cursor===3&&S.cargo465.items.length===3&&validSave(read(STORE))")
+    assert page.locator('.lootTransfer478,[data-transfer478]').count()==0
+
+def direct_pickup_479(page, ctx, size):
+    # Normal encounter and real pointer input, with preview/commit parity.
+    page.emulate_media(reduced_motion='reduce')
+    page.evaluate("__test.reset(47533);__test.clear();__test.debugOff();take(S.offered[0])")
+    p=page.locator('.worldLoot474')
+    if not page.evaluate('__test.worldLoot474().near'):
+        p.click()
+        page.wait_for_function('__test.worldLoot474().near')
+    p.click()
+    page.locator('#cargoAccept').wait_for()
+    def begin():
+        src=page.locator('.cargoReveal > svg').bounding_box()
+        grid=page.locator('#cargoGrid').bounding_box()
+        assert src and grid
+        page.mouse.move(src['x']+src['width']/2,src['y']+src['height']/2)
+        page.mouse.down()
+        assert page.locator('.lootDrag479').count()==1
+        return grid
+    def move(grid,x,y):
+        page.mouse.move(grid['x']+(x+.5)*grid['width']/6,grid['y']+(y+.5)*grid['height']/5,steps=5)
+    # Outside-grid drop and cancellation are non-destructive.
+    grid=begin()
+    page.mouse.move(grid['x']+grid['width']/2,grid['y']-15,steps=5)
+    page.mouse.up()
+    assert page.evaluate("S.loot474.cursor===0&&S.cargo465.items.length===0")
+    assert page.locator('.lootDrag479').count()==0
+    grid=begin()
+    move(grid,4,2)
+    assert page.locator('#cargoGrid').get_attribute('data-preview')=='valid'
+    page.evaluate("window.dispatchEvent(new Event('blur'))")
+    page.mouse.up()
+    assert page.evaluate("S.loot474.cursor===0&&S.cargo465.items.length===0")
+    assert page.locator('.lootDrag479,[data-dragging479],[data-repack]').count()==0
+    # Production blur opens Pause; re-enter through the normal control.
+    page.locator('#cargoAccess').wait_for()
+    page.click('#cargoAccess')
+    assert page.evaluate("S.loot474.cursor===0&&S.cargo465.pending.id===S.loot474.contents[0].id")
+    # Storage error must roll back both cargo and manifest.
+    grid=begin()
+    move(grid,4,2)
+    page.evaluate("""()=>{window.oldSet479=Storage.prototype.setItem;
+      Storage.prototype.setItem=function(k,v){if(k===STORE)throw new DOMException('QA','QuotaExceededError');return oldSet479.call(this,k,v)}}""")
+    page.mouse.up()
+    assert page.evaluate("S.loot474.cursor===0&&S.cargo465.items.length===0")
+    page.evaluate("()=>{Storage.prototype.setItem=window.oldSet479}")
+    grid=begin()
+    move(grid,4,2)
+    assert page.locator('#cargoGrid').get_attribute('data-preview')=='valid'
+    shot(page,'direct-pickup-preview-479')
+    page.mouse.up()
+    assert page.evaluate("S.loot474.cursor===1&&S.cargo465.items.length===1&&S.cargo465.items[0].x===4&&S.cargo465.items[0].y===2&&validSave(read(STORE))")
+    # Drop second item on first; preview must displace the original and commit that exact plan.
+    expected=page.evaluate("planPickup479(S.cargo465.items,S.cargo465.pending,4,2)")
+    assert expected
+    grid=begin()
+    move(grid,4,2)
+    assert page.locator('#cargoGrid').get_attribute('data-preview')=='valid'
+    assert page.locator('#cargoGrid [data-repack]').count()==1
+    shot(page,'direct-pickup-repack-479')
+    page.mouse.up()
+    assert page.evaluate("S.cargo465.items")==expected
+    assert page.evaluate("S.loot474.cursor===2&&validSave(read(STORE))")
+    assert page.locator('.lootDrag479,[data-dragging479],[data-repack]').count()==0
+    shot(page,'direct-pickup-complete-479')
+    page.reload(wait_until='load');page.wait_for_function('window.__test')
+    page.evaluate('restore();openCargo()')
+    assert page.evaluate("S.loot474.cursor===2&&validSave(read(STORE))")
+    assert page.evaluate("S.cargo465.items")==expected
+    assert page.locator('.lootDrag479,[data-dragging479]').count()==0
+
+def lab_meta(page, ctx, size):
+    page.goto(url+'/Component_Lab_4.67.html',wait_until='load',timeout=45000)
+    frame=page.frame_locator('#frame')
+    frame.locator('.cargo467').wait_for(timeout=30000)
+    for name,selector in [('trade','.meta-trade .tradeArt466[data-ready="true"]'),('sale','.meta-sale .settlementMachine467'),('garage','.meta-garage .weaponBench467'),('evac','.evacVisual471')]:
+        page.click('#'+name)
+        frame.locator(selector).wait_for(timeout=15000)
+        shot(page,'lab-'+name)
 
 def check(browser, fn, size):
     name = f'{fn.__name__}-{size[0]}'
     errors = []
-    context = browser.new_context(viewport={'width':size[0],'height':size[1]}, device_scale_factor=1)
+    options = {'viewport':{'width':size[0],'height':size[1]},'device_scale_factor':1}
+    if fn.__name__ in ('trade_touch_tap','world_loot_touch_476'):
+        options['has_touch']=True
+    recording = size == (390,844) and fn.__name__ in ('home','cargo','trade','garage','pickup_rearrange','pickup_fragmentation','trade_vfx_capture','natural_combat_capture','evacuation_471','world_loot_474','loot_motion_475','manifest_transfer_478','direct_pickup_479')
+    if recording:
+        options.update(record_video_dir=str(folder/'motion'),record_video_size={'width':390,'height':844})
+    context = browser.new_context(**options)
     page = context.new_page()
     page.set_default_timeout(10000)
     page.on('pageerror', lambda e: errors.append(str(e)))
+    page.on('crash', lambda _: errors.append('Browser renderer crashed'))
     result = {'case':name, 'size':size, 'status':'failed', 'errors':errors}
     start = time.monotonic()
     try:
         ready(page)
         fn(page, context, size)
         assert not errors, errors
+        assert not page.evaluate('window.__runtimeFault473===true'), 'game loop stopped on runtime error'
         result['status'] = 'passed'
     except Exception:
         result['trace'] = traceback.format_exc()
@@ -167,7 +1181,11 @@ def check(browser, fn, size):
             pass
     finally:
         result['seconds'] = round(time.monotonic()-start, 2)
+        video = page.video if recording else None
         context.close()
+        if video:
+            video.save_as(str(folder/'motion'/f'{name}.webm'))
+            video.delete()
     print(name, result['status'], flush=True)
     return result
 
@@ -177,9 +1195,12 @@ try:
         browser = getattr(pw,args.browser).launch(timeout=20000)
         try:
             for size in [(320,568),(390,844),(430,932),(1100,820)]:
-                for fn in (home,combat):
+                for fn in (home,combat,home_hulls):
                     report['cases'].append(check(browser,fn,size))
-            for fn in (cargo,cargo_rarity,trade,garage):
+            for size in [(320,568),(390,844),(430,932)]:
+                for fn in (cargo,cargo_rarity,trade,garage,pickup_overflow_retry,cargo_stability_473,cargo_repeat_473,world_loot_474,world_loot_press_476,manifest_layout_477):
+                    report['cases'].append(check(browser,fn,size))
+            for fn in (lab_cargo,reduced_cargo,packing_stress,cargo_cancel,cargo_audio,trade_gestures,trade_touch_tap,catalog_identity,pickup_fragmentation,sale_navigation,pickup_rearrange,pickup_budget,sale_persistence,trade_scaling,trade_vfx_capture,natural_combat_capture,audio_live,performance_probe,trade_transfer_restore,lab_meta,evacuation_471,weapon_vfx_472,expedition_policy_472,trade_write_failure_473,multi_loot_475,loot_motion_475,world_loot_touch_476,loot_skip_476,manifest_transfer_478,direct_pickup_479):
                 report['cases'].append(check(browser,fn,(390,844)))
         finally:
             browser.close()
