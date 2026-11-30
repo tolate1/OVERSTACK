@@ -67,11 +67,15 @@ def cargo(page, ctx, size):
     page.click('#cargoAccess')
     assert page.locator('.crate467-art').count()==1
     assert page.locator('#cargoValue .credit466').count()==1
+    assert page.locator('.crate465').get_attribute('data-motion') == 'closed'
+    closed_pose = page.locator('.crate-lid-real').get_attribute('transform')
     shot(page, f'crate-closed-{size[0]}')
     page.click('#cargoOpen')
     assert page.locator('.crate465.opened').count()==1
     shot(page, f'crate-open-early-{size[0]}')
-    page.wait_for_timeout(500)
+    page.wait_for_function("document.querySelector('.crate465')?.dataset.motion==='open'", timeout=3000)
+    assert page.locator('.crate-lid-real').get_attribute('transform') != closed_pose
+    assert page.locator('.cargoReveal .revealRarity').is_visible()
     assert page.locator('#cargoAccept').is_visible()
     shot(page, f'crate-open-{size[0]}')
     page.click('#cargoAccept')
@@ -173,6 +177,18 @@ def lab_cargo(page, ctx, size):
     frame.locator('#cargoAccept').wait_for()
     shot(page,'cargo-lab')
 
+def reduced_cargo(page, ctx, size):
+    page.emulate_media(reduced_motion='reduce')
+    page.evaluate('__test.reset(461);__test.clear();__test.pick();__test.pause()')
+    page.click('#cargoAccess')
+    page.click('#cargoOpen')
+    assert page.locator('.crate465').get_attribute('data-motion') == 'open'
+    assert page.locator('.cargoReveal .revealRarity').is_visible()
+    assert page.evaluate("getComputedStyle(document.querySelector('.cargoReveal>svg')).animationName==='none'")
+    page.click('#cargoAccept')
+    assert page.evaluate('S.cargo465.items.length') == 1
+    shot(page,'cargo-reduced')
+
 def check(browser, fn, size):
     name = f'{fn.__name__}-{size[0]}'
     errors = []
@@ -210,7 +226,7 @@ try:
             for size in [(320,568),(390,844),(430,932)]:
                 for fn in (cargo,cargo_rarity):
                     report['cases'].append(check(browser,fn,size))
-            for fn in (trade,garage,lab_cargo):
+            for fn in (trade,garage,lab_cargo,reduced_cargo):
                 report['cases'].append(check(browser,fn,(390,844)))
         finally:
             browser.close()

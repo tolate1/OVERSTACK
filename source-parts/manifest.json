@@ -49,7 +49,7 @@
     ]
   },
   "cargo467.patch.html": {
-    "sha256": "a80a2bad43d9aaf744c3b6a33973a60c8bb1a8fe87529b5a1fa424bfe8b7cdb1",
+    "sha256": "6bd6c0039936dda867ca4defb736f2a19612cd46d1ea58ece7d0dea1e4716fae",
     "parts": [
       "source-parts/cargo467.patch.part"
     ]
