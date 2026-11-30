@@ -11,7 +11,7 @@ for name, spec in manifest.items():
     print(f'{name}: {len(data)} bytes; SHA-256 {digest} verified')
 # Candidate is a deterministic composition of two independently verified sources.
 game = (root / 'OVERSTACK.html').read_bytes()
-patch = (root / 'cargo467.patch.html').read_bytes() + (root / 'extraction467.scene.html').read_bytes() + (root / 'extraction468.polish.html').read_bytes()
+patch = (root / 'cargo467.patch.html').read_bytes() + (root / 'extraction467.scene.html').read_bytes() + (root / 'extraction468.polish.html').read_bytes() + (root / 'extraction469.redesign.html').read_bytes()
 # Verified original bytes remain intact; apply the narrowly scoped pickup hook
 # only to the assembled candidate (never to the baseline or source parts).
 pickup_before = "let p=c.pending,t=Cargo465.slot(c.items,p.w,p.h);if(!t){status.textContent='Нет места. Освободи ячейки.';return}c.items.push({...p,...t});c.pending=null;".encode('utf-8')
