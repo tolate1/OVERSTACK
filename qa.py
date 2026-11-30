@@ -1289,6 +1289,41 @@ def physical_crate_contents_482(page, ctx, size):
       return all.length===24&&new Set(all).size===24
     }""")
 
+def loaded_hinge_483(page, ctx, size):
+    # Real opening, not a mock. Inspect exact decoded sequence and runtime pose.
+    page.evaluate("__test.reset(47533);__test.clear();__test.debugOff();take(S.offered[0])")
+    p=page.locator('.worldLoot474')
+    if not page.evaluate('__test.worldLoot474().near'):
+        p.click()
+        page.wait_for_function('__test.worldLoot474().near&&!__test.worldLoot474().flight')
+    p.click()
+    page.wait_for_function("""()=>{const t=__test.worldLoot474();return t.opening&&t.openingLoaded&&t.openingFrame>=4&&t.openingFrame<=14}""",timeout=3000)
+    assert page.evaluate("S.loot474.cursor===0&&validSave(read(STORE))")
+    shot(page,'loaded-hinge-mid-483')
+    page.locator('.lootTray475').wait_for()
+    page.wait_for_function("document.querySelectorAll('.lootSlot475[data-state=hidden]').length===0")
+    assert page.locator('.lootTrayLabel475 > img').get_attribute('data-load482')=='microchip+bearing+rod/7'
+    shot(page,'loaded-hinge-final-483')
+    # Every supported opening reuses its final occupancy sprite and contains
+    # thirteen distinct authored intermediate frames. Only decode this sequence.
+    assert page.evaluate("""async()=>{
+      const z=S.loot474,q=window.crateOpening483(z);if(!q||!await q.ready||q.sequence.length!==18)return false;
+      return q.sequence.slice(0,4).every((v,i)=>v===window.crateFrames474[i])&&
+       new Set(q.sequence.slice(4,17).map(v=>v.src)).size===13&&
+       q.sequence[17]===window.crateLoad482(z).image&&q.sequence[4].src!==window.crateFrames474[4].src
+    }""")
+    assert page.evaluate("S.loot474.cursor===0&&S.cargo465.opened.filter(r=>r===S.room).length===1")
+    # Explicit skip remains valid even while decoded assets are being prepared.
+    page.evaluate("__test.reset(47533);__test.clear();__test.debugOff();take(S.offered[0])")
+    p=page.locator('.worldLoot474')
+    if not page.evaluate('__test.worldLoot474().near'):
+        p.click()
+        page.wait_for_function('__test.worldLoot474().near&&!__test.worldLoot474().flight')
+    page.evaluate("()=>{const b=document.querySelector('.worldLoot474');b.click();b.click()}")
+    page.locator('.lootTray475').wait_for()
+    page.wait_for_function("document.querySelectorAll('.lootSlot475[data-state=hidden]').length===0")
+    assert page.evaluate("!__test.worldLoot474().opening&&S.loot474.cursor===0&&validSave(read(STORE))")
+
 def lab_meta(page, ctx, size):
     page.goto(url+'/Component_Lab_4.67.html',wait_until='load',timeout=45000)
     frame=page.frame_locator('#frame')
@@ -1304,7 +1339,7 @@ def check(browser, fn, size):
     options = {'viewport':{'width':size[0],'height':size[1]},'device_scale_factor':1}
     if fn.__name__ in ('trade_touch_tap','world_loot_touch_476'):
         options['has_touch']=True
-    recording = size == (390,844) and fn.__name__ in ('home','cargo','trade','garage','pickup_rearrange','pickup_fragmentation','trade_vfx_capture','natural_combat_capture','evacuation_471','world_loot_474','loot_motion_475','manifest_transfer_478','direct_pickup_479','rotate_pending_480')
+    recording = size == (390,844) and fn.__name__ in ('home','cargo','trade','garage','pickup_rearrange','pickup_fragmentation','trade_vfx_capture','natural_combat_capture','evacuation_471','world_loot_474','loot_motion_475','manifest_transfer_478','direct_pickup_479','rotate_pending_480','loaded_hinge_483')
     if recording:
         options.update(record_video_dir=str(folder/'motion'),record_video_size={'width':390,'height':844})
     context = browser.new_context(**options)
@@ -1347,7 +1382,7 @@ try:
             for size in [(320,568),(390,844),(430,932)]:
                 for fn in (cargo,cargo_rarity,trade,garage,pickup_overflow_retry,cargo_stability_473,cargo_repeat_473,world_loot_474,world_loot_press_476,manifest_layout_477,valuable_discard_481):
                     report['cases'].append(check(browser,fn,size))
-            for fn in (lab_cargo,reduced_cargo,packing_stress,cargo_cancel,cargo_audio,trade_gestures,trade_touch_tap,catalog_identity,pickup_fragmentation,sale_navigation,pickup_rearrange,pickup_budget,sale_persistence,trade_scaling,trade_vfx_capture,natural_combat_capture,audio_live,performance_probe,trade_transfer_restore,lab_meta,evacuation_471,weapon_vfx_472,expedition_policy_472,trade_write_failure_473,multi_loot_475,loot_motion_475,world_loot_touch_476,loot_skip_476,manifest_transfer_478,direct_pickup_479,rotate_pending_480,physical_crate_contents_482):
+            for fn in (lab_cargo,reduced_cargo,packing_stress,cargo_cancel,cargo_audio,trade_gestures,trade_touch_tap,catalog_identity,pickup_fragmentation,sale_navigation,pickup_rearrange,pickup_budget,sale_persistence,trade_scaling,trade_vfx_capture,natural_combat_capture,audio_live,performance_probe,trade_transfer_restore,lab_meta,evacuation_471,weapon_vfx_472,expedition_policy_472,trade_write_failure_473,multi_loot_475,loot_motion_475,world_loot_touch_476,loot_skip_476,manifest_transfer_478,direct_pickup_479,rotate_pending_480,physical_crate_contents_482,loaded_hinge_483):
                 report['cases'].append(check(browser,fn,(390,844)))
         finally:
             browser.close()

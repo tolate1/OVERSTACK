@@ -183,11 +183,26 @@ function open(z){
  if(!save()){c.pending=null;c.opened=oldOpened;for(const k of ['budget','contents','cursor','outcomes'])delete z[k];saveFailure={run,z};update();return}
  saveFailure=null;mirrorRun473();window.cargoCue473?.('open');
  if(reduced()){cargo();return}
- const token={run,z};opening=token;frame=0;const at=performance.now();update();
- function step(now){if(opening!==token||S!==run||!visible()||state()!==z){if(opening===token)opening=null;return}
- const t=Math.min(1,(now-at)/1050);frame=Math.round(t*(window.crateFrames474.length-1));
- if(t<1)requestAnimationFrame(step);else finishOpening(token)}
- requestAnimationFrame(step)
+ const token={run,z,frames:null};opening=token;frame=0;update();
+ const loaded=window.crateOpening483?.(z);
+ // The manifest is already durable. Hold the closed pose while decoding.
+ // If a supported sequence fails/timeout, finish safely without an empty
+ // hinge animation. A skip, pause or old run may not restart this token.
+ function start(ok){
+  if(opening!==token||S!==run||!visible()||state()!==z){if(opening===token)opening=null;return}
+  if(reduced()||!ok){finishOpening(token);return}
+  token.frames=loaded?.sequence||window.crateFrames474;
+  const at=performance.now();
+  function step(now){
+   if(opening!==token||S!==run||!visible()||state()!==z){if(opening===token)opening=null;return}
+   const t=Math.min(1,(now-at)/1050);frame=Math.round(t*(token.frames.length-1));
+   if(t<1)requestAnimationFrame(step);else finishOpening(token)
+  }
+  requestAnimationFrame(step)
+ }
+ if(!loaded){start(true);return}
+ let timer;
+ Promise.race([loaded.ready,new Promise(resolve=>{timer=setTimeout(()=>resolve(false),750)})]).then(ok=>{clearTimeout(timer);start(ok)})
 }
 function finishOpening(token){if(opening!==token||S!==token.run||!visible()||state()!==token.z)return;frame=window.crateFrames474.length-1;opening=null;cargo();update()}
 button.onclick=()=>{if(!visible())return;if(opening?.run===S){finishOpening(opening);return}if(busy())return;releasePilot();const z=state(),c=cargoState();if(c.pending){cargo();return}if(c.opened.includes(S.room))return;if(!near(z))approach(z);else open(z)};
@@ -314,7 +329,8 @@ const draw0=draw;draw=function(...a){
  const z=state();if(!z){button.hidden=true;return result}
  const c=cargoState(),imgs=window.crateFrames474,index=opening?.run===S?frame:c.opened.includes(S.room)?imgs.length-1:0;
  const load=index===imgs.length-1?window.crateLoad482?.(z):null;
- const img=load?.image.complete&&load.image.naturalWidth?load.image:imgs[index];
+ const moving=opening?.run===S?opening.frames?.[index]:null;
+ const img=moving?.complete&&moving.naturalWidth?moving:load?.image.complete&&load.image.naturalWidth?load.image:imgs[index];
  const fit=dnaFit(cv.width,cv.height);ctx.save();try{
  ctx.setTransform(fit.fit,0,0,fit.fit,fit.ox,fit.oy);ctx.beginPath();ctx.rect(0,0,W,H);ctx.clip();
  const x=z.x,y=z.y,opened=c.opened.includes(S.room),isOpening=opening?.run===S,spent=opened&&!c.pending;
@@ -336,7 +352,7 @@ const supply0=visitSupply;visitSupply=function(...a){if(busy())return;if(unresol
 const trial0=showTrial;showTrial=function(...a){if(busy())return;if(unresolved()){cargo();return}return trial0.apply(this,a)};
 const bonus0=bonus;bonus=function(...a){if(busy()||unresolved())return;return bonus0.apply(this,a)};
 $('#feedSupply').onclick=visitSupply;$('#bonus').onclick=showTrial;
-__test.worldLoot474=()=>({state:state()?structuredClone(state()):null,near:state()?near(state()):false,flight:flight?.run===S,opening:opening?.run===S,manual:!!pilot});
+__test.worldLoot474=()=>({state:state()?structuredClone(state()):null,near:state()?near(state()):false,flight:flight?.run===S,opening:opening?.run===S,openingFrame:opening?.run===S?frame:null,openingLoaded:opening?.run===S&&!!opening.frames&&opening.frames!==window.crateFrames474,manual:!!pilot});
 __test.lootManifest475=lootManifest475;
 })();
 </script>

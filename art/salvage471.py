@@ -179,34 +179,42 @@ def place_crate_item482(m,kind,x,y,w,l,h,turn=False):
     scale=min(w/(hi[0]-lo[0]),l/(hi[1]-lo[1]),h/(hi[2]-lo[2]))
     center=((lo[0]+hi[0])/2,(lo[1]+hi[1])/2,lo[2])
     def v(p):
-        a,b,c=rot(p);return (x+(a-center[0])*scale,y+(b-center[1])*scale,.93+(c-center[2])*scale)
+        a,b,c=rot(p);return (x+(a-center[0])*scale,y+(b-center[1])*scale,.61+(c-center[2])*scale)
     for a,b,c,n,mat in obj.tris:m.tris.append((v(a),v(b),v(c),rot(n),mat))
 
-def loaded_crate482(kinds,mask):
-    m=crate(pi*.56,1,True)
-    if len(kinds)==1:positions=[(0,0,2.05,1.40,.68,kinds[0]=='rod')]
-    elif len(kinds)==2:positions=[(-.61,0,1.02,1.40,.55,False),(.61,0,1.02,1.40,.66,kinds[1]=='rod')]
-    else:positions=[(-.61,-.40,1.02,.66,.48,False),(.61,-.40,1.02,.66,.48,False),(0,.41,2.13,.58,.55,True)]
-    m.box(0,0,2.39,1.60,.75,.91,'dark',.09,'alloy')
+def loaded_crate482(kinds,mask,angle=pi*.56,unlock=1,illuminated=True):
+    m=crate(angle,unlock,illuminated)
+    # Object top <=1.09, below closed lid's lowest rail at 1.13.
+    if len(kinds)==1:positions=[(0,0,2.05,1.40,.48,kinds[0]=='rod')]
+    elif len(kinds)==2:positions=[(-.61,0,1.02,1.40,.48,False),(.61,0,1.02,1.40,.48,kinds[1]=='rod')]
+    else:positions=[(-.61,-.40,1.02,.66,.43,False),(.61,-.40,1.02,.66,.43,False),(0,.41,2.13,.58,.48,True)]
+    m.box(0,0,2.39,1.60,.52,.59,'dark',.045,'alloy')
     for i,(kind,(x,y,w,l,h,turn)) in enumerate(zip(kinds,positions)):
-        m.box(x,y,w+.045,l+.045,.91,.93,'rubber',.035,'dark')
+        m.box(x,y,w+.045,l+.045,.59,.61,'rubber',.02,'dark')
         if mask&(1<<i):place_crate_item482(m,kind,x,y,w,l,h,turn)
     return m
 
 def bake():
     models={k:render('catalog' if k in ('rod','drive') else 'isometric',size=256,model=salvage(k)) for k in KINDS}
     # Uniform temporal frames; first three frames unlock, then damped rotation.
-    poses=[]
+    poses=[];parameters=[]
     for i in range(18):
         t=i/17
         unlock=min(1,t/.18)
         u=max(0,(t-.18)/.82)
         angle=(pi*.56)*(1-(1-u)**3)
-        poses.append(crate(angle,unlock,t>.24))
+        parameters.append((angle,unlock,t>.24))
+        poses.append(crate(*parameters[-1]))
     framing=[v for mesh in poses for tri in mesh.tris for v in tri[:3]]
     frames=[render('isometric',size=176,model=mesh,framing=framing) for mesh in poses]
     # Full bitmask coverage includes noncontiguous leftovers after explicit leave.
     combinations=[(k,) for k in KINDS]+[('microchip','optic'),('microchip','bearing','rod')]
     loads={'+'.join(kinds)+'/'+str(mask):render('isometric',size=176,model=loaded_crate482(kinds,mask),framing=framing)
            for kinds in combinations for mask in range(1<<len(kinds))}
-    return models,frames,render('isometric',size=320,model=settlement()),loads
+    # Until index 3 the lid is still closed; use the original latch sprites.
+    # Index 17 reuses the full occupancy final pose. All 13 intermediate
+    # frames include actual contents, sharing exactly the same framing.
+    openings={'+'.join(kinds):[
+        render('isometric',size=176,model=loaded_crate482(kinds,(1<<len(kinds))-1,*parameters[i]),framing=framing)
+        for i in range(4,17)] for kinds in combinations}
+    return models,frames,render('isometric',size=320,model=settlement()),loads,openings

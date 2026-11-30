@@ -40,6 +40,15 @@ window.crateLoad482=z=>{
  if(!crateLoads482.has(key)){const image=new Image();image.src=src(data);crateLoads482.set(key,{key,mask,image})}
  return crateLoads482.get(key)
 };
+// Decode only this opening's 13 new sprites. No permanent sequence cache.
+window.crateOpening483=z=>{
+ const full=window.crateLoad482(z),key=full?.key.split('/')[0],data=baked.crateOpenings483?.[key];
+ if(!full||!Array.isArray(data)||data.length!==13)return null;
+ const middle=data.map(v=>{const img=new Image();img.src=src(v);return img});
+ const sequence=[...frames.slice(0,4),...middle,full.image];
+ const ready=Promise.all(sequence.map(img=>img.decode())).then(()=>sequence.every(img=>img.naturalWidth===176)).catch(()=>false);
+ return {sequence,ready};
+};
 const lootUrls473=Object.fromEntries(Object.keys(baked.bounds).map(k=>{try{const b=Uint8Array.from(atob(baked[k]),c=>c.charCodeAt(0));return [k,URL.createObjectURL(new Blob([b],{type:'image/png'}))]}catch{return [k,src(baked[k])]}}));
 window.lootArt471=(p,kind)=>{
  if(!baked[kind])return null;

@@ -79,7 +79,7 @@
     ]
   },
   "salvage471.html": {
-    "sha256": "f84664d0523c1f134e2af1e1ce84df66871fc8828f5243c0c2183238a6a6c71a",
+    "sha256": "31495d3887940c14fc333df86b86fd1d3c84642ec36e0b9ffa13a47126999cdc",
     "parts": [
       "source-parts/salvage471.part"
     ]
@@ -103,7 +103,7 @@
     ]
   },
   "loot474.html": {
-    "sha256": "7b42cb12b8030fa215971f398cf072f51ad82a3541974ed2d51e369b8979052e",
+    "sha256": "8d7f147ae88c94789c47a45952f01543006d1885311ed4d7c1575a9b4742322f",
     "parts": [
       "source-parts/loot474.part"
     ]
