@@ -29,7 +29,7 @@ function advanceTransfer470(dt){
  else if(Math.floor(previous)!==Math.floor(z.held))save();
 }
 const tick0=tick;tick=function(dt){advanceTransfer470(dt);return tick0(dt)};
-const clear0=clear;clear=function(...a){const z=transfer();if(z&&(!z.complete||S.enemies.some(e=>e.hp>0)))return;return clear0.apply(this,a)};
+const clear0=clear;clear=function(...a){const z=transfer();if(z&&(!z.complete||S.enemies.some(e=>e.hp>0)))return;const sale=S?.sale466?.active;const result=clear0.apply(this,a);if(sale&&S.sale466.done){mirrorRun473()}else if(sale&&S.phase==='active'&&!S.enemies.some(e=>e.hp>0)){S.resume='active';S.phase='pause';save();frontScreen('cargo465',`<section class="cargo465 trade466"><h1>Расчёт приостановлен</h1><p>Не удалось закрепить сделку. Груз сохранён; повторное начисление исключено для этой транзакции.</p><button id="retrySale473">Повторить расчёт</button><button id="exitSale473">В главное меню</button></section>`);$('#retrySale473').onclick=()=>{S.phase='active';clear()};$('#exitSale473').onclick=title;hud()}return result};
 const cash0=cash466;cash466=function(...a){
  const z=transfer();if(z&&(!z.complete||S.enemies.some(e=>e.hp>0)))return false;
  const sale=S?.sale466,items=S?.cargo465?.items||[],lines=items.map(p=>({name:String(p.name),kind:__test.cargoKind467(p),w:p.w,h:p.h,value:p.value}));

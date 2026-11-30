@@ -1,9 +1,4 @@
-function openCargo(back=renderPauseMenu,lab=false){let c=lab?window.cargoLab465??={items:[],opened:[],pending:null}:cargoState(),room=lab?c.opened.length+1:S.room;let canOpen=lab||S.resume==='exit'||S.phase==='reward'||S.phase==='exit';let colors=['#c1c5c5','#79b68c','#a78bd1','#d8b36b'];let selected=null,dragging=null;
- frontScreen('cargo465',`<section class="cargo465"><header><button id="cargoBack">‹</button><div><small>ЭКСПЕДИЦИЯ / ГРУЗ</small><h1>Грузовой отсек</h1></div><strong id="cargoValue"></strong></header><div class="cargoCrate"><div class="crate465"><i></i><b></b><em></em></div><button id="cargoOpen">Открыть контейнер</button></div><div id="cargoPending"></div><div id="cargoGrid" aria-label="Грузовой отсек"></div><div class="cargoCapacity"><span>ЗАНЯТО</span><div><i id="cargoFill"></i></div><strong id="cargoCount"></strong></div><div id="cargoStatus" role="status"></div><footer><button id="cargoRotate">Повернуть</button><button id="cargoDrop">Выбросить</button></footer>${!lab&&(S.resume==='exit'||S.phase==='exit')&&!S.sale466?'<button id="cargoTrade466">Торговый сектор →</button>':''}</section>`);
- if($('#cargoTrade466'))$('#cargoTrade466').onclick=()=>{if(!value466()||c.pending)return;S.phase='exit';trade466()};const grid=$('#cargoGrid'),status=$('#cargoStatus');
- const panel=grid.closest('.cargo465'),pendingEl=panel.querySelector('#cargoPending'),nodes=new Map();
- let pendingKey=null,disposed=false;
- function valid(items,pending,opened){
+function validCargo473(items,pending,opened){
   if(!Array.isArray(items)||items.length>30||!Array.isArray(opened)||opened.some(n=>!Number.isInteger(n)||n<1)||new Set(opened).size!==opened.length)return false;
   const ids=new Set();let bits=0,total=0;
   function item(p,placed){if(!p||typeof p.id!=='string'||!p.id||ids.has(p.id)||typeof p.name!=='string'||!Number.isSafeInteger(p.value)||p.value<=0||!Number.isInteger(p.rarity)||p.rarity<0||p.rarity>3||!Number.isInteger(p.w)||!Number.isInteger(p.h)||p.w<1||p.h<1||p.w>6||p.h>5)return false;
@@ -13,13 +8,21 @@ function openCargo(back=renderPauseMenu,lab=false){let c=lab?window.cargoLab465?
   }
   return items.every(p=>item(p,true))&&(!pending||item(pending,false))
  }
+function validMeta473(m){return !!m&&Number.isSafeInteger(m.credits)&&m.credits>=0&&Array.isArray(m.owned)&&m.receipts&&typeof m.receipts==='object'&&!Array.isArray(m.receipts)&&Object.values(m.receipts).every(v=>Number.isSafeInteger(v)&&v>0)}
+function mirrorRun473(){if(debug)return true;try{const raw=localStorage.getItem(STORE);if(!raw||!validSave(JSON.parse(raw)))return false;localStorage.setItem(STORE+'.previous473',raw);return true}catch{return false}}
+function openCargo(back=renderPauseMenu,lab=false){let c=lab?window.cargoLab465??={items:[],opened:[],pending:null}:cargoState(),room=lab?c.opened.length+1:S.room;let canOpen=lab||S.resume==='exit'||S.phase==='reward'||S.phase==='exit';let colors=['#c1c5c5','#79b68c','#a78bd1','#d8b36b'];let selected=null,dragging=null;
+ frontScreen('cargo465',`<section class="cargo465"><header><button id="cargoBack">‹</button><div><small>ЭКСПЕДИЦИЯ / ГРУЗ</small><h1>Грузовой отсек</h1></div><strong id="cargoValue"></strong></header><div class="cargoCrate"><div class="crate465"><i></i><b></b><em></em></div><button id="cargoOpen">Открыть контейнер</button></div><div id="cargoPending"></div><div id="cargoGrid" aria-label="Грузовой отсек"></div><div class="cargoCapacity"><span>ЗАНЯТО</span><div><i id="cargoFill"></i></div><strong id="cargoCount"></strong></div><div id="cargoStatus" role="status"></div><footer><button id="cargoRotate">Повернуть</button><button id="cargoDrop">Выбросить</button></footer>${!lab&&(S.resume==='exit'||S.phase==='exit')&&!S.sale466?'<button id="cargoTrade466">Торговый сектор →</button>':''}</section>`);
+ if($('#cargoTrade466'))$('#cargoTrade466').onclick=()=>{if(!value466()||c.pending)return;S.phase='exit';trade466()};const grid=$('#cargoGrid'),status=$('#cargoStatus');
+ const panel=grid.closest('.cargo465'),pendingEl=panel.querySelector('#cargoPending'),nodes=new Map();
+ let pendingKey=null,disposed=false;
  const connected=()=>!disposed&&grid.isConnected&&(lab?window.cargoLab465===c:S?.cargo465===c);
  function cue(kind,rarity=0){window.cargoCue473?.(kind,rarity)}
  function announce(){grid.dispatchEvent(new CustomEvent('cargo473change',{bubbles:true}))}
  function commit(items,pending,opened=c.opened){
-  if(!connected()||!valid(items,pending,opened)){status.textContent='Операция отменена: неверное размещение. Груз сохранён.';return false}
+  if(!connected()||!validCargo473(items,pending,opened)){status.textContent='Операция отменена: неверное размещение. Груз сохранён.';return false}
   const previous={items:c.items,pending:c.pending,opened:c.opened};Object.assign(c,{items,pending,opened});
   if(!lab&&!save()){Object.assign(c,previous);status.textContent='Не удалось сохранить. Груз не изменён. Повтори попытку.';return false}
+  if(!lab&&!debug)mirrorRun473();if(window.__osMotion468)window.__osMotion468.lastMoves=items.filter(n=>{const o=previous.items.find(p=>p.id===n.id);return o&&(o.x!==n.x||o.y!==n.y)}).length;
   status.textContent='';return true
  }
  function select(id){selected=id;for(const [key,b] of nodes)b.classList.toggle('chosen',key===id);announce()}
@@ -84,6 +87,6 @@ function openCargo(back=renderPauseMenu,lab=false){let c=lab?window.cargoLab465?
  panel.querySelector('#cargoOpen').onclick=()=>{if(!connected()||dragging||panel.querySelector('#cargoOpen').disabled)return;const item=Cargo465.roll(lab?465:seed,room);if(commit(c.items,item,[...c.opened,room])){panel.querySelector('.crate465').classList.add('opened');combatSfx('confirm');paint()}};
  panel.querySelector('#cargoRotate').onclick=()=>{if(dragging)return;const p=c.items.find(p=>p.id===selected);if(!p)return;const packed=Cargo465.move(c.items,p.id,p.x,p.y,true);if(!packed){status.textContent='Недостаточно места для поворота';return}if(commit(packed,c.pending))paint()};
  panel.querySelector('#cargoDrop').onclick=()=>{if(dragging||!selected)return;if(commit(c.items.filter(p=>p.id!==selected),c.pending)){selected=null;paint()}};
- if(!valid(c.items,c.pending,c.opened)){status.textContent='Сохранение груза повреждено. Изменения заблокированы.';for(const b of panel.querySelectorAll('button:not(#cargoBack)'))b.disabled=true;return}
+ if(!validCargo473(c.items,c.pending,c.opened)){panel.dataset.cargoFault473='true';status.textContent='Сохранение груза повреждено. Изменения заблокированы.';for(const b of panel.querySelectorAll('button:not(#cargoBack)'))b.disabled=true;return}
  paint(false);
 }

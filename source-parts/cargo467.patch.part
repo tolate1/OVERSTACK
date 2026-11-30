@@ -314,11 +314,11 @@ function synthCargo467(ctx,destination,kind,rarity=0,start=ctx.currentTime){
  if(kind==='accept'&&tier>=2){const osc=ctx.createOscillator(),gain=ctx.createGain(),at=start+.18;osc.type='sine';osc.frequency.setValueAtTime(tier===3?1040:880,at);gain.gain.setValueAtTime(0,at);gain.gain.linearRampToValueAtTime(.012,at+.01);gain.gain.exponentialRampToValueAtTime(.0001,at+.22);osc.connect(gain);gain.connect(master);osc.start(at);osc.stop(at+.225);osc.onended=()=>{osc.disconnect();gain.disconnect()};end=Math.max(end,.405)}
  return end;
 }
-let lastCargoSlot467=-Infinity;
+let lastCargoSlot467=-Infinity,lastSlotSample473=-Infinity;
 function cargoSound467(kind,rarity=0){
  if(!sound||debug||document.hidden)return;
  const cue={open:'crate-open',accept:'loot-reveal',slot:'loot-place',rotate:'loot-place',discard:'loot-place'}[kind];
- if(cue&&window.playGameAudio468){window.playGameAudio468(cue,'ui',rarity>=2?1.1:1);return}
+ if(cue&&window.playGameAudio468){if(kind==='slot'){const now=performance.now();if(now-lastSlotSample473<75)return;lastSlotSample473=now}if(window.playGameAudio468(cue,'ui',rarity>=2?1.1:1))return}
  try{
   audio??=new (window.AudioContext||window.webkitAudioContext)();
   if(audio.state==='suspended'){audio.resume().catch(()=>{});return}
@@ -428,13 +428,13 @@ saleResult466=function(...args){
 };
 __test.garage466=garage466;
 function decorate(lab=false){
- const panel=document.querySelector('.cargo465:not(.trade466)');if(!panel)return;
+ const panel=document.querySelector('.cargo465:not(.trade466)');if(!panel||panel.dataset.cargoFault473)return;
  panel.classList.add('cargo467');const state=lab?window.cargoLab465:cargoState();const world=dnaGrounds[biome461()]?.src||os29Landscape;panel.style.setProperty('--cargo-world','url('+world+')');
  const el=panel.querySelector('.crate465');el.insertAdjacentHTML('beforeend',crate);
  const b=panel.querySelector('#cargoOpen'),copy=document.createElement('div');copy.className='crate-copy';const label=document.createElement('span');label.textContent='ГРУЗОВОЙ МОДУЛЬ';b.before(copy);copy.append(label,b);
  const value=panel.querySelector('#cargoValue');
  function token(){if(value.querySelector('svg'))return;const n=value.textContent.replace(/[^0-9]/g,'');value.textContent=n;value.insertAdjacentHTML('beforeend',credit466())}
- token();new MutationObserver(token).observe(value,{childList:true,characterData:true,subtree:true});
+ token();
 
  const grid=panel.querySelector('#cargoGrid'),status=panel.querySelector('#cargoStatus'),pending=panel.querySelector('#cargoPending'),rotate=panel.querySelector('#cargoRotate'),drop=panel.querySelector('#cargoDrop'),trade=panel.querySelector('#cargoTrade466');
  const inspect=document.createElement('section');inspect.className='cargoInspect';inspect.innerHTML='<div class="inspectArt"></div><div class="inspectCopy"><small></small><strong></strong><div class="inspectMeta"></div></div><div class="inspectValue"></div>';
@@ -443,6 +443,7 @@ function decorate(lab=false){
  const colors=['#c1c5c5','#79b68c','#a78bd1','#d8b36b'],names=['ОБЫЧНЫЙ','НЕОБЫЧНЫЙ','ЭПИЧЕСКИЙ','ЛЕГЕНДАРНЫЙ'];
  let inspected=null,inspectKey='',grip=null,previewKey='',lastRevealId=null,arrivalId=null;
  function sync(){
+  if(!panel.isConnected)return;token();
   const chosen=grid.querySelector('.chosen'),p=state.items.find(i=>i.id===chosen?.dataset.id);inspected=p||null;
   rotate.disabled=!p;drop.disabled=!p;if(trade)trade.disabled=!state.items.length||!!state.pending;
   for(const item of grid.children){const entry=state.items.find(i=>i.id===item.dataset.id);if(entry){item.dataset.rarity=String(entry.rarity);item.dataset.art=entry.art;item.dataset.kind=kind467(entry);item.dataset.tier=['I','II','III','IV'][entry.rarity];item.setAttribute('aria-label',entry.name+', '+names[entry.rarity]+', '+entry.value);if(!item.querySelector('.cargoTier')){const mark=document.createElement('span');mark.className='cargoTier';mark.textContent=item.dataset.tier;mark.setAttribute('aria-hidden','true');item.append(mark)}}if(item.dataset.id===arrivalId)item.dataset.arrival='true'}
@@ -473,7 +474,7 @@ function decorate(lab=false){
  panel.addEventListener('click',e=>{
   const id=e.target.closest('button')?.id,a=beforeAction;beforeAction=null;if(!a||id!==a.id)return;
   if(id==='cargoOpen'&&state.pending&&!a.pending)cargoSound467('open');
-  else if(id==='cargoAccept'&&a.pending){if(!state.pending){arrivalId=a.pending.id;cargoSound467('accept',a.pending.rarity)}else cargoSound467('blocked')}
+  else if(id==='cargoAccept'&&a.pending){if(!state.pending){arrivalId=a.pending.id;sync();cargoSound467('accept',a.pending.rarity)}else cargoSound467('blocked')}
   else if(id==='cargoReject'&&a.pending&&!state.pending)cargoSound467('reject');
   else if(id==='cargoRotate'&&a.selected){const p=state.items.find(i=>i.id===a.selected.id);cargoSound467(p&&(p.w!==a.selected.w||p.h!==a.selected.h||p.w===p.h)&&!status.textContent?'rotate':'blocked')}
   else if(id==='cargoDrop'&&state.items.length<a.items)cargoSound467('discard');
