@@ -321,7 +321,7 @@ function cargoSound467(kind,rarity=0){
   audio??=new (window.AudioContext||window.webkitAudioContext)();
   if(audio.state==='suspended'){audio.resume().catch(()=>{});return}
   if(kind==='slot'){if(audio.currentTime-lastCargoSlot467<.075)return;lastCargoSlot467=audio.currentTime}
-  synthCargo467(audio,audio.destination,kind,rarity);
+  synthCargo467(audio,window.audioBusEnsure468?.()?.ui||audio.destination,kind,rarity);
  }catch{}
 }
 /* Offline-only probe for CI; no live audio side effects. */
