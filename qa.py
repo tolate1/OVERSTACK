@@ -389,7 +389,7 @@ def cargo_cancel(page, ctx, size):
 
 def cargo_audio(page, ctx, size):
     stats = page.evaluate('window.__test.cargoAudio467()')
-    assert len(stats)==10
+    assert len(stats)==14
     (folder/'audio').mkdir(exist_ok=True)
     for name, value in stats.items():
         pcm=base64.b64decode(value.pop('pcm16'))
@@ -403,7 +403,8 @@ def cargo_audio(page, ctx, size):
         assert value['tail'] < 0.0001, (name,value)
         assert 0 < value['duration'] < 0.8, (name,value)
     assert stats['accept-0']['weighted'] != stats['accept-3']['weighted']
-    assert len(set(round(v['weighted'],5) for v in stats.values()))==10
+    assert len(set(round(v['weighted'],5) for v in stats.values()))==14
+    assert len({round(stats[f'reveal-{t}']['duration'],3) for t in range(4)})==4
     (folder/'cargo-audio.json').write_text(json.dumps(stats,indent=2),encoding='utf-8')
 
 def trade_gestures(page, ctx, size):
@@ -1024,6 +1025,48 @@ def manifest_layout_477(page, ctx, size):
     assert page.locator('.lootHeader477 strong').inner_text()=='Контейнер разобран'
     shot(page,'manifest-complete-477-'+str(size[0]))
 
+def manifest_transfer_478(page, ctx, size):
+    # Actual normal encounter. Transfer only after the synchronous save commits.
+    page.evaluate("__test.reset(47533);__test.clear();__test.debugOff();take(S.offered[0])")
+    p=page.locator('.worldLoot474')
+    if not page.evaluate('__test.worldLoot474().near'):
+        p.click()
+        page.wait_for_function('__test.worldLoot474().near&&!__test.worldLoot474().flight')
+    p.click()
+    page.locator('.lootTray475').wait_for()
+    page.wait_for_function("document.querySelectorAll('.lootSlot475[data-state=hidden]').length===0&&!document.querySelector('#cargoAccept').disabled")
+    # Force a write failure: no phantom object or progression.
+    page.evaluate("""()=>{window.oldSet478=Storage.prototype.setItem;
+      Storage.prototype.setItem=function(k,v){if(k===STORE)throw new DOMException('QA','QuotaExceededError');return oldSet478.call(this,k,v)};
+      document.querySelector('#cargoAccept').click()}""")
+    assert page.evaluate("S.loot474.cursor===0&&S.cargo465.items.length===0&&!document.querySelector('.lootTransfer478')")
+    page.evaluate("()=>{Storage.prototype.setItem=window.oldSet478}")
+    # Synchronous inspection avoids relying on screenshot/IPC timing.
+    first=page.evaluate("""()=>{const id=S.cargo465.pending.id;document.querySelector('#cargoAccept').click();
+      const ghost=document.querySelector('.lootTransfer478'),target=document.querySelector('#cargoGrid [data-transfer478]');
+      return {id,ghost:ghost?.dataset.item,target:target?.dataset.id,stored:read(STORE).state.cargo465.items.some(p=>p.id===id),
+       cursor:S.loot474.cursor,blocked:ghost&&getComputedStyle(ghost).pointerEvents!=='none'}}""")
+    assert first['ghost']==first['target']==first['id'] and first['stored'] and first['cursor']==1 and not first['blocked']
+    shot(page,'loot-transfer-478-'+str(size[0]))
+    page.wait_for_function("!document.querySelector('.lootTransfer478,[data-transfer478]')")
+    assert page.evaluate("S.loot474.cursor===1&&validSave(read(STORE))")
+    # Interrupt after a second successful commit. Cleanup is visual only.
+    second=page.evaluate("""()=>{const id=S.cargo465.pending.id;document.querySelector('#cargoAccept').click();
+      const started=!!document.querySelector('.lootTransfer478');window.dispatchEvent(new Event('blur'));
+      return {started,clean:!document.querySelector('.lootTransfer478,[data-transfer478]'),cursor:S.loot474.cursor,
+       persisted:read(STORE).state.cargo465.items.some(p=>p.id===id)}}""")
+    assert second['started'] and second['clean'] and second['cursor']==2 and second['persisted']
+    # Reduced-motion fallback must keep transaction and UI immediate.
+    page.emulate_media(reduced_motion='reduce')
+    page.click('#cargoAccept')
+    assert page.evaluate("S.loot474.cursor===3&&S.cargo465.items.length===3&&validSave(read(STORE))")
+    assert page.locator('.lootTransfer478,[data-transfer478]').count()==0
+    shot(page,'loot-transfer-complete-478-'+str(size[0]))
+    page.reload(wait_until='load');page.wait_for_function('window.__test')
+    page.evaluate('restore();openCargo()')
+    assert page.evaluate("S.loot474.cursor===3&&S.cargo465.items.length===3&&validSave(read(STORE))")
+    assert page.locator('.lootTransfer478,[data-transfer478]').count()==0
+
 def lab_meta(page, ctx, size):
     page.goto(url+'/Component_Lab_4.67.html',wait_until='load',timeout=45000)
     frame=page.frame_locator('#frame')
@@ -1039,7 +1082,7 @@ def check(browser, fn, size):
     options = {'viewport':{'width':size[0],'height':size[1]},'device_scale_factor':1}
     if fn.__name__ in ('trade_touch_tap','world_loot_touch_476'):
         options['has_touch']=True
-    recording = size == (390,844) and fn.__name__ in ('home','cargo','trade','garage','pickup_rearrange','pickup_fragmentation','trade_vfx_capture','natural_combat_capture','evacuation_471','world_loot_474','loot_motion_475')
+    recording = size == (390,844) and fn.__name__ in ('home','cargo','trade','garage','pickup_rearrange','pickup_fragmentation','trade_vfx_capture','natural_combat_capture','evacuation_471','world_loot_474','loot_motion_475','manifest_transfer_478')
     if recording:
         options.update(record_video_dir=str(folder/'motion'),record_video_size={'width':390,'height':844})
     context = browser.new_context(**options)
@@ -1082,7 +1125,7 @@ try:
             for size in [(320,568),(390,844),(430,932)]:
                 for fn in (cargo,cargo_rarity,trade,garage,pickup_overflow_retry,cargo_stability_473,cargo_repeat_473,world_loot_474,world_loot_press_476,manifest_layout_477):
                     report['cases'].append(check(browser,fn,size))
-            for fn in (lab_cargo,reduced_cargo,packing_stress,cargo_cancel,cargo_audio,trade_gestures,trade_touch_tap,catalog_identity,pickup_fragmentation,sale_navigation,pickup_rearrange,pickup_budget,sale_persistence,trade_scaling,trade_vfx_capture,natural_combat_capture,audio_live,performance_probe,trade_transfer_restore,lab_meta,evacuation_471,weapon_vfx_472,expedition_policy_472,trade_write_failure_473,multi_loot_475,loot_motion_475,world_loot_touch_476,loot_skip_476):
+            for fn in (lab_cargo,reduced_cargo,packing_stress,cargo_cancel,cargo_audio,trade_gestures,trade_touch_tap,catalog_identity,pickup_fragmentation,sale_navigation,pickup_rearrange,pickup_budget,sale_persistence,trade_scaling,trade_vfx_capture,natural_combat_capture,audio_live,performance_probe,trade_transfer_restore,lab_meta,evacuation_471,weapon_vfx_472,expedition_policy_472,trade_write_failure_473,multi_loot_475,loot_motion_475,world_loot_touch_476,loot_skip_476,manifest_transfer_478):
                 report['cases'].append(check(browser,fn,(390,844)))
         finally:
             browser.close()

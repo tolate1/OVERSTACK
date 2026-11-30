@@ -74,7 +74,17 @@ function openCargo(back=renderPauseMenu,lab=false){let c=lab?window.cargoLab465?
    if(c.pending){const item=c.pending,card=document.createElement('div');card.className='cargoReveal';card.style.setProperty('--rare',colors[item.rarity]);card.innerHTML=cargoArt(item);
     const text=document.createElement('span');text.textContent=item.name;const small=document.createElement('small');small.textContent=item.w+' × '+item.h+' · '+item.value+' ◈';text.append(small);card.append(text);
     const accept=document.createElement('button');accept.id='cargoAccept';accept.textContent='Взять';const reject=document.createElement('button');reject.id='cargoReject';reject.textContent='Оставить';card.append(accept,reject);pendingEl.append(card);
-    accept.onclick=()=>{if(!connected()||dragging||c.pending!==item)return;const packed=Cargo465.pickup467(c.items,item);if(!packed){status.textContent='Нет места. Освободи ячейки.';return}if(commit(packed,null,c.opened,'taken')){combatSfx('confirm');paint()}};
+    accept.onclick=()=>{
+     if(!connected()||dragging||c.pending!==item)return;
+     const packed=Cargo465.pickup467(c.items,item);
+     if(!packed){status.textContent='Нет места. Освободи ячейки.';return}
+     const physical=!lab&&!!currentManifest475(c,room),from=physical?card.querySelector(':scope > svg')?.getBoundingClientRect():null;
+     if(commit(packed,null,c.opened,'taken')){
+      if(!physical)combatSfx('confirm');
+      paint();
+      if(physical)window.cargoPickup478?.(panel,item,from,nodes.get(item.id));
+     }
+    };
     reject.onclick=()=>{if(!connected()||dragging||c.pending!==item)return;if(commit(c.items,null,c.opened,'left'))paint(false)};
    }
   }announce()

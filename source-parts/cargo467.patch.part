@@ -298,20 +298,29 @@ const cargoVoices467={
  accept:[[0,.09,200,112,.039,'triangle'],[.055,.16,420,520,.023,'sine'],[.11,.16,630,740,.017,'sine']],
  reject:[[0,.085,250,104,.024,'triangle'],[.045,.055,520,180,.009,'sine']]
 };
+// Four short, authored reveal signatures; different rhythm, contour and duration.
+const revealVoices478=[
+ [[0,.07,220,118,.032,'triangle'],[.044,.105,490,360,.017,'sine']],
+ [[0,.07,230,128,.031,'triangle'],[.052,.11,395,510,.020,'sine'],[.126,.115,590,475,.014,'sine']],
+ [[0,.085,196,116,.035,'triangle'],[.045,.14,420,615,.022,'sine'],[.135,.16,620,810,.018,'sine'],[.215,.13,930,710,.011,'sine']],
+ [[0,.09,170,94,.037,'triangle'],[.045,.17,330,530,.023,'sine'],[.13,.18,515,785,.021,'sine'],[.22,.20,780,1040,.016,'sine'],[.31,.19,1220,880,.011,'sine']]
+];
 function synthCargo467(ctx,destination,kind,rarity=0,start=ctx.currentTime){
- const recipe=cargoVoices467[kind];
+ const tier=Math.max(0,Math.min(3,Math.floor(Number(rarity)||0)));
+ const recipe=kind==='reveal'?revealVoices478[tier]:cargoVoices467[kind];
  if(!recipe)return 0;
- const tier=Math.max(0,Math.min(3,Number(rarity)||0)),master=ctx.createGain();master.gain.value=.78;master.connect(destination);
- let end=0;
+ const master=ctx.createGain();master.gain.value=.78;master.connect(destination);
+ let end=0,remaining=recipe.length+(kind==='accept'&&tier>=2?1:0);
+ const release=()=>{if(--remaining===0)master.disconnect()};
  for(const [offset,duration,from,to,amp,type] of recipe){
   const at=start+offset,osc=ctx.createOscillator(),gain=ctx.createGain();
   osc.type=type;const pitch=kind==='accept'?1+tier*.11:1;
   osc.frequency.setValueAtTime(from*pitch,at);osc.frequency.exponentialRampToValueAtTime(to*pitch,at+duration);
   gain.gain.setValueAtTime(.0001,at);gain.gain.linearRampToValueAtTime(amp,at+Math.min(.008,duration*.22));gain.gain.exponentialRampToValueAtTime(.0001,at+duration);gain.gain.linearRampToValueAtTime(0,at+duration+.004);
   osc.connect(gain);gain.connect(master);osc.start(at);osc.stop(at+duration+.006);end=Math.max(end,offset+duration+.006);
-  osc.onended=()=>{osc.disconnect();gain.disconnect()};
+  osc.onended=()=>{osc.disconnect();gain.disconnect();release()};
  }
- if(kind==='accept'&&tier>=2){const osc=ctx.createOscillator(),gain=ctx.createGain(),at=start+.18;osc.type='sine';osc.frequency.setValueAtTime(tier===3?1040:880,at);gain.gain.setValueAtTime(0,at);gain.gain.linearRampToValueAtTime(.012,at+.01);gain.gain.exponentialRampToValueAtTime(.0001,at+.22);osc.connect(gain);gain.connect(master);osc.start(at);osc.stop(at+.225);osc.onended=()=>{osc.disconnect();gain.disconnect()};end=Math.max(end,.405)}
+ if(kind==='accept'&&tier>=2){const osc=ctx.createOscillator(),gain=ctx.createGain(),at=start+.18;osc.type='sine';osc.frequency.setValueAtTime(tier===3?1040:880,at);gain.gain.setValueAtTime(0,at);gain.gain.linearRampToValueAtTime(.012,at+.01);gain.gain.exponentialRampToValueAtTime(.0001,at+.22);osc.connect(gain);gain.connect(master);osc.start(at);osc.stop(at+.225);osc.onended=()=>{osc.disconnect();gain.disconnect();release()};end=Math.max(end,.405)}
  return end;
 }
 let lastCargoSlot467=-Infinity,lastSlotSample473=-Infinity;
@@ -332,7 +341,7 @@ __test.cargoAudio467=async()=>{
  const C=window.OfflineAudioContext||window.webkitOfflineAudioContext;
  if(!C)throw new Error('OfflineAudioContext unavailable');
  const out={};
- for(const [kind,tier] of [...Object.keys(cargoVoices467).map(k=>[k,0]),['accept',3]]){
+ for(const [kind,tier] of [...Object.keys(cargoVoices467).map(k=>[k,0]),['accept',3],...[0,1,2,3].map(t=>['reveal',t])]){
   const ctx=new C(1,32000,32000);const duration=synthCargo467(ctx,ctx.destination,kind,tier,.01);const buffer=await ctx.startRendering(),data=buffer.getChannelData(0);
   let peak=0,energy=0,tail=0,weighted=0;
   for(let i=0;i<data.length;i++){const a=Math.abs(data[i]);peak=Math.max(peak,a);energy+=a*a;weighted+=a*i;if(i>data.length*.9)tail=Math.max(tail,a)}
@@ -474,7 +483,7 @@ function decorate(lab=false){
  panel.addEventListener('click',e=>{
   const id=e.target.closest('button')?.id,a=beforeAction;beforeAction=null;if(!a||id!==a.id)return;
   if(id==='cargoOpen'&&state.pending&&!a.pending)cargoSound467('open');
-  else if(id==='cargoAccept'&&a.pending){if(state.items.some(p=>p.id===a.pending.id)){arrivalId=a.pending.id;sync();cargoSound467('accept',a.pending.rarity)}else cargoSound467('blocked')}
+  else if(id==='cargoAccept'&&a.pending){if(state.items.some(p=>p.id===a.pending.id)){if(!panel.classList.contains('lootManifest477')){arrivalId=a.pending.id;sync();cargoSound467('accept',a.pending.rarity)}}else cargoSound467('blocked')}
   else if(id==='cargoReject'&&a.pending&&state.pending?.id!==a.pending.id)cargoSound467('reject');
   else if(id==='cargoRotate'&&a.selected){const p=state.items.find(i=>i.id===a.selected.id);cargoSound467(p&&(p.w!==a.selected.w||p.h!==a.selected.h||p.w===p.h)&&!status.textContent?'rotate':'blocked')}
   else if(id==='cargoDrop'&&state.items.length<a.items)cargoSound467('discard');
