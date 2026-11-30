@@ -371,12 +371,15 @@ def cargo_cancel(page, ctx, size):
         openCargo();
     }""")
     before=page.evaluate('JSON.stringify(S.cargo465.items)')
+    page.locator('#cargoGrid').evaluate("el=>el.addEventListener('pointerdown',e=>{window.qaPointer473=e.pointerId},{capture:true,once:true})")
     r=page.locator('#cargoGrid').bounding_box()
     page.mouse.move(r['x']+15,r['y']+15)
     page.mouse.down()
     page.mouse.move(r['x']+r['width']/3+15,r['y']+15,steps=6)
     assert page.locator('#cargoGrid').get_attribute('data-preview')=='valid'
-    page.locator('#cargoGrid').dispatch_event('pointercancel',{'pointerId':1})
+    pointer_id=page.evaluate('window.qaPointer473')
+    assert isinstance(pointer_id,int)
+    page.locator('#cargoGrid').dispatch_event('pointercancel',{'pointerId':pointer_id,'isPrimary':True})
     page.mouse.up()
     assert page.evaluate('JSON.stringify(S.cargo465.items)')==before
     assert page.locator('#cargoGrid').get_attribute('data-preview') is None
@@ -771,12 +774,15 @@ def cargo_stability_473(page, ctx, size):
     before=page.evaluate('JSON.stringify(S.cargo465)')
     grid=page.locator('#cargoGrid').bounding_box()
     x,y=grid['x']+grid['width']/12,grid['y']+grid['height']/10
+    page.locator('#cargoGrid').evaluate("el=>el.addEventListener('pointerdown',e=>{window.qaPointer473=e.pointerId},{capture:true,once:true})")
     page.mouse.move(x,y);page.mouse.down()
+    pointer_id=page.evaluate('window.qaPointer473')
+    assert isinstance(pointer_id,int)
     assert page.evaluate('window.stableNode473===document.querySelector("[data-id=stable-a]")')
-    page.locator('#cargoGrid').dispatch_event('pointerup',{'pointerId':99,'pointerType':'touch','isPrimary':False})
+    page.locator('#cargoGrid').dispatch_event('pointerup',{'pointerId':pointer_id+100,'pointerType':'touch','isPrimary':False})
     assert page.locator('.cargoItem.held').count()==1
     page.mouse.move(x+grid['width']/3,y,steps=12)
-    page.locator('#cargoGrid').dispatch_event('pointercancel',{'pointerId':1})
+    page.locator('#cargoGrid').dispatch_event('pointercancel',{'pointerId':pointer_id,'isPrimary':True})
     page.mouse.up()
     assert page.evaluate('JSON.stringify(S.cargo465)')==before
     assert page.locator('.held').count()==0
@@ -791,8 +797,10 @@ def cargo_stability_473(page, ctx, size):
     saved=page.evaluate('JSON.stringify(S.cargo465)')
     page.reload(wait_until='load');page.wait_for_function('window.__test');page.evaluate('restore();openCargo()')
     assert page.evaluate('JSON.stringify(S.cargo465)')==saved
-    page.evaluate("const broken=read(STORE);broken.state.cargo465.items[1].x=broken.state.cargo465.items[0].x;broken.state.cargo465.items[1].y=broken.state.cargo465.items[0].y;localStorage.setItem(STORE,JSON.stringify(broken))")
-    page.reload(wait_until='load');page.wait_for_function('window.__test');page.evaluate('restore();openCargo()')
+    page.evaluate("const broken=read(STORE);broken.state.cargo465.items[1].x=broken.state.cargo465.items[0].x;broken.state.cargo465.items[1].y=broken.state.cargo465.items[0].y;localStorage.setItem(STORE,JSON.stringify(broken));window.__runtimeFault473=true")
+    page.reload(wait_until='load');page.wait_for_function('window.__test')
+    assert page.evaluate('!validSave(JSON.parse(localStorage.getItem(STORE)))')
+    page.evaluate('restore();openCargo()')
     assert page.evaluate('JSON.stringify(S.cargo465)')==saved
     shot(page,'cargo-stability-'+str(size[0]))
 
