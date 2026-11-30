@@ -25,7 +25,9 @@ jobs:
       - name: Parse Python build and QA sources
         run: python -m py_compile assemble.py qa.py syntax_check.py art/*.py
       - name: Verify and assemble original source
-        run: python assemble.py
+        env:
+          OVERSTACK_BAKE_WORKERS: '2'
+        run: python -u assemble.py
       - name: Parse candidate and baseline JavaScript
         run: python syntax_check.py
       - name: Install pinned Playwright
@@ -59,6 +61,7 @@ jobs:
             baseline.html
             Component_Lab_4.67.html
             source-parts/manifest.json
+            build-metrics.json
             docs/
             assets/audio/
             art/

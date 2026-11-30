@@ -2,7 +2,9 @@
 All poses of a crate share a fixed orthographic camera and image framing.
 """
 from math import sin, cos, pi
-import struct, zlib
+import struct, zlib, os, sys, time
+from concurrent.futures import ProcessPoolExecutor
+from multiprocessing import get_context
 from .hauler470 import Model, render
 
 KINDS=('microchip','power','drive','bearing','optic','rod')
@@ -194,6 +196,35 @@ def loaded_crate482(kinds,mask,angle=pi*.56,unlock=1,illuminated=True):
         if mask&(1<<i):place_crate_item482(m,kind,x,y,w,l,h,turn)
     return m
 
+def _opening_sequence484(task):
+    kinds, parameters, framing = task
+    started = time.monotonic()
+    sequence = [
+        render('isometric',size=176,model=loaded_crate482(kinds,(1<<len(kinds))-1,*parameters[i]),framing=framing)
+        for i in range(4,17)]
+    return '+'.join(kinds), sequence, time.monotonic()-started
+
+def opening_batches484(combinations,parameters,framing):
+    # Offline only. Fork is deliberately confined to Linux, where the build
+    # entry point is single-threaded and workers cannot rerun assemble.py.
+    # A portable serial path remains the default outside CI.
+    requested=max(1,min(2,int(os.environ.get('OVERSTACK_BAKE_WORKERS','1'))))
+    workers=requested if sys.platform.startswith('linux') else 1
+    jobs=[(kinds,parameters,framing) for kinds in combinations]
+    started=time.monotonic();result={}
+    def collect(iterator):
+        for key,seq,elapsed in iterator:
+            result[key]=seq
+            print(f'Loaded hinge {key}: {len(seq)} frames, {elapsed:.2f}s render',flush=True)
+    if workers==1:
+        collect(map(_opening_sequence484,jobs))
+    else:
+        with ProcessPoolExecutor(max_workers=workers,mp_context=get_context('fork')) as pool:
+            # map keeps deterministic manifest insertion order, even if workers finish out of order.
+            collect(pool.map(_opening_sequence484,jobs))
+    print(f'Loaded hinge batch: {len(result)} manifests, {workers} worker(s), {time.monotonic()-started:.2f}s',flush=True)
+    return result
+
 def bake():
     models={k:render('catalog' if k in ('rod','drive') else 'isometric',size=256,model=salvage(k)) for k in KINDS}
     # Uniform temporal frames; first three frames unlock, then damped rotation.
@@ -214,7 +245,5 @@ def bake():
     # Until index 3 the lid is still closed; use the original latch sprites.
     # Index 17 reuses the full occupancy final pose. All 13 intermediate
     # frames include actual contents, sharing exactly the same framing.
-    openings={'+'.join(kinds):[
-        render('isometric',size=176,model=loaded_crate482(kinds,(1<<len(kinds))-1,*parameters[i]),framing=framing)
-        for i in range(4,17)] for kinds in combinations}
+    openings=opening_batches484(combinations,parameters,framing)
     return models,frames,render('isometric',size=320,model=settlement()),loads,openings

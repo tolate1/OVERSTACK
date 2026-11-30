@@ -1,8 +1,9 @@
 from pathlib import Path
-import hashlib, json, base64
+import hashlib, json, base64, time, os, sys
 from art.hauler470 import render
 from art.salvage471 import bake, alpha_bounds
 root = Path(__file__).resolve().parent
+build_started = time.monotonic()
 manifest = json.loads((root / 'source-parts/manifest.json').read_text(encoding='utf-8'))
 for name, spec in manifest.items():
     data = b''.join((root / part).read_bytes() for part in spec['parts'])
@@ -40,7 +41,10 @@ for token, view, weapon in [('HAULER_TOP','top',None),('HAULER_ISO','isometric',
     key = ('__'+token+'470__').encode()
     if patch.count(key)!=1: raise SystemExit('Missing art token '+token)
     patch=patch.replace(key,base64.b64encode(render(view,weapon=weapon)))
+salvage_started=time.monotonic()
 salvage, crate_frames, settlement, crate_loads, crate_openings = bake()
+salvage_elapsed=time.monotonic()-salvage_started
+assert len(crate_loads)==24 and len(crate_openings)==8 and all(len(s)==13 for s in crate_openings.values()), 'Incomplete crate sprite bake'
 assets471 = {k:base64.b64encode(v).decode('ascii') for k,v in salvage.items()}
 assets471['bounds'] = {k:alpha_bounds(v) for k,v in salvage.items()}
 assets471['crate'] = [base64.b64encode(v).decode('ascii') for v in crate_frames]
@@ -63,9 +67,32 @@ if not game.rstrip().endswith(marker):
     raise SystemExit('Missing expected closing document marker')
 game = game.rstrip()[:-len(marker)] + patch + marker + b'\n'
 (root / 'OVERSTACK.html').write_bytes(game)
-print('4.83 candidate SHA-256:', hashlib.sha256(game).hexdigest())
+print('4.84 candidate SHA-256:', hashlib.sha256(game).hexdigest())
 # Dedicated standalone cargo component lab. Uses exactly the candidate game bytes.
-lab = '''<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OVERSTACK 4.83 Cargo Lab</title><style>body{margin:0;background:#171b1b;color:#e0e3db;font:14px system-ui}header{padding:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}button,select{background:#303a34;color:inherit;border:1px solid #69766b;border-radius:6px;padding:8px}iframe{display:block;margin:auto;border:1px solid #555;max-width:100%;width:390px;height:844px}</style><header><strong>OVERSTACK / Cargo Lab 4.83</strong><button id="empty">Пустой отсек</button><button id="rarity">4 редкости</button><button id="trade">Торговля</button><button id="sale">Продажа</button><button id="garage">Арсенал</button><button id="evac">Эвакуация</button><select id="size"><option value="390,844">390 × 844</option><option value="320,568">320 × 568</option><option value="430,932">430 × 932</option></select></header><iframe id="frame" title="Cargo component" sandbox="allow-scripts allow-same-origin"></iframe><script>const game=__GAME__;const frame=document.getElementById("frame");frame.srcdoc=game;function scene(name){frame.contentWindow.postMessage({kind:"cargo467lab",name},"*")}document.getElementById("empty").onclick=()=>scene("empty");document.getElementById("rarity").onclick=()=>scene("rarity");for(const name of ["trade","sale","garage","evac"])document.getElementById(name).onclick=()=>scene(name);document.getElementById("size").onchange=e=>{const [w,h]=e.target.value.split(",");frame.style.width=w+"px";frame.style.height=h+"px"};frame.onload=()=>scene("empty");</script></html>'''
+lab = '''<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OVERSTACK 4.84 Cargo Lab</title><style>body{margin:0;background:#171b1b;color:#e0e3db;font:14px system-ui}header{padding:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}button,select{background:#303a34;color:inherit;border:1px solid #69766b;border-radius:6px;padding:8px}iframe{display:block;margin:auto;border:1px solid #555;max-width:100%;width:390px;height:844px}</style><header><strong>OVERSTACK / Cargo Lab 4.84</strong><button id="empty">Пустой отсек</button><button id="rarity">4 редкости</button><button id="trade">Торговля</button><button id="sale">Продажа</button><button id="garage">Арсенал</button><button id="evac">Эвакуация</button><select id="size"><option value="390,844">390 × 844</option><option value="320,568">320 × 568</option><option value="430,932">430 × 932</option></select></header><iframe id="frame" title="Cargo component" sandbox="allow-scripts allow-same-origin"></iframe><script>const game=__GAME__;const frame=document.getElementById("frame");frame.srcdoc=game;function scene(name){frame.contentWindow.postMessage({kind:"cargo467lab",name},"*")}document.getElementById("empty").onclick=()=>scene("empty");document.getElementById("rarity").onclick=()=>scene("rarity");for(const name of ["trade","sale","garage","evac"])document.getElementById(name).onclick=()=>scene(name);document.getElementById("size").onchange=e=>{const [w,h]=e.target.value.split(",");frame.style.width=w+"px";frame.style.height=h+"px"};frame.onload=()=>scene("empty");</script></html>'''
 hook = """<script>window.addEventListener('message',e=>{if(e.source!==parent||e.data?.kind!=='cargo467lab')return;__test.reset(461);S.phase='exit';window.cargoLab465={items:[],pending:null,opened:[]};if(e.data.name==='evac'){S.room=16;S.phase='evac';renderEvac();return}if(e.data.name==='garage'){debugMeta466={credits:3000,owned:[],receipts:{},equipped:'pulse'};garage466();return}if(e.data.name==='trade'){S.cargo465={items:[{...Cargo465.roll(465,1),id:'lab-trade',value:3000,x:0,y:0}],pending:null,opened:[]};trade466();return}if(e.data.name==='sale'){debugMeta466={credits:3000,owned:[],receipts:{},equipped:'pulse'};S.sale466={id:'lab-sale',amount:3000,done:true,active:false,manifest471:[{name:'Энергостержень',kind:'rod',w:1,h:4,value:1600},{name:'Оптический блок',kind:'optic',w:2,h:2,value:1400}]};saleResult466();return}if(e.data.name==='rarity'){const kinds=['chip','servo','optic','rod'],positions=[[0,0],[2,0],[0,2],[5,0]];for(let i=0;i<4;i++){for(let room=1;room<=4096;room++){const p=Cargo465.roll(465,room);if(p.rarity===i&&p.art===kinds[i]){window.cargoLab465.items.push({...p,id:'lab-'+i,x:positions[i][0],y:positions[i][1]});break}}}}openCargo(()=>{},true)});</script>""".encode("utf-8")
 lab_game=game.replace(marker,hook+marker)
 (root / 'Component_Lab_4.67.html').write_text(lab.replace('__GAME__',json.dumps(lab_game.decode('utf-8'),ensure_ascii=False).replace('<','\\u003c')),encoding='utf-8')
+
+# Exact offline build evidence; time is deliberately excluded from game bytes.
+opening_pngs=[png for sequence in crate_openings.values() for png in sequence]
+crate_pngs=[*crate_frames,*crate_loads.values(),*opening_pngs]
+metrics484={
+    'candidate':'4.84',
+    'candidate_sha256':hashlib.sha256(game).hexdigest(),
+    'candidate_html_bytes':len(game),
+    'lab_html_bytes':(root/'Component_Lab_4.67.html').stat().st_size,
+    'salvage_bake_seconds':round(salvage_elapsed,3),
+    'build_seconds':round(time.monotonic()-build_started,3),
+    'opening_workers_requested':os.environ.get('OVERSTACK_BAKE_WORKERS','1'),
+    'opening_workers_effective':max(1,min(2,int(os.environ.get('OVERSTACK_BAKE_WORKERS','1')))) if sys.platform.startswith('linux') else 1,
+    'crate_png_count':len(crate_pngs),
+    'crate_png_bytes':sum(map(len,crate_pngs)),
+    'opening_png_count':len(opening_pngs),
+    'opening_png_bytes':sum(map(len,opening_pngs)),
+    'active_sequence_nominal_rgba_bytes':18*176*176*4,
+    'note':'RGBA estimate covers one 18-frame sequence only; excludes decoded-cache overhead, browser memory, base64 and other assets.',
+    'opening_png_sha256':{key:[hashlib.sha256(v).hexdigest() for v in seq] for key,seq in crate_openings.items()}
+}
+(root/'build-metrics.json').write_text(json.dumps(metrics484,indent=2)+'\n',encoding='utf-8')
+print('Build metrics:',json.dumps({k:v for k,v in metrics484.items() if k!='opening_png_sha256'}),flush=True)
