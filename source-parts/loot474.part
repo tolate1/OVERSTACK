@@ -82,6 +82,13 @@
 .lootDrag479{position:fixed;z-index:2147483001;pointer-events:none;display:grid;place-items:center;box-sizing:border-box;border:1px solid var(--rare);border-radius:3px;background:#26352bd9;box-shadow:0 8px 18px #000b;will-change:transform}
 .lootDrag479[data-valid="false"]{border-color:#bf877c;background:#332522dd}
 .lootDrag479 svg{width:90%;height:90%;display:block;filter:drop-shadow(0 3px 3px #0008)}
+
+/* Pre-rotation for touch, and R while holding a rectangular object. */
+.cargo467.lootManifest477 .cargoReveal.lootRotatable480{grid-template-rows:minmax(44px,auto) minmax(44px,auto)}
+.cargo467.lootManifest477 .cargoReveal #lootRotate480{display:inline-flex;align-items:center;justify-content:center;min-height:44px;max-width:100%;width:auto;padding:0 5px;margin-top:2px;border:0;background:transparent;color:#c8d8c7;font:600 11px/1.2 system-ui;text-decoration:underline;text-underline-offset:3px;white-space:normal}
+.cargo467.lootManifest477 .cargoReveal #lootRotate480[aria-pressed="true"]{color:#e8d8a8}
+.cargo467.lootManifest477 .cargoReveal[data-dragging479="true"] #lootRotate480{opacity:.5}
+@media(max-width:350px){.cargo467.lootManifest477 .cargoReveal #lootRotate480{font-size:10px;padding:0 2px}.cargo467.lootManifest477 .cargoReveal>span .lootDragHint479{font-size:9px}}
 </style>
 <script id="loot474-script">
 (()=>{

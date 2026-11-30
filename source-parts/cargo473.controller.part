@@ -34,17 +34,19 @@ function validLoot475(run){
 function currentManifest475(c,room){const z=S?.loot474;return z?.room===room&&Array.isArray(z.contents)&&z.cursor<z.contents.length&&c.pending?.id===z.contents[z.cursor].id?z:null}
 // Explicit target placement uses the same bounded packing engine as the
 // auto-pickup path. No changes to source items, orientation or item identity.
-function planPickup479(items,item,x,y){
+function orientedLoot480(item,turn=false){return turn?{...item,w:item.h,h:item.w}:item}
+function planPickup479(items,item,x,y,turn=false){
  if(!item||!Number.isInteger(x)||!Number.isInteger(y)||items.some(p=>p.id===item.id)||items.reduce((n,p)=>n+p.w*p.h,0)+item.w*item.h>30)return null;
- if(!Cargo465.fits([],x,y,item.w,item.h))return null;
- const result=Cargo465.move([...items,{...item,x:-1,y:-1}],item.id,x,y);
+ const p=orientedLoot480(item,turn);
+ if(!Cargo465.fits([],x,y,p.w,p.h))return null;
+ const result=Cargo465.move([...items,{...item,x:-1,y:-1}],item.id,x,y,turn);
  return result&&validCargo473(result,null,[])?result:null;
 }
 function openCargo(back=renderPauseMenu,lab=false){let c=lab?window.cargoLab465??={items:[],opened:[],pending:null}:cargoState(),room=lab?c.opened.length+1:S.room;let canOpen=lab||S.resume==='exit'||S.phase==='reward'||S.phase==='exit';let colors=['#c1c5c5','#79b68c','#a78bd1','#d8b36b'];let selected=null,dragging=null;
  frontScreen('cargo465',`<section class="cargo465"><header><button id="cargoBack">‹</button><div><small>ЭКСПЕДИЦИЯ / ГРУЗ</small><h1>Грузовой отсек</h1></div><strong id="cargoValue"></strong></header><div class="cargoCrate"><div class="crate465"><i></i><b></b><em></em></div><button id="cargoOpen">Открыть контейнер</button></div><div id="cargoPending"></div><div id="cargoGrid" aria-label="Грузовой отсек"></div><div class="cargoCapacity"><span>ЗАНЯТО</span><div><i id="cargoFill"></i></div><strong id="cargoCount"></strong></div><div id="cargoStatus" role="status"></div><footer><button id="cargoRotate">Повернуть</button><button id="cargoDrop">Выбросить</button></footer>${!lab&&(S.resume==='exit'||S.phase==='exit')&&!S.sale466?'<button id="cargoTrade466">Торговый сектор →</button>':''}</section>`);
  if($('#cargoTrade466'))$('#cargoTrade466').onclick=()=>{if(!value466()||c.pending)return;S.phase='exit';trade466()};const grid=$('#cargoGrid'),status=$('#cargoStatus');
  const panel=grid.closest('.cargo465'),pendingEl=panel.querySelector('#cargoPending'),nodes=new Map();
- let pendingKey=null,disposed=false;
+ let pendingKey=null,disposed=false,pendingTurn=false;
  const connected=()=>!disposed&&grid.isConnected&&(lab?window.cargoLab465===c:S?.cargo465===c);
  function cue(kind,rarity=0){window.cargoCue473?.(kind,rarity)}
  function announce(){grid.dispatchEvent(new CustomEvent('cargo473change',{bubbles:true}))}
@@ -78,13 +80,20 @@ function openCargo(back=renderPauseMenu,lab=false){let c=lab?window.cargoLab465?
   if(physical&&!c.opened.includes(room))panel.querySelector('#cargoOpen').textContent='Контейнер на карте';
   const key=c.pending?JSON.stringify(c.pending):'';
   if(key!==pendingKey){
-   pendingKey=key;pendingEl.replaceChildren();
+   pendingKey=key;pendingTurn=false;pendingEl.replaceChildren();
    if(c.pending){const item=c.pending,card=document.createElement('div');card.className='cargoReveal';card.style.setProperty('--rare',colors[item.rarity]);card.innerHTML=cargoArt(item);
-    const text=document.createElement('span');text.textContent=item.name;const small=document.createElement('small');small.textContent=item.w+' × '+item.h+' · '+item.value+' ◈';text.append(small);if(!lab&&currentManifest475(c,room)){const hint=document.createElement('span');hint.className='lootDragHint479';hint.textContent='Зажми и перетащи';text.append(hint)}card.append(text);
+    const text=document.createElement('span');text.textContent=item.name;const small=document.createElement('small');small.textContent=item.w+' × '+item.h+' · '+item.value+' ◈';text.append(small);if(!lab&&currentManifest475(c,room)){
+     const hint=document.createElement('span');hint.className='lootDragHint479';hint.textContent='Перетащи · '+Math.round(item.value/(item.w*item.h))+' кр./яч.';text.append(hint);
+     if(item.w!==item.h){
+      const rotate=document.createElement('button');rotate.type='button';rotate.id='lootRotate480';rotate.textContent='↻ Повернуть';rotate.setAttribute('aria-label','Повернуть добычу перед размещением (R)');rotate.setAttribute('aria-pressed','false');text.append(rotate);
+      card.classList.add('lootRotatable480');
+      rotate.onclick=()=>{if(!connected()||dragging||c.pending!==item||rotate.disabled)return;pendingTurn=!pendingTurn;showOrientation480(card,item,pendingTurn);cue('rotate')};
+     }
+    }card.append(text);
     const accept=document.createElement('button');accept.id='cargoAccept';accept.textContent='Взять';const reject=document.createElement('button');reject.id='cargoReject';reject.textContent='Оставить';card.append(accept,reject);pendingEl.append(card);
     accept.onclick=()=>{
      if(!connected()||dragging||c.pending!==item)return;
-     const packed=Cargo465.pickup467(c.items,item);
+     const packed=Cargo465.pickup467(c.items,orientedLoot480(item,pendingTurn));
      if(!packed){status.textContent='Нет места. Освободи ячейки.';return}
      const physical=!lab&&!!currentManifest475(c,room),from=physical?card.querySelector(':scope > svg')?.getBoundingClientRect():null;
      if(commit(packed,null,c.opened,'taken')){
@@ -97,19 +106,25 @@ function openCargo(back=renderPauseMenu,lab=false){let c=lab?window.cargoLab465?
    }
   }announce()
  }
+ function showOrientation480(card,item,turn){
+ const p=orientedLoot480(item,turn),old=card.querySelector(':scope > svg'),tmp=document.createElement('div');tmp.innerHTML=cargoArt(p);if(old&&tmp.firstElementChild)old.replaceWith(tmp.firstElementChild);
+ const small=card.querySelector(':scope > span > small');if(small?.firstChild?.nodeType===3)small.firstChild.nodeValue=p.w+' × '+p.h+' · '+p.value+(small.querySelector('svg')?' ':' ◈');
+ const rotate=card.querySelector('#lootRotate480');if(rotate)rotate.setAttribute('aria-pressed',String(turn));card.dataset.turn480=String(turn);
+ }
  function clearPreview(){delete grid.dataset.preview;for(const b of nodes.values())delete b.dataset.repack}
  function target(e,d){const r=d.rect;return {x:Math.round((e.clientX-r.left-d.dx)/(r.width/6)),y:Math.round((e.clientY-r.top-d.dy)/(r.height/5))}}
- function plan(d,x,y){const key=x+':'+y;if(d.cache.has(key))return d.cache.get(key);const out=d.pending?planPickup479(c.items,d.pending,x,y):Cargo465.move(c.items,d.id,x,y);d.cache.set(key,out);return out}
+ function plan(d,x,y){const key=x+':'+y;if(d.cache.has(key))return d.cache.get(key);const out=d.pending?planPickup479(c.items,d.pending,x,y,d.turn):Cargo465.move(c.items,d.id,x,y);d.cache.set(key,out);return out}
  function preview(e,d){
   if(!connected())return;
   const r=d.rect,b=nodes.get(d.id);
   if(d.pending){
+   d.lastX=e.clientX;d.lastY=e.clientY;
    d.ghost.style.transform='translate3d('+(e.clientX-d.startX)+'px,'+(e.clientY-d.startY)+'px,0)';
   }else{
    if(!b)return;b.style.left=(e.clientX-r.left-d.dx)+'px';b.style.top=(e.clientY-r.top-d.dy)+'px';
   }
   const {x,y}=target(e,d),key=x+':'+y;if(key===d.key)return;d.key=key;clearPreview();
-  const p=d.pending||c.items.find(p=>p.id===d.id);
+  const p=d.pending?orientedLoot480(d.pending,d.turn):c.items.find(p=>p.id===d.id);
   if(!p||x<0||y<0||x+p.w>6||y+p.h>5){if(d.ghost)d.ghost.dataset.valid='false';return}
   const packed=plan(d,x,y);if(d.ghost)d.ghost.dataset.valid=String(!!packed);
   grid.dataset.preview=packed?'valid':'invalid';for(const [k,v] of Object.entries({px:x,py:y,pw:p.w,ph:p.h}))grid.style.setProperty('--'+k,v);
@@ -117,6 +132,19 @@ function openCargo(back=renderPauseMenu,lab=false){let c=lab?window.cargoLab465?
  }
  function release(d){const b=nodes.get(d.id);b?.classList.remove('held');b?.style.removeProperty('left');b?.style.removeProperty('top');d.ghost?.remove();if(d.card)delete d.card.dataset.dragging479;clearPreview();try{if(grid.hasPointerCapture(d.pointer))grid.releasePointerCapture(d.pointer)}catch{}}
  function cancel(){if(!dragging)return;const d=dragging;dragging=null;release(d);announce()}
+ function sizePendingGhost480(d){
+  const p=orientedLoot480(d.pending,d.turn),r=d.rect;
+  const width=Math.max(16,p.w*r.width/6-5),height=Math.max(16,p.h*r.height/5-5);
+  d.dx=p.w*r.width/12;d.dy=p.h*r.height/10;
+  Object.assign(d.ghost.style,{width:width+'px',height:height+'px',left:(d.startX-width/2)+'px',top:(d.startY-height/2)+'px'});
+  d.ghost.innerHTML=cargoArt(p);d.ghost.dataset.turn480=String(d.turn);
+ }
+ function rotateHeld480(){
+  const d=dragging;if(!d?.pending||d.pending.w===d.pending.h||!connected()||c.pending!==d.pending)return;
+  d.turn=!d.turn;pendingTurn=d.turn;d.key=null;d.cache.clear();
+  showOrientation480(d.card,d.pending,d.turn);sizePendingGhost480(d);
+  preview({clientX:d.lastX,clientY:d.lastY},d);cue('rotate');
+ }
  // The pending object and stored objects share one pointer owner.
  pendingEl.onpointerdown=e=>{
   const card=e.target.closest('.cargoReveal'),source=e.target.closest('.cargoReveal > svg'),item=c.pending;
@@ -126,11 +154,9 @@ function openCargo(back=renderPauseMenu,lab=false){let c=lab?window.cargoLab465?
   e.preventDefault();e.stopPropagation();
   try{grid.setPointerCapture(e.pointerId)}catch{status.textContent='Не удалось захватить предмет. Повтори.';return}
   const ghost=document.createElement('div');ghost.className='lootDrag479';ghost.setAttribute('aria-hidden','true');ghost.dataset.item=item.id;ghost.dataset.valid='false';
-  ghost.style.setProperty('--rare',colors[item.rarity]);ghost.innerHTML=cargoArt(item);
-  const width=Math.max(28,Math.min(160,item.w*r.width/6-5)),height=Math.max(28,Math.min(180,item.h*r.height/5-5));
-  Object.assign(ghost.style,{width:width+'px',height:height+'px',left:(e.clientX-width/2)+'px',top:(e.clientY-height/2)+'px'});
-  dragging={id:item.id,pending:item,items:c.items,card,ghost,pointer:e.pointerId,rect:r,dx:item.w*r.width/12,dy:item.h*r.height/10,startX:e.clientX,startY:e.clientY,key:null,cache:new Map()};
-  document.body.append(ghost);card.dataset.dragging479='true';cue('grab');
+  ghost.style.setProperty('--rare',colors[item.rarity]);
+  dragging={id:item.id,pending:item,turn:pendingTurn,items:c.items,card,ghost,pointer:e.pointerId,rect:r,startX:e.clientX,startY:e.clientY,lastX:e.clientX,lastY:e.clientY,key:null,cache:new Map()};
+  sizePendingGhost480(dragging);document.body.append(ghost);card.dataset.dragging479='true';cue('grab');
  };
  grid.onpointerdown=e=>{if(!connected()||dragging||e.isPrimary===false||e.button!==0)return;const b=e.target.closest('.cargoItem[data-id]'),p=c.items.find(p=>p.id===b?.dataset.id);if(!p)return;const r=grid.getBoundingClientRect();if(!r.width||!r.height)return;e.preventDefault();e.stopPropagation();b.getAnimations().forEach(a=>a.cancel());select(p.id);
   try{grid.setPointerCapture(e.pointerId)}catch{status.textContent='Не удалось захватить предмет. Повтори.';return}
@@ -156,7 +182,11 @@ function openCargo(back=renderPauseMenu,lab=false){let c=lab?window.cargoLab465?
  grid.onlostpointercapture=e=>{if(dragging&&e.pointerId===dragging.pointer)cancel()};
  grid.onclick=e=>{const b=e.target.closest('.cargoItem[data-id]');if(b&&nodes.has(b.dataset.id)&&e.detail===0)select(b.dataset.id)};
  const abort=new AbortController();
- window.addEventListener('blur',cancel,{signal:abort.signal});window.addEventListener('resize',cancel,{signal:abort.signal});window.addEventListener('scroll',()=>{if(dragging?.pending)cancel()},{capture:true,signal:abort.signal});window.addEventListener('pagehide',cancel,{signal:abort.signal});window.addEventListener('keydown',e=>{if(e.key==='Escape'&&dragging){e.preventDefault();cancel()}},{signal:abort.signal});document.addEventListener('visibilitychange',()=>{if(document.hidden)cancel()},{signal:abort.signal});
+ window.addEventListener('blur',cancel,{signal:abort.signal});window.addEventListener('resize',cancel,{signal:abort.signal});window.addEventListener('scroll',()=>{if(dragging?.pending)cancel()},{capture:true,signal:abort.signal});window.addEventListener('pagehide',cancel,{signal:abort.signal});window.addEventListener('keydown',e=>{
+  if(!dragging)return;
+  if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();cancel()}
+  else if(dragging.pending&&(e.code==='KeyR'||e.key.toLowerCase()==='r')){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)rotateHeld480()}
+ },{capture:true,signal:abort.signal});document.addEventListener('visibilitychange',()=>{if(document.hidden)cancel()},{signal:abort.signal});
  const lifetime=new MutationObserver(()=>{if(!grid.isConnected){cancel();disposed=true;abort.abort();lifetime.disconnect()}});lifetime.observe(panel.parentElement,{childList:true});
  panel.querySelector('#cargoBack').onclick=()=>{cancel();back()};
  panel.querySelector('#cargoOpen').onclick=()=>{if(!connected()||dragging||panel.querySelector('#cargoOpen').disabled)return;const item=Cargo465.roll(lab?465:seed,room);if(commit(c.items,item,[...c.opened,room])){panel.querySelector('.crate465').classList.add('opened');combatSfx('confirm');paint()}};
