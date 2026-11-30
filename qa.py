@@ -597,7 +597,9 @@ def natural_combat_capture(page, ctx, size):
     shot(page,'natural-combat-seeded')
 
 def audio_live(page, ctx, size):
-    page.click('#settings');page.locator('#frontSound').wait_for();page.evaluate('if(!sound)toggleSound()');assert page.evaluate('sound===true');page.locator('.sound-mix468').wait_for()
+    page.click('#settings');page.locator('#frontSound').wait_for();
+    if not page.evaluate('sound'): page.click('#frontSound')
+    assert page.evaluate('sound===true');page.locator('.sound-mix468').wait_for()
     page.locator('[data-mix468="combat"]').fill('76');page.locator('[data-mix468="music"]').fill('18');page.locator('[data-mix468="ambience"]').fill('14');page.locator('[data-mix468="combat"]').dispatch_event('change')
     assert page.evaluate("profile().audioMix468.combat===76&&profile().audioMix468.music===18")
     support=page.evaluate('__test.startAudioCapture468()')
