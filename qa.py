@@ -866,6 +866,66 @@ def world_loot_474(page, ctx, size):
     assert page.evaluate('JSON.stringify(S.cargo465)')==value
     assert page.locator('#cargoOpen').is_disabled()
 
+def multi_loot_475(page, ctx, size):
+    page.emulate_media(reduced_motion='reduce')
+    page.evaluate("__test.reset(47533);__test.clear();__test.debugOff();take(S.offered[0])")
+    assert page.locator('.worldLoot474').is_visible()
+    before=page.evaluate("({x:S.x,y:S.y,time:S.time,rng:[spawnState,combatState,lootState]})")
+    page.keyboard.down('d');page.wait_for_timeout(300);page.keyboard.up('d')
+    assert page.evaluate('Math.abs(S.x-'+str(before['x'])+')>5')
+    assert page.evaluate('S.time')==before['time']
+    page.locator('.worldLoot474').click()
+    page.wait_for_function('__test.worldLoot474().near')
+    page.locator('.worldLoot474').click()
+    page.locator('#cargoAccept').wait_for()
+    assert page.locator('.lootSlot475').count()==3
+    assert page.evaluate('S.loot474.contents.reduce((n,p)=>n+p.value,0)===Cargo465.roll(seed,S.room).value')
+    assert page.evaluate('[spawnState,combatState,lootState]')==before['rng']
+    shot(page,'multi-loot-contents')
+    ids=page.evaluate('S.loot474.contents.map(p=>p.id)')
+    page.click('#cargoAccept')
+    assert page.evaluate('S.loot474.cursor===1&&S.cargo465.items[0].id===S.loot474.contents[0].id')
+    page.click('#cargoBack')
+    room=page.evaluate('S.room')
+    page.evaluate('next()')
+    assert page.evaluate('S.room')==room
+    assert page.locator('#cargoReject').is_visible()
+    page.evaluate("()=>{window.oldSet475=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k===STORE)throw new DOMException('QA','QuotaExceededError');return oldSet475.call(this,k,v)}}")
+    page.click('#cargoReject')
+    assert page.evaluate('S.loot474.cursor===1&&S.cargo465.pending.id===S.loot474.contents[1].id')
+    page.evaluate("()=>{Storage.prototype.setItem=window.oldSet475}")
+    page.click('#cargoReject')
+    assert page.evaluate("S.loot474.cursor===2&&S.loot474.outcomes.join(',')==='taken,left'")
+    page.reload(wait_until='load');page.wait_for_function('window.__test')
+    page.evaluate('restore();openCargo()')
+    assert page.evaluate('S.loot474.contents.map(p=>p.id)')==ids
+    assert page.evaluate('S.loot474.cursor===2&&S.cargo465.pending.id===S.loot474.contents[2].id')
+    page.click('#cargoAccept')
+    assert page.evaluate("S.loot474.cursor===3&&!S.cargo465.pending&&S.cargo465.items.length===2&&S.loot474.outcomes.join(',')==='taken,left,taken'")
+    assert page.evaluate('validSave(read(STORE))')
+    shot(page,'multi-loot-collected')
+
+def loot_motion_475(page, ctx, size):
+    page.evaluate("__test.reset(47533);__test.clear();__test.debugOff();take(S.offered[0])")
+    p=page.locator('.worldLoot474')
+    assert p.is_visible()
+    # Canvas drag in cleared sector, not a swipe into another sector.
+    box=page.locator('canvas#cv').bounding_box() if page.locator('canvas#cv').count() else page.evaluate("()=>{let r=cv.getBoundingClientRect();return {x:r.left,y:r.top,width:r.width,height:r.height}}")
+    x,y=box['x']+box['width']*.5,box['y']+box['height']*.47
+    start=page.evaluate('({x:S.x,y:S.y,room:S.room})')
+    page.mouse.move(x,y);page.mouse.down();page.mouse.move(x-45,y,steps=6);page.wait_for_timeout(250);page.mouse.up()
+    assert page.evaluate('S.room')==start['room']
+    assert page.evaluate('Math.hypot(S.x-'+str(start['x'])+',S.y-'+str(start['y'])+')>5')
+    assert not page.evaluate('__test.worldLoot474().manual')
+    if not page.evaluate('__test.worldLoot474().near'):
+        p.click();page.wait_for_function('__test.worldLoot474().near&&!__test.worldLoot474().flight')
+    p.click()
+    page.locator('.lootTray475').wait_for()
+    page.wait_for_function("document.querySelectorAll('.lootSlot475[data-state=hidden]').length===0")
+    assert page.locator('.lootSlot475').count()==3
+    assert page.locator('#cargoAccept').is_enabled()
+    shot(page,'multi-loot-revealed')
+
 def lab_meta(page, ctx, size):
     page.goto(url+'/Component_Lab_4.67.html',wait_until='load',timeout=45000)
     frame=page.frame_locator('#frame')
@@ -881,7 +941,7 @@ def check(browser, fn, size):
     options = {'viewport':{'width':size[0],'height':size[1]},'device_scale_factor':1}
     if fn.__name__ == 'trade_touch_tap':
         options['has_touch']=True
-    recording = size == (390,844) and fn.__name__ in ('home','cargo','trade','garage','pickup_rearrange','pickup_fragmentation','trade_vfx_capture','natural_combat_capture','evacuation_471','world_loot_474')
+    recording = size == (390,844) and fn.__name__ in ('home','cargo','trade','garage','pickup_rearrange','pickup_fragmentation','trade_vfx_capture','natural_combat_capture','evacuation_471','world_loot_474','loot_motion_475')
     if recording:
         options.update(record_video_dir=str(folder/'motion'),record_video_size={'width':390,'height':844})
     context = browser.new_context(**options)
@@ -924,7 +984,7 @@ try:
             for size in [(320,568),(390,844),(430,932)]:
                 for fn in (cargo,cargo_rarity,trade,garage,pickup_overflow_retry,cargo_stability_473,cargo_repeat_473,world_loot_474):
                     report['cases'].append(check(browser,fn,size))
-            for fn in (lab_cargo,reduced_cargo,packing_stress,cargo_cancel,cargo_audio,trade_gestures,trade_touch_tap,catalog_identity,pickup_fragmentation,sale_navigation,pickup_rearrange,pickup_budget,sale_persistence,trade_scaling,trade_vfx_capture,natural_combat_capture,audio_live,performance_probe,trade_transfer_restore,lab_meta,evacuation_471,weapon_vfx_472,expedition_policy_472,trade_write_failure_473):
+            for fn in (lab_cargo,reduced_cargo,packing_stress,cargo_cancel,cargo_audio,trade_gestures,trade_touch_tap,catalog_identity,pickup_fragmentation,sale_navigation,pickup_rearrange,pickup_budget,sale_persistence,trade_scaling,trade_vfx_capture,natural_combat_capture,audio_live,performance_probe,trade_transfer_restore,lab_meta,evacuation_471,weapon_vfx_472,expedition_policy_472,trade_write_failure_473,multi_loot_475,loot_motion_475):
                 report['cases'].append(check(browser,fn,(390,844)))
         finally:
             browser.close()

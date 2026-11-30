@@ -8,17 +8,32 @@
 .cargo467 .cargoReveal[data-revealing474="false"]>svg{animation:reveal474 .42s ease-out both}
 @keyframes reveal474{from{filter:brightness(.18);opacity:.6}to{filter:none;opacity:1}}
 @media(prefers-reduced-motion:reduce){.cargo467 .cargoReveal[data-revealing474="false"]>svg{animation:none}}
+.lootTray475{flex:none;min-width:0;margin:2px 0 5px;padding:6px 8px;background:#0d1715;border:1px solid #73877755;border-radius:4px;box-shadow:inset 0 2px 7px #0009}
+.lootTrayLabel475{display:flex;justify-content:space-between;gap:6px;font:10px/1.3 system-ui;color:#aebfb1;letter-spacing:.045em}
+.lootTrayLabel475 strong{font-weight:650}.lootSlots475{display:flex;gap:5px;margin-top:5px}
+.lootSlot475{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:3px;padding:3px 4px;background:#1a2621;border:1px solid #87988938;border-radius:3px;overflow:hidden}
+.lootSlot475 svg{width:34px;height:34px;flex:none;object-fit:contain}
+.lootSlot475 small{font:10px/1.15 system-ui;color:#d0dbcc;overflow:hidden;text-overflow:ellipsis}
+.lootSlot475[data-state="hidden"] svg{filter:brightness(.06);opacity:.65}
+.lootSlot475[data-state="current"],.lootSlot475[data-state="waiting"]{background:radial-gradient(ellipse at 24% 50%,color-mix(in srgb,var(--slot-rare),transparent 83%),#1a2621 75%);border-color:color-mix(in srgb,var(--slot-rare),transparent 40%)}
+.lootSlot475[data-state="current"] svg,.lootSlot475[data-state="waiting"] svg{animation:reveal474 .35s ease-out}
+.lootSlot475[data-state="left"],.lootSlot475[data-state="taken"]{opacity:.48}
+@media(max-height:650px){.lootTray475{padding:3px 5px;margin:0 0 3px}.lootSlot475 svg{width:24px;height:24px}.lootSlot475 small{font-size:9px}.lootSlots475{margin-top:2px;gap:3px}}
+@media(prefers-reduced-motion:reduce){.lootSlot475 svg{animation:none!important}}
 </style>
 <script id="loot474-script">
 (()=>{
 'use strict';
-let flight=null,opening=null,frame=0;
+let flight=null,opening=null,frame=0,pilot=null;
 const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 const button=document.createElement('button');button.type='button';button.className='worldLoot474';button.dataset.loot474='true';button.hidden=true;document.querySelector('#game').append(button);
 const active=()=>S?.phase==='exit'&&S.loot474?.room===S.room&&!feedPreviewDrawing;
 const state=()=>active()?S.loot474:null;
 const visible=()=>active()&&$('#modal').hidden&&!feedSettling;
 const near=z=>Math.hypot(S.x-z.x,S.y-z.y)<=43;
+const unresolved=()=>active()&&!!cargoState().pending;
+const busy=()=>flight?.run===S||opening?.run===S;
+window.manualLoot475=target=>target===cv&&visible();
 function location474(){
  const spots=[[W*.24,H*.28],[W*.76,H*.28],[W*.24,H*.62],[W*.76,H*.62],[W*.5,H*.23]];
  const n=(Math.imul(seed^Math.imul(S.room,0x9e3779b9),0x85ebca6b)>>>0)%spots.length;
@@ -67,19 +82,51 @@ function approach(z){
 function open(z){
  const run=S,c=cargoState();
  if(!near(z)||c.pending||c.opened.includes(S.room))return;
- const oldOpened=c.opened,item=Cargo465.roll(seed,S.room);
+ const oldOpened=c.opened,manifest=lootManifest475(seed,S.room),item=manifest.contents[0];
  if(!validCargo473(c.items,item,[...oldOpened,S.room]))return;
- c.pending=item;c.opened=[...oldOpened,S.room];
- if(!save()){c.pending=null;c.opened=oldOpened;button.textContent='Не сохранено · повторить';button.dataset.label='error';return}
+ Object.assign(z,manifest);c.pending=item;c.opened=[...oldOpened,S.room];
+ if(!save()){c.pending=null;c.opened=oldOpened;for(const k of ['budget','contents','cursor','outcomes'])delete z[k];button.textContent='Не сохранено · повторить';button.dataset.label='error';return}
  mirrorRun473();window.cargoCue473?.('open');
  if(reduced()){cargo();return}
  const token={run,z};opening=token;frame=0;const at=performance.now();update();
  function step(now){if(opening!==token||S!==run||!visible()||state()!==z){if(opening===token)opening=null;return}
  const t=Math.min(1,(now-at)/1050);frame=Math.round(t*(window.crateFrames474.length-1));
- if(t<1)requestAnimationFrame(step);else{opening=null;cargo();reveal();update()}}
+ if(t<1)requestAnimationFrame(step);else{opening=null;cargo();update()}}
  requestAnimationFrame(step)
 }
-button.onclick=()=>{if(!visible()||flight?.run===S||opening?.run===S)return;const z=state(),c=cargoState();if(c.pending){cargo();return}if(c.opened.includes(S.room))return;if(!near(z))approach(z);else open(z)};
+button.onclick=()=>{if(!visible()||busy())return;releasePilot();const z=state(),c=cargoState();if(c.pending){cargo();return}if(c.opened.includes(S.room))return;if(!near(z))approach(z);else open(z)};
+// Manual salvage piloting uses the existing ship speed and world coordinates; no combat time or attacks.
+const down0=cv.onpointerdown,move0=cv.onpointermove,up0=cv.onpointerup,cancel0=cv.onpointercancel;
+function releasePilot(){if(!pilot)return;const id=pilot.id;pilot=null;try{if(cv.hasPointerCapture(id))cv.releasePointerCapture(id)}catch{}}
+cv.onpointerdown=e=>{if(!visible())return down0?.call(cv,e);if(busy()||pilot||e.isPrimary===false||e.button!==0)return;e.preventDefault();e.stopPropagation();const p=point(e);try{cv.setPointerCapture(e.pointerId)}catch{return}pilot={run:S,id:e.pointerId,x:p.x,y:p.y,ox:p.x,oy:p.y}};
+cv.onpointermove=e=>{if(pilot?.id===e.pointerId){e.preventDefault();Object.assign(pilot,point(e));return}if(!visible())move0?.call(cv,e)};
+cv.onpointerup=e=>{if(pilot?.id===e.pointerId){releasePilot();save();return}up0?.call(cv,e)};
+cv.onpointercancel=e=>{if(pilot?.id===e.pointerId)releasePilot();cancel0?.call(cv,e)};
+cv.addEventListener('lostpointercapture',e=>{if(pilot?.id===e.pointerId)releasePilot()});
+window.addEventListener('blur',releasePilot);window.addEventListener('resize',releasePilot);document.addEventListener('visibilitychange',()=>{if(document.hidden)releasePilot()});
+const tick0=tick;tick=function(dt){
+ const result=tick0(dt);if(!visible()||busy()){releasePilot();return result}
+ if(pilot&&pilot.run!==S)releasePilot();
+ let x=(keys.has('d')?1:0)-(keys.has('a')?1:0),y=(keys.has('s')?1:0)-(keys.has('w')?1:0);
+ if(pilot){x=(pilot.x-pilot.ox)/38;y=(pilot.y-pilot.oy)/38}
+ const len=Math.hypot(x,y);if(len>.12){const speed=hero().speed*(1+.08*n('stride'));S.dx=x/len;S.dy=y/len;S.x=clamp(S.x+x/Math.max(1,len)*speed*dt,12,W-12);S.y=clamp(S.y+y/Math.max(1,len)*speed*dt,12,H-12)}
+ return result
+};
+const openCargo0=openCargo;openCargo=function(...args){
+ const result=openCargo0.apply(this,args),z=args[1]===true?null:S?.loot474,panel=document.querySelector('.cargo467:not(.trade466)'),grid=panel?.querySelector('#cargoGrid');
+ if(!z||z.room!==S.room||!z.contents||!panel||!grid)return result;
+ const tray=document.createElement('section');tray.className='lootTray475';tray.setAttribute('aria-label','Содержимое контейнера');
+ const label=document.createElement('div');label.className='lootTrayLabel475';const heading=document.createElement('strong'),counter=document.createElement('span');heading.textContent='СОДЕРЖИМОЕ';label.append(heading,counter);tray.append(label);
+ const slots=document.createElement('div');slots.className='lootSlots475';tray.append(slots);panel.querySelector('#cargoPending').before(tray);
+ const items=z.contents.map((p,i)=>{const box=document.createElement('div');box.className='lootSlot475';box.dataset.index=String(i);box.style.setProperty('--slot-rare',['#c1c5c5','#79b68c','#a78bd1','#d8b36b'][p.rarity]);box.innerHTML=cargoArt(p);const text=document.createElement('small');text.textContent='?';box.append(text);slots.append(box);return {box,text,p}});
+ let shown=z.cursor>0||reduced()?items.length:0;
+ function sync(){if(!panel.isConnected)return;counter.textContent=z.cursor+' / '+items.length+' разобрано';for(let i=0;i<items.length;i++){const {box,text,p}=items[i];box.dataset.state=i<z.cursor?z.outcomes[i]:i<shown?i===z.cursor?'current':'waiting':'hidden';text.textContent=i>=shown?'?':i<z.cursor?(z.outcomes[i]==='taken'?'В трюме':'Оставлен'):p.name}
+ const card=panel.querySelector('.cargoReveal');if(card){card.dataset.revealing474=String(shown<items.length);for(const btn of card.querySelectorAll('button'))btn.disabled=shown<items.length}}
+ const guard=e=>{if(shown<items.length&&e.target.closest('#cargoAccept,#cargoReject')){e.preventDefault();e.stopImmediatePropagation()}};panel.addEventListener('click',guard,true);grid.addEventListener('cargo473change',sync);sync();
+ function stage(){if(!panel.isConnected||S?.loot474!==z)return;if(shown>=items.length)return;const p=items[shown++].p;sync();window.cargoCue473?.('accept',p.rarity);if(shown<items.length)setTimeout(stage,280)}
+ if(shown<items.length)setTimeout(stage,300);
+ return result
+};
 const draw0=draw;draw=function(...a){
  const result=draw0.apply(this,a);if(feedPreviewDrawing)return result;
  const z=state();if(!z){button.hidden=true;return result}
@@ -94,8 +141,14 @@ const draw0=draw;draw=function(...a){
  if(opening?.run===S&&frame>4&&!reduced()){const f=frame/(imgs.length-1);ctx.globalCompositeOperation='screen';for(let i=0;i<8;i++){const age=(f+i/8)%1;ctx.globalAlpha=(1-age)*.65;ctx.fillStyle='#dce8c6';ctx.fillRect(x+(i%4-1.5)*8*age,y-6-age*26,1.4,2)}}
  }finally{ctx.restore()}update();return result
 };
-const next0=next;next=function(...a){if(flight?.run===S||opening?.run===S)return;return next0.apply(this,a)};
-const advance0=advanceFeed;advanceFeed=function(...a){if(flight?.run===S||opening?.run===S)return;return advance0.apply(this,a)};
-__test.worldLoot474=()=>({state:state()?{...state()}:null,near:state()?near(state()):false,flight:flight?.run===S,opening:opening?.run===S});
+const next0=next;next=function(...a){if(busy())return;if(unresolved()){cargo();return}releasePilot();return next0.apply(this,a)};
+const advance0=advanceFeed;advanceFeed=function(...a){if(busy())return;if(unresolved()){cargo();return}return advance0.apply(this,a)};
+const page0=canPage;canPage=function(){return !busy()&&!unresolved()&&!pilot&&page0()};
+const supply0=visitSupply;visitSupply=function(...a){if(busy())return;if(unresolved()){cargo();return}return supply0.apply(this,a)};
+const trial0=showTrial;showTrial=function(...a){if(busy())return;if(unresolved()){cargo();return}return trial0.apply(this,a)};
+const bonus0=bonus;bonus=function(...a){if(busy()||unresolved())return;return bonus0.apply(this,a)};
+$('#feedSupply').onclick=visitSupply;$('#bonus').onclick=showTrial;
+__test.worldLoot474=()=>({state:state()?structuredClone(state()):null,near:state()?near(state()):false,flight:flight?.run===S,opening:opening?.run===S,manual:!!pilot});
+__test.lootManifest475=lootManifest475;
 })();
 </script>

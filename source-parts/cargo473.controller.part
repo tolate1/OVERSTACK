@@ -10,6 +10,28 @@ function validCargo473(items,pending,opened){
  }
 function validMeta473(m){return !!m&&Number.isSafeInteger(m.credits)&&m.credits>=0&&Array.isArray(m.owned)&&m.receipts&&typeof m.receipts==='object'&&!Array.isArray(m.receipts)&&Object.values(m.receipts).every(v=>Number.isSafeInteger(v)&&v>0)}
 function mirrorRun473(){if(debug)return true;try{const raw=localStorage.getItem(STORE);if(!raw||!validSave(JSON.parse(raw)))return false;localStorage.setItem(STORE+'.previous473',raw);return true}catch{return false}}
+// 4.75: one deterministic budget, multiple physical items. No combat RNG.
+function lootManifest475(seed,room){
+ const primary=Cargo465.roll(seed,room),contents=[];
+ if(primary.rarity>=2&&primary.value>=300){
+  contents.push({id:primary.id+'-part1',name:'Микросхема',w:1,h:1,value:45,rarity:0,art:'chip',kind467:'microchip'});
+  if(primary.rarity===3&&primary.value>=1000)contents.push({id:primary.id+'-part2',name:'Подшипник',w:1,h:1,value:80,rarity:1,art:'servo',kind467:'bearing'});
+ }
+ contents.push({...primary,value:primary.value-contents.reduce((n,p)=>n+p.value,0)});
+ return {budget:primary.value,contents,cursor:0,outcomes:[]}
+}
+function validLoot475(run){
+ const z=run.loot474;if(z==null)return true;
+ if(!Number.isInteger(z.room)||z.room<1||z.room>run.room||!Number.isFinite(z.x)||!Number.isFinite(z.y)||z.x<0||z.x>W||z.y<0||z.y>H)return false;
+ if(z.contents==null)return true; // 4.74 compatibility
+ if(!Array.isArray(z.contents)||z.contents.length<1||z.contents.length>3||!Number.isInteger(z.cursor)||z.cursor<0||z.cursor>z.contents.length||!Array.isArray(z.outcomes)||z.outcomes.length!==z.cursor||!z.outcomes.every(v=>v==='taken'||v==='left'))return false;
+ if(new Set(z.contents.map(p=>p?.id)).size!==z.contents.length||!z.contents.every(p=>validCargo473([],p,[]))||!Number.isSafeInteger(z.budget)||z.contents.reduce((n,p)=>n+p.value,0)!==z.budget)return false;
+ if(!run.cargo465?.opened?.includes(z.room))return false;
+ if(z.room!==run.room)return z.cursor===z.contents.length;
+ const p=run.cargo465.pending,expected=z.contents[z.cursor];
+ return expected?!!p&&['id','name','value','w','h','rarity','art'].every(k=>p[k]===expected[k]):!p;
+}
+function currentManifest475(c,room){const z=S?.loot474;return z?.room===room&&Array.isArray(z.contents)&&z.cursor<z.contents.length&&c.pending?.id===z.contents[z.cursor].id?z:null}
 function openCargo(back=renderPauseMenu,lab=false){let c=lab?window.cargoLab465??={items:[],opened:[],pending:null}:cargoState(),room=lab?c.opened.length+1:S.room;let canOpen=lab||S.resume==='exit'||S.phase==='reward'||S.phase==='exit';let colors=['#c1c5c5','#79b68c','#a78bd1','#d8b36b'];let selected=null,dragging=null;
  frontScreen('cargo465',`<section class="cargo465"><header><button id="cargoBack">‹</button><div><small>ЭКСПЕДИЦИЯ / ГРУЗ</small><h1>Грузовой отсек</h1></div><strong id="cargoValue"></strong></header><div class="cargoCrate"><div class="crate465"><i></i><b></b><em></em></div><button id="cargoOpen">Открыть контейнер</button></div><div id="cargoPending"></div><div id="cargoGrid" aria-label="Грузовой отсек"></div><div class="cargoCapacity"><span>ЗАНЯТО</span><div><i id="cargoFill"></i></div><strong id="cargoCount"></strong></div><div id="cargoStatus" role="status"></div><footer><button id="cargoRotate">Повернуть</button><button id="cargoDrop">Выбросить</button></footer>${!lab&&(S.resume==='exit'||S.phase==='exit')&&!S.sale466?'<button id="cargoTrade466">Торговый сектор →</button>':''}</section>`);
  if($('#cargoTrade466'))$('#cargoTrade466').onclick=()=>{if(!value466()||c.pending)return;S.phase='exit';trade466()};const grid=$('#cargoGrid'),status=$('#cargoStatus');
@@ -18,10 +40,12 @@ function openCargo(back=renderPauseMenu,lab=false){let c=lab?window.cargoLab465?
  const connected=()=>!disposed&&grid.isConnected&&(lab?window.cargoLab465===c:S?.cargo465===c);
  function cue(kind,rarity=0){window.cargoCue473?.(kind,rarity)}
  function announce(){grid.dispatchEvent(new CustomEvent('cargo473change',{bubbles:true}))}
- function commit(items,pending,opened=c.opened){
+ function commit(items,pending,opened=c.opened,outcome=null){
+  const z=!lab&&outcome?currentManifest475(c,room):null,previousCursor=z?.cursor,previousOutcomes=z?.outcomes;
+  if(z)pending=z.contents[z.cursor+1]||null;
   if(!connected()||!validCargo473(items,pending,opened)){status.textContent='Операция отменена: неверное размещение. Груз сохранён.';return false}
-  const previous={items:c.items,pending:c.pending,opened:c.opened};Object.assign(c,{items,pending,opened});
-  if(!lab&&!save()){Object.assign(c,previous);status.textContent='Не удалось сохранить. Груз не изменён. Повтори попытку.';return false}
+  const previous={items:c.items,pending:c.pending,opened:c.opened};Object.assign(c,{items,pending,opened});if(z){z.cursor++;z.outcomes=[...z.outcomes,outcome]}
+  if(!lab&&!save()){Object.assign(c,previous);if(z){z.cursor=previousCursor;z.outcomes=previousOutcomes}status.textContent='Не удалось сохранить. Груз не изменён. Повтори попытку.';return false}
   if(!lab&&!debug)mirrorRun473();if(window.__osMotion468)window.__osMotion468.lastMoves=items.filter(n=>{const o=previous.items.find(p=>p.id===n.id);return o&&(o.x!==n.x||o.y!==n.y)}).length;
   status.textContent='';return true
  }
@@ -50,8 +74,8 @@ function openCargo(back=renderPauseMenu,lab=false){let c=lab?window.cargoLab465?
    if(c.pending){const item=c.pending,card=document.createElement('div');card.className='cargoReveal';card.style.setProperty('--rare',colors[item.rarity]);card.innerHTML=cargoArt(item);
     const text=document.createElement('span');text.textContent=item.name;const small=document.createElement('small');small.textContent=item.w+' × '+item.h+' · '+item.value+' ◈';text.append(small);card.append(text);
     const accept=document.createElement('button');accept.id='cargoAccept';accept.textContent='Взять';const reject=document.createElement('button');reject.id='cargoReject';reject.textContent='Оставить';card.append(accept,reject);pendingEl.append(card);
-    accept.onclick=()=>{if(!connected()||dragging||c.pending!==item)return;const packed=Cargo465.pickup467(c.items,item);if(!packed){status.textContent='Нет места. Освободи ячейки.';return}if(commit(packed,null)){combatSfx('confirm');paint()}};
-    reject.onclick=()=>{if(!connected()||dragging||c.pending!==item)return;if(commit(c.items,null))paint(false)};
+    accept.onclick=()=>{if(!connected()||dragging||c.pending!==item)return;const packed=Cargo465.pickup467(c.items,item);if(!packed){status.textContent='Нет места. Освободи ячейки.';return}if(commit(packed,null,c.opened,'taken')){combatSfx('confirm');paint()}};
+    reject.onclick=()=>{if(!connected()||dragging||c.pending!==item)return;if(commit(c.items,null,c.opened,'left'))paint(false)};
    }
   }announce()
  }

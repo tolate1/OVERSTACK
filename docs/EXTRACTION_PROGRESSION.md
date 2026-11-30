@@ -36,3 +36,6 @@ Evacuation now has an in-world launch sequence with reduced-motion fallback. Exi
 
 ## 4.74 owner priority
 See ROGUELIKE_AAA_ROADMAP.md. Physical crate in the cleared arena, approach and proximity interaction, durable roll, hinge and sequential reveal. Current single item probability stays unchanged until multi-item manifests and economic effects are tested. No automatic remote opening after reward. Existing sale and banking rules preserved.
+
+## 4.75 manifest contract
+World crate state extends legacy 4.74 position with budget, contents, cursor and taken/left outcomes. Rare two items, legendary three; exact legacy gross value preserved by allocating common secondary items from primary value. More cells may lower actual bankable value: balance must be measured. Manifest generated once and validated in saved state, current pending must match cursor. Each disposition atomic with inventory and cursor. Older one-item saves remain valid. No change to sale or evacuation rules.

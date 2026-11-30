@@ -474,8 +474,8 @@ function decorate(lab=false){
  panel.addEventListener('click',e=>{
   const id=e.target.closest('button')?.id,a=beforeAction;beforeAction=null;if(!a||id!==a.id)return;
   if(id==='cargoOpen'&&state.pending&&!a.pending)cargoSound467('open');
-  else if(id==='cargoAccept'&&a.pending){if(!state.pending){arrivalId=a.pending.id;sync();cargoSound467('accept',a.pending.rarity)}else cargoSound467('blocked')}
-  else if(id==='cargoReject'&&a.pending&&!state.pending)cargoSound467('reject');
+  else if(id==='cargoAccept'&&a.pending){if(state.items.some(p=>p.id===a.pending.id)){arrivalId=a.pending.id;sync();cargoSound467('accept',a.pending.rarity)}else cargoSound467('blocked')}
+  else if(id==='cargoReject'&&a.pending&&state.pending?.id!==a.pending.id)cargoSound467('reject');
   else if(id==='cargoRotate'&&a.selected){const p=state.items.find(i=>i.id===a.selected.id);cargoSound467(p&&(p.w!==a.selected.w||p.h!==a.selected.h||p.w===p.h)&&!status.textContent?'rotate':'blocked')}
   else if(id==='cargoDrop'&&state.items.length<a.items)cargoSound467('discard');
  });
