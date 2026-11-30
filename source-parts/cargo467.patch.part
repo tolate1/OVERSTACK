@@ -19,6 +19,32 @@
 .cargo467 footer button{min-height:44px;font-size:12px}.cargo467 #cargoTrade466{display:block;width:100%;min-height:45px;margin-top:8px;background:linear-gradient(#383d35,#292e29);border-color:#89977966;font-weight:650}
 @media(max-width:350px){.cargo467 .cargoCrate{min-height:100px;padding:5px 8px}.cargo467 header h1{font-size:18px}.cargo467 .cargoReveal svg:not(.credit466){width:39px}.cargo467 .cargoReveal button{padding:5px}.cargo467 header strong{font-size:13px}}
 @media(prefers-reduced-motion:reduce){.cargo467 *{animation:none!important;transition:none!important}}
+
+/* Pass 2: spatial backdrop, contextual selection and magnetic packing preview. */
+#modal[data-screen="cargo465"] .cargo467:not(.trade466){isolation:isolate;background:linear-gradient(180deg,#141b1be8,#12191af5 70%,#151b1b);display:flex;flex-direction:column;overflow:auto;scrollbar-width:thin}
+.cargo467:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,#152022a3,#151b1be8 42%,#161d1dfc 78%),var(--cargo-world) center/cover;pointer-events:none;border-radius:inherit}
+.cargo467 .cargoCrate{flex:none;background:linear-gradient(100deg,#15201f29,#121819d9 74%),var(--cargo-world) center 44%/cover}
+.cargo467 #cargoGrid{flex:none;position:relative}
+.cargo467 #cargoGrid .cargoItem:before{background:radial-gradient(ellipse at 50% 50%,color-mix(in srgb,var(--rare),transparent 43%),color-mix(in srgb,var(--rare),transparent 83%) 58%,transparent 86%)}
+.cargo467 #cargoGrid .cargoItem svg{filter:drop-shadow(0 3px 3px #000b)}
+.cargo467 #cargoGrid[data-preview]::after{content:"";position:absolute;z-index:4;pointer-events:none;left:calc(var(--px)*100% / 6);top:calc(var(--py)*20%);width:calc(var(--pw)*100% / 6);height:calc(var(--ph)*20%);border:2px solid #d6dfc7;background:#a9c39c22;border-radius:4px;box-sizing:border-box;box-shadow:inset 0 0 12px #a9c39c30}
+.cargo467 #cargoGrid[data-preview="invalid"]::after{border-color:#d89b89;background:#af655222;box-shadow:none}
+.cargo467 #cargoGrid .cargoItem[data-repack]{outline:1px dashed #d4dfc4;outline-offset:-3px}
+.cargo467 #cargoGrid .cargoItem.held{opacity:.92;scale:1.04;transform:none;filter:none}
+.cargo467 .cargoCapacity{flex:none}.cargo467 #cargoStatus{flex:none;min-height:18px;line-height:1.15;padding:2px 0}
+.cargo467 .cargoInspect{display:none;align-items:center;gap:12px;padding:12px;border-top:1px solid #aeb9a326;border-bottom:1px solid #aeb9a326;margin:6px 0 12px;min-height:72px;background:linear-gradient(105deg,#30393465,transparent);flex:none}
+.cargo467 .cargoInspect .inspectArt{width:63px;height:68px;display:grid;place-items:center;flex:none;background:radial-gradient(ellipse,color-mix(in srgb,var(--inspect-rare,#a8b1aa),transparent 58%),transparent 74%)}
+.cargo467 .cargoInspect .inspectArt svg{width:100%;height:100%;filter:drop-shadow(0 3px 3px #0009)}
+.cargo467 .cargoInspect .inspectCopy{flex:1;min-width:0}.cargo467 .cargoInspect strong{display:block;font-size:15px;line-height:1.2}.cargo467 .cargoInspect small{font-size:10px;margin-bottom:4px;letter-spacing:.08em;color:var(--inspect-rare,#b8c2b9)}
+.cargo467 .cargoInspect .inspectMeta{font-size:11px;color:#b8c2b9;margin-top:5px}
+.cargo467 .cargoInspect .inspectValue{font-size:16px;font-variant-numeric:tabular-nums;color:#e3cb9d;display:flex;align-items:center;gap:4px}.cargo467 .cargoInspect .inspectValue svg{width:17px;height:17px}
+.cargo467 footer,.cargo467 #cargoTrade466{flex:none}
+.cargo467 footer button:disabled,.cargo467 #cargoTrade466:disabled{opacity:.44}
+.cargo467 #cargoTrade466:not(:disabled){background:linear-gradient(110deg,#3b493c,#2c342e);border-color:#9bb18b88}
+.cargo467 .cargoReveal>span>small{display:flex;align-items:center;gap:3px}.cargo467 .cargoReveal>span>small .credit466{width:12px;height:12px}
+@media(min-height:740px){.cargo467 .cargoInspect{display:flex}.cargo467 footer{margin-top:auto}.cargo467 #cargoStatus{min-height:18px}.cargo467 #cargoTrade466{margin-bottom:4px}}
+@media(max-height:739px){.cargo467 .cargoCrate{margin-top:8px;margin-bottom:8px}.cargo467 #cargoStatus{min-height:16px}.cargo467 footer{margin-top:0}}
+
 </style>
 <script id="cargo467-script">
 (()=>{
@@ -46,17 +72,53 @@ function art(p){
 }
 cargoArt=art;
 const crate='<svg class="crate467-art" viewBox="0 0 144 106" aria-hidden="true"><defs><linearGradient id="cr467-metal" x2=".8" y2="1"><stop stop-color="#a1aaa0"/><stop offset=".36" stop-color="#606b64"/><stop offset="1" stop-color="#283431"/></linearGradient><linearGradient id="cr467-side" x2="0" y2="1"><stop stop-color="#4f5c55"/><stop offset="1" stop-color="#182321"/></linearGradient></defs><ellipse cx="72" cy="92" rx="60" ry="10" fill="#090d0d" opacity=".8"/><path d="M15 43 48 30 130 44 130 82 96 98 15 79Z" fill="url(#cr467-side)" stroke="#858f83"/><path d="M15 43 96 58 96 98 15 79Z" fill="url(#cr467-metal)" stroke="#a0a99b"/><path d="M96 58 130 44 130 82 96 98Z" fill="#303c36" stroke="#718076"/><path d="M21 51 90 64 90 88 21 73Z" fill="#293732" stroke="#7b877c"/><path d="M25 55 85 66 85 83 25 72Z" fill="#4d5b52"/><path d="M25 59 85 70M25 65 85 76" stroke="#283631" stroke-width="2"/><path d="M14 43 48 30 130 44 96 58Z" fill="#111c19" stroke="#a7b0a2" stroke-width="2"/><path class="crate-inside" d="M23 43 50 34 120 45 95 54Z" fill="#a6bda1" opacity=".7"/><g class="crate-lid"><path d="M11 32 47 19 133 33 96 48Z" fill="url(#cr467-metal)" stroke="#b0b8ab"/><path d="M11 32 96 48 96 58 11 42Z" fill="#425147" stroke="#a2aa9c"/><path d="M96 48 133 33 133 43 96 58Z" fill="#24352e" stroke="#758778"/><path d="M24 32 47 24 119 35 95 44Z" fill="#536459" stroke="#89998a"/><path d="M34 33 49 28 110 37M50 38 66 32" stroke="#a2afa0" stroke-width="1.5"/></g><g class="crate-lock" fill="#b3b8a9" stroke="#1b2b25"><path d="M23 43 33 45 33 61 23 59Z"/><path d="M75 53 85 55 85 71 75 69Z"/></g><path d="M38 76 66 81" stroke="#b2baa7" stroke-width="2"/><path d="M110 65 121 60v10l-11 5Z" fill="#111d18" stroke="#758777"/></svg>';
-function decorate(){
+function decorate(lab=false){
  const panel=document.querySelector('.cargo465:not(.trade466)');if(!panel)return;
- panel.classList.add('cargo467');panel.style.setProperty('--cargo-world','url('+os29Landscape+')');
+ panel.classList.add('cargo467');const state=lab?window.cargoLab465:cargoState();const world=dnaGrounds[biome461()]?.src||os29Landscape;panel.style.setProperty('--cargo-world','url('+world+')');
  const el=panel.querySelector('.crate465');el.insertAdjacentHTML('beforeend',crate);
  const b=panel.querySelector('#cargoOpen'),copy=document.createElement('div');copy.className='crate-copy';const label=document.createElement('span');label.textContent='ГРУЗОВОЙ МОДУЛЬ';b.before(copy);copy.append(label,b);
  const value=panel.querySelector('#cargoValue');
  function token(){if(value.querySelector('svg'))return;const n=value.textContent.replace(/[^0-9]/g,'');value.textContent=n;value.insertAdjacentHTML('beforeend',credit466())}
  token();new MutationObserver(token).observe(value,{childList:true,characterData:true,subtree:true});
- if(panel.querySelector('#cargoAccept'))el.classList.add('opened');
- b.addEventListener('click',()=>{if(panel.querySelector('#cargoAccept')){tone(105,.14,.018);setTimeout(()=>{if(el.isConnected)tone(310,.10,.012)},95)}});
+
+ const grid=panel.querySelector('#cargoGrid'),status=panel.querySelector('#cargoStatus'),pending=panel.querySelector('#cargoPending'),rotate=panel.querySelector('#cargoRotate'),drop=panel.querySelector('#cargoDrop'),trade=panel.querySelector('#cargoTrade466');
+ const inspect=document.createElement('section');inspect.className='cargoInspect';inspect.innerHTML='<div class="inspectArt"></div><div class="inspectCopy"><small></small><strong></strong><div class="inspectMeta"></div></div><div class="inspectValue"></div>';
+ panel.querySelector('footer').before(inspect);
+ const colors=['#c1c5c5','#79b68c','#a78bd1','#d8b36b'],names=['ОБЫЧНЫЙ','НЕОБЫЧНЫЙ','ЭПИЧЕСКИЙ','ЛЕГЕНДАРНЫЙ'];
+ let inspected=null,inspectKey='',grip=null,previewKey='';
+ function sync(){
+  const chosen=grid.querySelector('.chosen'),p=state.items.find(i=>i.id===chosen?.dataset.id);inspected=p||null;
+  rotate.disabled=!p;drop.disabled=!p;if(trade)trade.disabled=!state.items.length||!!state.pending;
+  el.classList.toggle('opened',!!state.pending||(!lab&&state.opened.includes(S.room)));
+  const reveal=pending.querySelector('.cargoReveal span small');
+  if(reveal&&!reveal.querySelector('svg')){reveal.textContent=reveal.textContent.replace('◈','');reveal.insertAdjacentHTML('beforeend',credit466())}
+  const key=p?JSON.stringify([p.id,p.w,p.h,p.value,p.rarity]):'empty';
+  if(key===inspectKey)return;inspectKey=key;
+  inspect.style.setProperty('--inspect-rare',p?colors[p.rarity]:'#a8b1aa');
+  inspect.querySelector('.inspectArt').innerHTML=p?art(p):'<svg viewBox="0 0 60 60" aria-hidden="true"><rect x="10" y="10" width="40" height="40" rx="3" fill="none" stroke="#718278"/><path d="M30 10v40M10 30h40" stroke="#718278"/><path d="M23 23h14v14H23z" fill="#6b8176" opacity=".65"/></svg>';
+  inspect.querySelector('.inspectCopy small').textContent=p?names[p.rarity]:'ГРУЗОВОЙ ОТСЕК';
+  inspect.querySelector('.inspectCopy strong').textContent=p?p.name:'Выбери предмет';
+  inspect.querySelector('.inspectMeta').textContent=p?p.w+' × '+p.h+' · '+(p.w*p.h)+' яч.':'Зажми и перемести · автоупаковка';
+  const iv=inspect.querySelector('.inspectValue');iv.textContent=p?String(p.value):'';if(p)iv.insertAdjacentHTML('beforeend',credit466());
+ }
+ new MutationObserver(sync).observe(grid,{childList:true});
+ new MutationObserver(sync).observe(pending,{childList:true});
+ sync();
+ function clearPreview(){delete grid.dataset.preview;for(const item of grid.querySelectorAll('[data-repack]'))delete item.dataset.repack;grip=null;previewKey=''}
+ grid.addEventListener('pointerdown',e=>{const target=e.target.closest('[data-id]'),p=state.items.find(i=>i.id===target?.dataset.id);if(!p)return;const rect=grid.getBoundingClientRect();grip={id:p.id,x:e.clientX-rect.left-p.x*rect.width/6,y:e.clientY-rect.top-p.y*rect.height/5,startX:p.x,startY:p.y};previewKey=''},true);
+ grid.addEventListener('pointermove',e=>{if(!grip)return;const p=state.items.find(i=>i.id===grip.id);if(!p)return;const rect=grid.getBoundingClientRect(),x=Math.round((e.clientX-rect.left-grip.x)/(rect.width/6)),y=Math.round((e.clientY-rect.top-grip.y)/(rect.height/5)),key=x+':'+y;if(key===previewKey)return;previewKey=key;
+  for(const item of grid.querySelectorAll('[data-repack]'))delete item.dataset.repack;
+  if(x<0||y<0||x+p.w>6||y+p.h>5){delete grid.dataset.preview;return}
+  const packed=Cargo465.move(state.items,p.id,x,y);grid.dataset.preview=packed?'valid':'invalid';
+  for(const [k,v] of Object.entries({px:x,py:y,pw:p.w,ph:p.h}))grid.style.setProperty('--'+k,v);
+  if(packed)for(const q of packed){const old=state.items.find(i=>i.id===q.id);if(q.id!==p.id&&old&&(q.x!==old.x||q.y!==old.y)){const item=Array.from(grid.children).find(i=>i.dataset.id===q.id);if(item)item.dataset.repack='true'}}
+ });
+ grid.addEventListener('pointerup',()=>{if(grip){const p=state.items.find(i=>i.id===grip.id);if(p&&(p.x!==grip.startX||p.y!==grip.startY))tone(148,.075,.014)}clearPreview()});
+ grid.addEventListener('pointercancel',clearPreview);grid.addEventListener('lostpointercapture',clearPreview);
+ b.addEventListener('click',()=>{if(state.pending){tone(105,.14,.018);setTimeout(()=>{if(el.isConnected)tone(310,.10,.012)},95)}});
+ panel.addEventListener('click',e=>{const id=e.target.closest('button')?.id;if(id==='cargoAccept'&&!state.pending){tone(330,.12,.016);setTimeout(()=>{if(panel.isConnected)tone(495,.08,.011)},70)}else if(id==='cargoRotate'&&inspected)tone(180,.065,.012);else if(id==='cargoDrop')tone(95,.13,.012)});
+
 }
-openCargo=function(...args){const result=originalOpen.apply(this,args);decorate();return result};
+openCargo=function(...args){const result=originalOpen.apply(this,args);decorate(args[1]===true);return result};
 })();
 </script>

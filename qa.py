@@ -82,7 +82,11 @@ def cargo(page, ctx, size):
     page.mouse.move(r['x']+15,r['y']+15)
     page.mouse.down()
     page.mouse.move(r['x']+r['width']/3+15,r['y']+15,steps=8)
+    assert page.locator('#cargoGrid').get_attribute('data-preview') == 'valid'
+    assert page.locator('[data-id="b"]').get_attribute('data-repack') == 'true'
+    shot(page, f'cargo-preview-{size[0]}')
     page.mouse.up()
+    assert page.locator('#cargoGrid').get_attribute('data-preview') is None
     assert page.evaluate("S.cargo465.items.find(p=>p.id==='a').x") == 2
     assert page.evaluate("S.cargo465.items.find(p=>p.id==='b').x") == 0
     shot(page, f'cargo-repack-early-{size[0]}')
@@ -91,6 +95,8 @@ def cargo(page, ctx, size):
     b = page.locator('[data-id="b"]').bounding_box()
     assert a and b and (a['x'] >= b['x'] + b['width'] - 1 or b['x'] >= a['x'] + a['width'] - 1 or a['y'] >= b['y'] + b['height'] - 1 or b['y'] >= a['y'] + a['height'] - 1), 'Loot overlaps after animation'
     shot(page, f'cargo-{size[0]}')
+    assert page.locator('.cargoInspect .inspectCopy strong').inner_text() != 'Выбери предмет'
+    assert page.locator('#cargoRotate').is_enabled()
     page.click('#cargoRotate')
     page.click('#cargoDrop')
     assert page.evaluate('S.cargo465.items.length') == 1
@@ -119,6 +125,10 @@ def cargo_rarity(page, ctx, size):
     page.wait_for_timeout(500)
     assert page.locator('#cargoGrid .loot467-art').count()==4
     assert page.locator('#cargoValue .credit466').count()==1
+    assert page.locator('#cargoRotate').is_disabled()
+    assert page.locator('#cargoDrop').is_disabled()
+    assert page.locator('.crate465.opened').count() == 1
+    assert page.evaluate("document.querySelector('.cargo467').scrollWidth <= document.querySelector('.cargo467').clientWidth + 1")
     shot(page,f'cargo-four-rarities-{size[0]}')
 
 def trade(page, ctx, size):
