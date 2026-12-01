@@ -133,10 +133,7 @@ namespace Overstack {
             }
             Cue(weapon=="tesla"?"tesla-arc":weapon=="rail"?"rail-shot":"pulse-shot");return points.Length;
         }
-        void PreviewFire(string weapon){
-            if(!GodotObject.IsInstanceValid(preview))return;
-            Discharge(preview,showroom,preview.GlobalPosition+preview.GlobalTransform.Basis.Z.Normalized()*3.2f+Vector3.Up*.55f,weapon);
-        }
+        void PreviewFire(string weapon)=>BeginHangarDemo(weapon);
         Node3D Gadget(string name,Vector3 pos,bool drone=false){
             var n=new Node3D{Name=name,Position=pos};world.AddChild(n);
             string key=name=="Mine"?"gadget_mine":name=="Outpost"?"gadget_outpost":name=="Escort"?"gadget_escort":"gadget_satellite";

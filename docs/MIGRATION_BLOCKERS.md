@@ -23,3 +23,5 @@
 - R9.1 native both runs passed. R9.2.1 backup fixture now uses separate file to avoid expecting a trade profile backup to contain expedition statistics; production write protects good backup from corrupt primary. Repeated recovery gate pending.
 
 - Separate campaign probe candidate uses production Core; all losses remain visible. If no evacuation, workflow fails independently of native build. No claim of full combat passage until results; policy reads exact tactical state, no trading, no visual input.
+
+R9.5 candidate: R9.3 native run 46692217231 completed successfully, including Windows export. R9.3 behavioral workflow 46692201634 passed 10/15 expeditions: scout 3/3, tank 2/3, striker 1/3, vector 3/3, frontier 1/3. Four sector-10 timeouts and one sector-16 death remain open; no human input/trade/visual evidence. R9.4 native was still running when inspected. R9.5 adds bounded original-style hangar demo phases, weapon-specific recoil/charge light and cleanup, and a 15 hull/weapon combination smoke with screenshots. Timing is a native approximation, not measured reference parity. No score increase (46%).

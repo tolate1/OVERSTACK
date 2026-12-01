@@ -110,7 +110,7 @@ namespace Overstack {
             profile=old;message=ProfileStoreGodot.Error;dirty=true;if(R!=null)Rebuild();return false;
         }
         string flightTarget="";
-        void Switch(string next){if(screen!=next){ClearCargoInteraction();tradeAbortConfirm=false;if(next=="reward"){rewardChoice=null;rewardDetails=false;}}screen=next;ReleasePilot();flightTarget="";dirty=true;if(next=="receipt")receiptAt=0;SetCamera();SyncAudioLoops();}
+        void Switch(string next){if(screen=="hangar"&&next!="hangar")CancelHangarDemo();if(screen!=next){ClearCargoInteraction();tradeAbortConfirm=false;if(next=="reward"){rewardChoice=null;rewardDetails=false;}}screen=next;ReleasePilot();flightTarget="";dirty=true;if(next=="receipt")receiptAt=0;SetCamera();SyncAudioLoops();}
         void Enter(int room)=>ExpeditionFlow.EnterBattle(R,room);
         void StartRun(){
             if(R!=null)return;
@@ -337,9 +337,10 @@ namespace Overstack {
             if(Commit(()=>{R.trade.done=R.trade.aborted=true;R.enemies.Clear();R.projectiles.Clear();R.mines.Clear();R.outpost=null;})){tradeAbortConfirm=false;Switch("world");}
         }
         void Hangar(){
+            CancelHangarDemo();
             world.Visible=false;if(GodotObject.IsInstanceValid(showroom))Remove(showroom);
             showroom=new Node3D();viewport.AddChild(showroom);Model("hangar",showroom,Vector3.Zero,1);
-            preview=Ship(showroom,Rules.Hulls[viewHull].id,Rules.Weapons[viewGun]);preview.Position=P(0,1.3f,.25f);preview.Scale=Vector3.One*2.7f;Switch("hangar");
+            preview=Ship(showroom,Rules.Hulls[viewHull].id,Rules.Weapons[viewGun]);preview.Position=P(0,1.3f,.25f);preview.Scale=Vector3.One*2.7f;preview.Rotation=new Vector3(0,angle,0);Switch("hangar");
         }
         public override void _Input(InputEvent e){
             if((screen=="cargo"||screen=="cargoOnly")&&e is InputEventKey key&&key.Pressed&&!key.Echo){
@@ -372,7 +373,7 @@ namespace Overstack {
             }
         }
         public override void _Notification(int what){
-            if(what==NotificationApplicationFocusOut){ReleasePilot();flightTarget="";}
+            if(what==NotificationApplicationFocusOut){ReleasePilot();flightTarget="";CancelHangarDemo();}
         }
         // Native viewport event dispatch, not direct calls to _Input/_UnhandledInput.
         // This verifies desktop and synthetic touch routing, not physical hardware.
@@ -451,7 +452,7 @@ namespace Overstack {
             if(screen=="world"||screen=="reward")AdvanceNativeFX(Math.Min((float)delta,.1f));
             if(screen=="opening"&&!captureOpeningPose){opening+=(float)delta;if(!openingHinge&&opening>=CrateLatch){openingHinge=true;CargoCue("hinge486");}SyncArt((float)delta);if(opening>=CrateWorkspace)FinishCrateOpening();}
             if(screen=="cargo"&&!GetViewport().GuiIsDragging()&&!smoke){revealClock-=(float)delta;if(revealClock<=0)Reveal(false);SyncArt((float)delta);}
-            if(screen=="hangar"&&GodotObject.IsInstanceValid(preview)){angle+=(float)delta*.25f;preview.Rotation=new Vector3(0,angle,0);}
+            if(screen=="hangar"&&GodotObject.IsInstanceValid(preview))AdvanceHangar((float)delta);
             if(!GetViewport().GuiIsDragging())dragGrid=null;
             if(dirty&&!GetViewport().GuiIsDragging()){dirty=false;BuildPage();}
             if(screen=="world"&&status!=null){UpdateHUD();WorldFeedback();}
@@ -609,6 +610,7 @@ namespace Overstack {
                     for(int j=0;j<3;j++){int index=j;Btn(page,Rules.Weapons[j].ToUpperInvariant(),16+j*152,580,144,50,()=>{viewGun=index;Hangar();},j==viewGun);}
                     Text(page,owned?(profile.weapon==weapon&&profile.hull==h.id?"Установлено":"В собственности"):"Цена "+price+" кр.",20,635,440,32,20,Gold);Text(page,weapon=="rail"?"Пробивающий импульс · 5 с":weapon=="tesla"?"Цепной разряд · 6 с":"Парные импульсные стволы",20,669,440,28,15,Muted);
                     Btn(page,"Испытать",16,708,150,56,()=>PreviewFire(weapon));
+                    hangarStatus=Text(page,"",20,779,440,40,15,Muted);UpdateHangarStatus();
                     Btn(page,owned?"Установить":"Купить",180,708,284,56,()=>Commit(()=>{if(!owned){profile.credits-=price;profile.owned.Add(weapon);}profile.hull=h.id;profile.weapon=weapon;}),true,owned||profile.credits>=price);break;
                 case "evac":RenderEvacuation();break;
                 case "trial":RenderTrial();break;
@@ -780,6 +782,7 @@ namespace Overstack {
                 }
                 profile=checkpoint;Switch("world");Rebuild();
                 GD.Print("G1_R_TRADE_RISK_OK");
+                await VerifyHangarDemo();
                 // Verify all mounted weapons on an actual imported craft, including locked previews.
                 for(int i=0;i<3;i++){
                     viewGun=i;Hangar();await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);

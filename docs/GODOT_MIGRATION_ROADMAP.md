@@ -31,3 +31,5 @@ R9.2 candidate: [cryo and trade restore](qa/Godot-G1-R9.2-cryo-and-trade-restore
 R9.1 verified in two native runs; R9.2.1 recovery rewrite and cryo edge padding candidate. Keep visual gates open.
 
 R9.3 candidate: [behavioral campaign probe](qa/Godot-G1-R9.3-campaign-probe-devlog.md) using shared production flow, not controlled enemy clears. Keep all native/visual gates.
+
+R9.5 candidate: R9.3 native run 46692217231 completed successfully, including Windows export. R9.3 behavioral workflow 46692201634 passed 10/15 expeditions: scout 3/3, tank 2/3, striker 1/3, vector 3/3, frontier 1/3. Four sector-10 timeouts and one sector-16 death remain open; no human input/trade/visual evidence. R9.4 native was still running when inspected. R9.5 adds bounded original-style hangar demo phases, weapon-specific recoil/charge light and cleanup, and a 15 hull/weapon combination smoke with screenshots. Timing is a native approximation, not measured reference parity. No score increase (46%).
