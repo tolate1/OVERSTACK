@@ -21,7 +21,7 @@ Require(Hold.Transfer(a,b,"x",1,1,true)&&a.items.Count==0&&b.items[0].h==2&&b.Va
 Require(!Hold.Transfer(b,a,"x",6,4)&&b.items.Count==1,"Invalid transfer preserved");
 Console.WriteLine($"6000 containers, JS parity: {old} -> {gross}; partial sale, duplicate guard and placement passed.");
 
-Require(CombatRules.Catalog.Length==30&&CombatRules.Catalog.Select(a=>a.id).Distinct().Count()==30,"Complete artifact catalog");
+Require(CombatRules.Catalog.Length==30&&CombatRules.Catalog.Select(artifact=>artifact.id).Distinct().Count()==30,"Complete artifact catalog");
 Require(CombatRules.Enemies.Count==12,"Complete enemy definitions");
 var run=new Expedition{id="combat-fixture",seed=12345,room=1,hp=100};
 CombatRules.Begin(run,false);Require(run.enemies.Select(e=>e.kind).SequenceEqual(new[]{"dart","mite","mite"}),"First original wave");
