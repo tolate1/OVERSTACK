@@ -51,7 +51,8 @@
 #game .world507{position:absolute;z-index:12;transform:translate(-50%,-50%);width:56px;height:48px;min-width:44px;min-height:44px;border:0;background:transparent;color:transparent;padding:0;touch-action:manipulation;cursor:pointer}
 #game .world507:not([hidden]):after{content:"";position:absolute;inset:3px;border:1px solid transparent;border-radius:4px;pointer-events:none}
 #game .world507:not([hidden]):hover:after,#game .world507:focus-visible:after{border-color:#b4cbaa}
-#game .world507[data-near="true"]{width:auto;min-width:56px;height:30px;min-height:30px;padding:4px 8px;transform:translate(-50%,20px);background:#17251fe8;border:1px solid #8da78f;border-radius:5px;color:#e7efdf;font:600 10px/1.2 system-ui}
+#game .world507[data-near="true"]:before{content:attr(data-label);position:absolute;top:calc(100% + 1px);left:50%;transform:translateX(-50%);white-space:nowrap;pointer-events:none;padding:4px 8px;background:#17251fe8;border:1px solid #8da78f;border-radius:4px;color:#e7efdf;font:600 10px/1.2 system-ui}
+.salvage507 .contractStrip507[hidden]{display:none!important}
 #game .world507[hidden]{display:none!important}
 @media(min-height:780px){.salvage507 .grid507{width:min(100%,calc(var(--cols507)*52px))}}
 @media(max-height:700px){#modal[data-screen="cargo465"] #panel>.salvage507{padding:9px;gap:5px}.salvage507 .grid507{width:min(100%,calc(var(--cols507)*37px))}.salvage507 .inventoryScroll507{gap:5px}.salvage507 .inspect507{min-height:33px;padding:4px 6px}.salvage507 .search507{min-height:28px}.salvage507 .search507 button{min-height:28px}.salvage507 .hold507{gap:3px}}
