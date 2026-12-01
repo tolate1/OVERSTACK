@@ -1,0 +1,12 @@
+# G1 — combat presentation and expedition interaction
+Baseline verified G0: 57ff0238b4fd33692135b00f19e821bf8bb5e6db; Windows artifact 15489142777.
+Game revision: 22f9e2112e30c56f065dfec456b0445711f1dbd5 (10 commits, 5 files, +464/-61).
+## Implemented
+- Native boss hazard geometry shares BossTactics.Zones (lanes, disks, annuli); normal enemy warning shapes, impact rings, real mounted muzzle transforms for Pulse/Rail/Tesla and locked hangar preview. Distinct ship stats; eight audio voices.
+- Six new authored GLB assets for mine, outpost, escort, satellite, relay and dock beacon. Total 62 native models. Original 11 icons and 14 sound files retained.
+- Crate remains hidden during initial combat, persists after discovery; fitted real item mesh bounds respect spatial footprint and floor. Sequential reveal fade, anchored drag preview, rotate with R, valid/invalid target overlay, tap empty to place, bottom close. 
+- Recurring buyers remain sectors 2/6/10/14. Safe first sale; role-specific intercept at 40% for industrial, collector and runner; relay progress resets outside radius; return to dock objective; immutable partial quote and itemized receipt with payout count-up. No change to prices/contract thresholds.
+## Actual evidence
+Actions run 46652550416 succeeded: engine install, asset bake, compile, import, native headless smoke, rendered smoke, Windows export. Native C# movement-policy test defeated all six first-wave enemies with 100 HP at 9.766689 seconds, no forced clearance in that wave. Remaining trade and boss captures use controlled fixtures. The test verifies two transfers, one retained item after partial sale, duplicate payout rejection, muzzle counts 2/1/2, boss warning mesh. Seven screenshots. Windows artifact 15492105423, evidence artifact 15491715534, source 15491430815. No Windows runtime launch on actual Windows.
+## Open quality issues
+Actual captures reviewed: item icons fit cells and the new close button is visible; Rail discharge visible from mounted weapon. Arena material and illumination look washed out, gray health bar lacks clear status color; boss warning and UI visually functional but not AAA. Render log reports 4 ObjectDB instances leaked and 2 resources still in use at exit. Full natural run, pointer drag and rotate through physical input, touch/mobile, sound quality, actual interception balance and all boss/weapon patterns remain unverified. No main merge or AAA approval. Next stage: material/lighting/HUD/art pass, trade and real-input full-run verification, then Hangar 2.0 and modules.
