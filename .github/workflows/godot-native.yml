@@ -77,7 +77,9 @@ jobs:
           mkdir -p build/windows
           set -o pipefail
           "$GODOT" --headless --path GodotProject --export-release "Windows Desktop" ../build/windows/OVERSTACK.exe 2>&1 | tee godot-export.log
+          if grep -E '^ERROR:|System.InvalidOperationException|Project export.*completed with warnings' godot-export.log; then exit 1; fi
           test -s build/windows/OVERSTACK.exe
+          test -n "$(find build/windows -iname Overstack.dll -print -quit)"
           file build/windows/OVERSTACK.exe | grep -q 'PE32'
           git rev-parse HEAD > build/windows/SOURCE-COMMIT.txt
       - uses: actions/upload-artifact@v4
