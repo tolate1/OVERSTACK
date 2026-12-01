@@ -26,6 +26,10 @@ namespace Overstack {
         readonly Dictionary<MineState,Transform> mineViews=new Dictionary<MineState,Transform>();
         Transform turretView,escortView;
         readonly Dictionary<string,Transform> crateObjects=new Dictionary<string,Transform>();
+        readonly Dictionary<string,string> cratePlacement=new Dictionary<string,string>();
+        Transform transferItemView;
+        string transferItemId;
+        LineRenderer transferRail;
         Material metal,trim,glass,red,floor;
         string screen="home",message="",selectedId,selectedHold;
         readonly HashSet<string> saleSelection=new HashSet<string>();
@@ -123,7 +127,7 @@ namespace Overstack {
         }
         void Rebuild(){
             if(previewRoot)previewRoot.gameObject.SetActive(false);
-            foreach(var v in crateObjects.Values)if(v)Destroy(v.gameObject);crateObjects.Clear();
+            foreach(var v in crateObjects.Values)if(v)Destroy(v.gameObject);crateObjects.Clear();cratePlacement.Clear();ClearTransferArt();
             if(relayMarker)Destroy(relayMarker.gameObject);
             foreach(var v in enemyViews.Values)if(v)Destroy(v.gameObject);enemyViews.Clear();
             foreach(var v in projectileViews.Values)if(v)Destroy(v.gameObject);projectileViews.Clear();
@@ -165,13 +169,14 @@ namespace Overstack {
                 crateBody.gameObject.SetActive(show);if(crateLid)crateLid.gameObject.SetActive(show);
             }
             if(crateLid){
-                lidPose=Mathf.MoveTowards(lidPose,R.crate.opened?1:0,Time.deltaTime*2.8f);
+                float goal=R.crate.opened&&(screen!="opening"||openingElapsed>.15f)?1:0;
+                lidPose=Mathf.MoveTowards(lidPose,goal,Time.unscaledDeltaTime*2.8f);
                 float travel=R.crate.family=="supply"?2.28f:R.crate.family=="industrial"?2.48f:R.crate.family=="sealed"?2.96f:3.12f;
                 crateLid.position=CratePosition()+Vector3.back*(travel*.84f*.28f*lidPose)+(crateLid.name.StartsWith("TEMP")?Vector3.up*.27f:Vector3.zero);
             }
             if(merchant)merchant.gameObject.SetActive(R.phase=="exit"&&R.trade==null||tradePending);
             if(dock)dock.gameObject.SetActive(tradePending);
-            SyncCargoArt();SyncRelay();
+            SyncCargoArt();SyncRelay();SyncTransferArt();
         }
         LineRenderer Line(string name,Transform parent,Color color,float width){
             var obj=new GameObject(name);obj.transform.SetParent(parent,false);var line=obj.AddComponent<LineRenderer>();
@@ -239,17 +244,60 @@ namespace Overstack {
                 var p=CombatSimulation.EscortPosition(R);escortView.position=Pos(p.x,p.z);
             }else if(escortView){Destroy(escortView.gameObject);escortView=null;}
         }
+        // Fit the real mesh bounds to the rectangular storage footprint.
+        // This keeps long/rotated parts inside the tray and seated on its floor.
+        void FitCargoMesh(Transform t,Vector3 center,float width,float depth,float height){
+            t.position=center;t.rotation=Quaternion.identity;t.localScale=Vector3.one;
+            var rr=t.GetComponentsInChildren<Renderer>(true);if(rr.Length==0)return;
+            Bounds BoundsOf(){var b=rr[0].bounds;for(int k=1;k<rr.Length;k++)b.Encapsulate(rr[k].bounds);return b;}
+            var b=BoundsOf();
+            if((width>depth)!=(b.size.x>b.size.z)){t.rotation=Quaternion.Euler(0,90,0);b=BoundsOf();}
+            float scale=Mathf.Min(width/Mathf.Max(.001f,b.size.x),depth/Mathf.Max(.001f,b.size.z),height/Mathf.Max(.001f,b.size.y));
+            t.localScale=Vector3.one*scale;b=BoundsOf();
+            t.position+=new Vector3(center.x-b.center.x,center.y-b.min.y,center.z-b.center.z);
+        }
         void SyncCargoArt(){
             if(R?.crate==null||!crateBody)return;
             var h=R.crate.hold;
-            foreach(var id in crateObjects.Keys.Where(id=>!h.items.Exists(p=>p.id==id)).ToArray()){if(crateObjects[id])Destroy(crateObjects[id].gameObject);crateObjects.Remove(id);}
-            float w=R.crate.family=="supply"?3: R.crate.family=="industrial"?3.55f:R.crate.family=="sealed"?3.6f:4.12f;
-            float l=R.crate.family=="supply"?2.28f:R.crate.family=="industrial"?2.48f:R.crate.family=="sealed"?2.96f:3.12f;
-            foreach(var p in h.items){
-                if(!crateObjects.TryGetValue(p.id,out var t)||!t){t=MeshAsset("item_"+p.kind,world,Vector3.zero,.10f,new Vector3(.10f,.06f,.10f));crateObjects[p.id]=t;}
-                float x=((p.x+p.w*.5f)/h.width-.5f)*(w-.55f)*.28f,z=(.5f-(p.y+p.h*.5f)/h.height)*(l-.55f)*.28f;
-                t.position=CratePosition()+Pos(x,z,.13f);t.gameObject.SetActive(R.crate.opened&&lidPose>.66f&&R.crate.revealed.Contains(p.id));
+            foreach(var id in crateObjects.Keys.Where(id=>!h.items.Exists(p=>p.id==id)).ToArray()){
+                if(crateObjects[id])Destroy(crateObjects[id].gameObject);crateObjects.Remove(id);cratePlacement.Remove(id);
             }
+            float w=R.crate.family=="supply"?3:R.crate.family=="industrial"?3.55f:R.crate.family=="sealed"?3.6f:4.12f;
+            float l=R.crate.family=="supply"?2.28f:R.crate.family=="industrial"?2.48f:R.crate.family=="sealed"?2.96f:3.12f;
+            float cw=(w-.55f)*.28f/h.width,ch=(l-.55f)*.28f/h.height;
+            foreach(var p in h.items){
+                if(!crateObjects.TryGetValue(p.id,out var t)||!t){t=MeshAsset("item_"+p.kind,world,Vector3.zero,.10f,new Vector3(.10f,.06f,.10f));crateObjects[p.id]=t;cratePlacement.Remove(p.id);}
+                string signature=p.x+":"+p.y+":"+p.w+":"+p.h;
+                if(!cratePlacement.TryGetValue(p.id,out var last)||last!=signature){
+                    var center=CratePosition()+Pos((p.x+p.w*.5f-h.width*.5f)*cw,(h.height*.5f-p.y-p.h*.5f)*ch,.118f);
+                    FitCargoMesh(t,center,p.w*cw*.86f,p.h*ch*.86f,.16f);cratePlacement[p.id]=signature;
+                }
+                t.gameObject.SetActive(R.crate.opened&&lidPose>.66f&&R.crate.revealed.Contains(p.id));
+            }
+        }
+        void ClearTransferArt(){
+            if(transferItemView){transferItemView.gameObject.SetActive(false);Destroy(transferItemView.gameObject);}
+            if(transferRail){transferRail.gameObject.SetActive(false);Destroy(transferRail.gameObject);}
+            transferItemView=null;transferRail=null;transferItemId=null;
+        }
+        void SyncTransferArt(){
+            if(!tradePending||R.trade.lines.Count==0){if(transferItemView||transferRail)ClearTransferArt();return;}
+            var t=R.trade;var a=DockPosition()+Vector3.up*.12f;var b=TraderPosition()+Vector3.back*.08f+Vector3.up*.38f;
+            if(!transferRail){transferRail=Line("Physical cargo handoff",world,Fade(Accent,.65f),.027f);transferRail.positionCount=2;transferRail.SetPositions(new[]{a,b});}
+            transferRail.startColor=transferRail.endColor=t.Blocked?new Color(.92f,.40f,.25f,.55f):new Color(.70f,.89f,.58f,.72f);
+            float progress=Mathf.Clamp01(t.held/t.required)*t.lines.Count;
+            int index=Mathf.Min(t.lines.Count-1,Mathf.FloorToInt(progress));
+            var item=t.lines[index];
+            if(transferItemId!=item.id||!transferItemView){
+                if(transferItemView){transferItemView.gameObject.SetActive(false);Destroy(transferItemView.gameObject);}
+                transferItemView=MeshAsset("item_"+item.kind,world,a,.12f,new Vector3(.18f,.13f,.18f));
+                // Transfer uses the immutable sold IDs, not the entire hold.
+                FitCargoMesh(transferItemView,a,.44f,.44f,.23f);
+                transferItemId=item.id;
+            }
+            float p=Mathf.Clamp01(progress-index);
+            var position=Vector3.Lerp(a,b,Mathf.SmoothStep(0,1,p))+Vector3.up*(Mathf.Sin(p*Mathf.PI)*.17f);
+            transferItemView.position=position;transferItemView.gameObject.SetActive(progress<t.lines.Count);
         }
         void SyncRelay(){
             bool visible=tradePending&&R.trade.Blocked;
@@ -372,7 +420,8 @@ namespace Overstack {
             }
             if(t.held>=t.required&&t.relayDone>=t.relays&&R.enemies.Count==0){
                 var old=ProfileStore.Copy(profile);
-                if(Rules.Settle(profile)&&ProfileStore.Write(profile)){screen="receipt";message="";Cue("sale-transfer");}else{profile=old;screen="settleError";message=ProfileStore.Error??"Расчёт отклонён.";Rebuild();}
+                bool settled=Rules.Settle(profile);if(settled){R.projectiles.Clear();R.mines.Clear();R.outpost=null;}
+                if(settled&&ProfileStore.Write(profile)){screen="receipt";message="";Cue("sale-transfer");}else{profile=old;screen="settleError";message=ProfileStore.Error??"Расчёт отклонён.";Rebuild();}
             }
         }
         void OpenCrate(){
