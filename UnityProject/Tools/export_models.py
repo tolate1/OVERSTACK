@@ -9,6 +9,8 @@ sys.path.insert(0,str(ROOT))
 from art.hauler470 import MATERIALS, build, build_weapon
 from art.salvage471 import KINDS, salvage
 from gameplay.salvage507_art import FAMILIES, world_crate, component
+from actor_models import player, enemy, boss, HARDPOINTS, ENEMIES
+from sector_models import deck, hangar, BIOMES
 
 OUT = PROJECT / "Assets/Resources/Models"
 OUT.mkdir(parents=True,exist_ok=True)
@@ -44,7 +46,12 @@ for k in FAMILIES:
     travel[k]=xyz(offset)
 for k in KINDS:counts[k]=export("item_"+k,salvage(k))
 for k in ("fastener507","fuse507","connector507","cable507"):counts[k]=export("item_"+k,component(k))
-(OUT/"export-report.json").write_text(json.dumps({"triangles":counts,"lidTravel":travel},indent=2),encoding="utf-8")
+for k in HARDPOINTS:counts["hull_"+k]=export("hull_"+k,player(k))
+for k in ENEMIES:counts["enemy_"+k]=export("enemy_"+k,enemy(k))
+for i in range(12):counts["boss_"+str(i)]=export("boss_"+str(i),boss(i))
+for k in BIOMES:counts["deck_"+k]=export("deck_"+k,deck(k))
+counts["hangar"]=export("hangar",hangar())
+(OUT/"export-report.json").write_text(json.dumps({"triangles":counts,"lidTravel":travel,"hardpoints":{k:xyz(v) for k,v in HARDPOINTS.items()}},indent=2),encoding="utf-8")
 print("Exported",len(counts),"native meshes,",sum(counts.values()),"triangles")
 
 # Preserve original WAV samples, not synthesized replacements.
