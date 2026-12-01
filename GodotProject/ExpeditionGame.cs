@@ -66,7 +66,8 @@ namespace Overstack {
             smoke=OS.GetCmdlineUserArgs().Contains("--smoke");
             profile=smoke?new Profile():ProfileStoreGodot.Load();
             if(profile==null){screen="error";message=ProfileStoreGodot.Error;}
-            root=new Control{Size=new Vector2(480,854)};AddChild(root);
+            // The root is layout-only: arena presses must reach _UnhandledInput.
+            root=new Control{Size=new Vector2(480,854),MouseFilter=Control.MouseFilterEnum.Ignore};AddChild(root);
             view=new SubViewportContainer{Position=new Vector2(0,112),Size=new Vector2(480,545),Stretch=true,MouseFilter=Control.MouseFilterEnum.Ignore};root.AddChild(view);
             viewport=new SubViewport{Size=new Vector2I(480,545),OwnWorld3D=true,RenderTargetUpdateMode=SubViewport.UpdateMode.Always};view.AddChild(viewport);
             world=new Node3D{Name="Sector"};viewport.AddChild(world);
@@ -109,7 +110,7 @@ namespace Overstack {
             profile=old;message=ProfileStoreGodot.Error;dirty=true;if(R!=null)Rebuild();return false;
         }
         string flightTarget="";
-        void Switch(string next){if(screen!=next){ClearCargoInteraction();tradeAbortConfirm=false;if(next=="reward"){rewardChoice=null;rewardDetails=false;}}screen=next;touch=-1;flightTarget="";engineMoving=false;mousePilot=false;dirty=true;if(next=="receipt")receiptAt=0;SetCamera();SyncAudioLoops();}
+        void Switch(string next){if(screen!=next){ClearCargoInteraction();tradeAbortConfirm=false;if(next=="reward"){rewardChoice=null;rewardDetails=false;}}screen=next;ReleasePilot();flightTarget="";dirty=true;if(next=="receipt")receiptAt=0;SetCamera();SyncAudioLoops();}
         void Enter(int room)=>ExpeditionFlow.EnterBattle(R,room);
         void StartRun(){
             if(R!=null)return;
@@ -346,6 +347,8 @@ namespace Overstack {
                 if(key.Keycode==Key.Escape){CancelCargoOrClose();GetViewport().SetInputAsHandled();return;}
             }
             if(e is InputEventMouseButton click&&click.Pressed||e is InputEventScreenTouch finger&&finger.Pressed||e is InputEventKey k&&k.Pressed)UnlockOriginalAudio();
+            // Releases are global: dragging outside the arena or over a UI button
+            // must not leave the ship flying. Only the owning finger may release it.
             if(e is InputEventMouseButton release&&release.ButtonIndex==MouseButton.Left&&!release.Pressed)mousePilot=false;
             if(e is InputEventScreenTouch t&&!t.Pressed&&t.Index==touch)touch=-1;
             if(screen!="world")return;
@@ -353,13 +356,59 @@ namespace Overstack {
             if(e is InputEventMouseMotion m&&mousePilot)touchNow=m.Position;
         }
         bool mousePilot;
+        bool PilotActive=>touch>=0||mousePilot;
+        void ReleasePilot(){touch=-1;mousePilot=false;touchStart=touchNow=Vector2.Zero;engineMoving=false;}
+        Vector2 PilotMotion()=>PilotActive?(ScreenMove(touchNow.X-touchStart.X,touchStart.Y-touchNow.Y)/(40*ArenaWidth/360)).LimitLength():Vector2.Zero;
         public override void _UnhandledInput(InputEvent e){
-            if(screen!="world"||!new Rect2(view.Position,view.Size).HasPoint(e is InputEventMouseButton m?m.Position:e is InputEventScreenTouch t?t.Position:new Vector2(-1,-1)))return;
-            if(e is InputEventScreenTouch finger&&finger.Pressed&&touch<0){touch=finger.Index;mousePilot=false;touchStart=touchNow=finger.Position;}
-            else if(e is InputEventMouseButton click&&click.Pressed&&click.ButtonIndex==MouseButton.Left&&touch<0){mousePilot=true;touchStart=touchNow=click.Position;}
+            if(screen!="world"||R==null||!GodotObject.IsInstanceValid(view)||!view.Visible)return;
+            // Events are in the root viewport coordinate system (including stretch).
+            var arena=view.GetGlobalRect();
+            if(e is InputEventScreenTouch finger&&finger.Pressed&&touch<0&&arena.HasPoint(finger.Position)){
+                touch=finger.Index;mousePilot=false;touchStart=touchNow=finger.Position;
+                GetViewport().SetInputAsHandled();
+            }else if(e is InputEventMouseButton click&&click.Pressed&&click.ButtonIndex==MouseButton.Left&&!PilotActive&&arena.HasPoint(click.Position)){
+                mousePilot=true;touchStart=touchNow=click.Position;
+                GetViewport().SetInputAsHandled();
+            }
         }
         public override void _Notification(int what){
-            if(what==NotificationApplicationFocusOut){touch=-1;mousePilot=false;flightTarget="";}
+            if(what==NotificationApplicationFocusOut){ReleasePilot();flightTarget="";}
+        }
+        // Native viewport event dispatch, not direct calls to _Input/_UnhandledInput.
+        // This verifies desktop and synthetic touch routing, not physical hardware.
+        void VerifyPilotInput(){
+            var vp=GetViewport();
+            var center=view.GetGlobalRect().GetCenter();
+            var outside=new Vector2(2,2);
+            void Mouse(Vector2 at,bool pressed)=>vp.PushInput(new InputEventMouseButton{Position=at,GlobalPosition=at,ButtonIndex=MouseButton.Left,Pressed=pressed},true);
+            void Motion(Vector2 at)=>vp.PushInput(new InputEventMouseMotion{Position=at,GlobalPosition=at,ButtonMask=MouseButtonMask.Left},true);
+            void Finger(int index,Vector2 at,bool pressed)=>vp.PushInput(new InputEventScreenTouch{Index=index,Position=at,Pressed=pressed},true);
+            void Drag(int index,Vector2 at)=>vp.PushInput(new InputEventScreenDrag{Index=index,Position=at},true);
+            void Check(bool ok,string reason){if(!ok)throw new Exception("Native pilot: "+reason);}
+            ReleasePilot();
+            Mouse(outside,true);Check(!PilotActive,"outside press");Mouse(outside,false);
+            Mouse(center,true);Check(mousePilot&&touch<0,"mouse arena press");
+            Motion(center+new Vector2(90,0));Check(PilotMotion().X<-.99f,"right motion");
+            Mouse(outside,false);Check(!PilotActive&&PilotMotion()==Vector2.Zero,"outside release");
+            Finger(0,center,true);Check(touch==0&&!mousePilot,"touch arena press");
+            Drag(0,center-new Vector2(0,90));Check(PilotMotion().Y>.99f,"up drag");
+            Finger(1,center,true);Drag(1,center+new Vector2(90,0));
+            Check(touch==0&&PilotMotion().Y>.99f,"second finger cannot steal");
+            Finger(1,center,false);Check(touch==0,"second finger release");
+            Finger(0,outside,false);Check(!PilotActive&&PilotMotion()==Vector2.Zero,"owner release outside");
+            Mouse(center,true);Check(mousePilot,"second mouse press");
+            Switch("pause");Check(!PilotActive&&PilotMotion()==Vector2.Zero,"screen transition release");
+            Mouse(outside,false);Switch("world");dirty=false;BuildPage();
+            Mouse(center,true);Check(mousePilot,"return to arena");
+            _Notification(NotificationApplicationFocusOut);
+            Check(!PilotActive&&!engineMoving&&flightTarget=="","focus loss reset");
+            Mouse(outside,false);
+            // Real GUI dispatch: pause button must never acquire flight input.
+            var pause=new Vector2(449,31);
+            Mouse(pause,true);Check(!PilotActive,"HUD must not capture pilot");
+            Mouse(pause,false);Check(screen=="pause","HUD pause button");
+            Switch("world");dirty=false;BuildPage();
+            GD.Print("G1_R_POINTER_ROUTING_OK mouse touch ownership release focus hud");
         }
         void CancelCargoOrClose(){
             if(GetViewport().GuiIsDragging())GetViewport().GuiCancelDrag();
@@ -372,7 +421,7 @@ namespace Overstack {
             if(smoke||R==null||screen!="world")return;
             float dt=Math.Min((float)delta,.05f);
             Vector2 move=ScreenMove((Input.IsPhysicalKeyPressed(Key.D)||Input.IsPhysicalKeyPressed(Key.Right)?1:0)-(Input.IsPhysicalKeyPressed(Key.A)||Input.IsPhysicalKeyPressed(Key.Left)?1:0),(Input.IsPhysicalKeyPressed(Key.W)||Input.IsPhysicalKeyPressed(Key.Up)?1:0)-(Input.IsPhysicalKeyPressed(Key.S)||Input.IsPhysicalKeyPressed(Key.Down)?1:0));
-            if(touch>=0||mousePilot)move=ScreenMove(touchNow.X-touchStart.X,touchStart.Y-touchNow.Y)/(40*ArenaWidth/360);
+            if(PilotActive)move=PilotMotion();
             move=move.LimitLength();
             if(move.LengthSquared()>.0144f)flightTarget="";
             else if(flightTarget!=""&&R.phase=="exit"&&!Pending){
@@ -608,6 +657,7 @@ namespace Overstack {
                 dirty=false;BuildPage();
                 await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
                 if(!GodotObject.IsInstanceValid(health)||!GodotObject.IsInstanceValid(buildHud)||health.Size.Y>5.01f||health.GetGlobalRect().End.Y>=buildHud.GetGlobalRect().Position.Y)throw new Exception("HUD meter missing or overlaps build label");
+                VerifyPilotInput();
                 await Capture("arena_original");
                 engineMoving=true;SyncOriginalEngine();
                 if(originalEngineIdle.Visible||!originalEngineMoving.Visible)throw new Exception("G1-R moving exhaust");
