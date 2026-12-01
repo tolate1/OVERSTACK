@@ -1928,6 +1928,173 @@ def settlement_presentation_496(page, ctx, size):
     page.evaluate('restore()')
     assert page.evaluate("meta466().credits===3000&&S.sale466.done&&S.cargo465.items.length===0&&!cash466()")
 
+
+# Independent 5.04 QA extension. These are regression gates, not changes to
+# runtime or gameplay. A red result is evidence, never automatic approval.
+# Reference points are fixed from the 5.03 reviewed model-space projection,
+# rather than obtained from the production emitter function being tested.
+REF_MUZZLES_504 = {
+    'pulse': [(0.781129,0.360476),(0.781129,0.254346)],
+    'rail': [(0.912739,0.244994)],
+    'tesla': [(0.856647,0.329999),(0.856647,0.201356)],
+}
+
+def weapon_complete_504(page, ctx, size):
+    page.emulate_media(reduced_motion='no-preference')
+    page.evaluate("__test.reset(509);debugMeta466={credits:weapons466.reduce((n,w)=>n+w[2],500),owned:[],receipts:{},equipped:'pulse'};garage466()")
+    bench=page.locator('.weaponBench467')
+    evidence=[]
+    # Two consecutive Pulse shots detect stale records or reused effect state.
+    for index,kind in enumerate(('pulse','pulse','rail','tesla')):
+        if bench.get_attribute('data-kind')!=kind:
+            page.locator('[data-weapon466="'+kind+'"]').click()
+        page.wait_for_function("document.querySelector('.weaponBench467 .weaponRender470')?.complete && document.querySelector('.weaponBench467 .weaponRender470').naturalWidth===384")
+        assert bench.get_attribute('data-demo509')=='ready'
+        before=page.evaluate("JSON.stringify(meta466())")
+        # Observe the actual firing record in the same rendering task. Read
+        # real Canvas pixels before a later RAF clears the short Pulse effect.
+        page.evaluate("""()=>{
+          const bench=document.querySelector('.weaponBench467');
+          window.qaWeapon504=null;
+          const observer=new MutationObserver(()=>{
+            const raw=bench.dataset.shot510;if(!raw)return;
+            observer.disconnect();
+            const info=JSON.parse(raw),canvas=bench.querySelector('.weaponFx468'),
+              image=bench.querySelector('.weaponRender470'),r=canvas.getBoundingClientRect(),ir=image.getBoundingClientRect();
+            const g=canvas.getContext('2d'),sx=canvas.width/r.width,sy=canvas.height/r.height;
+            const visible=info.points.map(p=>{
+              const x=Math.max(0,Math.min(canvas.width-1,Math.round(p.x*sx)));
+              const y=Math.max(0,Math.min(canvas.height-1,Math.round(p.y*sy)));
+              const x0=Math.max(0,x-3),y0=Math.max(0,y-3);
+              const w=Math.min(canvas.width-x0,7),h=Math.min(canvas.height-y0,7);
+              return g.getImageData(x0,y0,w,h).data.some((v,i)=>i%4===3&&v>0);
+            });
+            window.qaWeapon504={info,visible,
+              canvas:{x:r.x,y:r.y,w:r.width,h:r.height},
+              image:{x:ir.x,y:ir.y,w:ir.width,h:ir.height},
+              png:canvas.toDataURL('image/png')};
+          });
+          observer.observe(bench,{attributes:true,attributeFilter:['data-shot510']});
+          window.qaWeaponObserver504=observer;
+        }""")
+        try:
+            bench.locator('button').click()
+            page.wait_for_function("window.qaWeapon504!==null",timeout=3500)
+            frame=page.evaluate("window.qaWeapon504")
+        finally:
+            page.evaluate("window.qaWeaponObserver504?.disconnect()")
+        png=frame.pop('png')
+        stem=f'weapon-actual-{kind}-{index}-{size[0]}'
+        (folder/(stem+'.png')).write_bytes(base64.b64decode(png.split(',',1)[1]))
+        (folder/(stem+'.json')).write_text(json.dumps(frame,indent=2),encoding='utf-8')
+        info=frame['info']
+        assert info['kind']==kind and len(info['points'])==len(REF_MUZZLES_504[kind]),frame
+        assert all(frame['visible']),('missing rendered discharge at muzzle',frame)
+        c,im=frame['canvas'],frame['image']
+        width=min(im['w'],im['h'])
+        for p,(u,v) in zip(info['points'],REF_MUZZLES_504[kind]):
+            x=im['x']-c['x']+(im['w']-width)/2+u*width
+            y=im['y']-c['y']+(im['h']-width)/2+v*width
+            assert 0<=p['x']<=info['w'] and 0<=p['y']<=info['h'],frame
+            assert abs(p['x']-x)<=2 and abs(p['y']-y)<=2,('projected muzzle mismatch',frame,x,y)
+        page.wait_for_function("document.querySelector('.weaponBench467').dataset.demo509==='ready'",timeout=3500)
+        assert bench.locator('canvas').evaluate("e=>!e.getContext('2d').getImageData(0,0,e.width,e.height).data.some((v,i)=>i%4===3&&v>0)")
+        assert bench.locator('.weaponRender470').evaluate("e=>e.getAnimations().length===0")
+        assert page.evaluate("JSON.stringify(meta466())")==before
+        evidence.append({'kind':kind,'file':stem+'.png','muzzles':len(info['points'])})
+    (folder/f'weapon-complete-504-{size[0]}.json').write_text(json.dumps(evidence,indent=2),encoding='utf-8')
+
+def weapon_stale_frame_504(page, ctx, size):
+    # Deterministic isolated scheduler fault, not a measured phone stall.
+    # Hold the first demo RAF, then deliver it after the entire animation.
+    page.emulate_media(reduced_motion='no-preference')
+    page.evaluate("__test.reset(509);debugMeta466={credits:0,owned:[],receipts:{},equipped:'pulse'};garage466()")
+    page.wait_for_function("document.querySelector('.weaponBench467 .weaponRender470')?.complete && document.querySelector('.weaponBench467 .weaponRender470').naturalWidth===384")
+    result=page.evaluate("""()=>{
+      const bench=document.querySelector('.weaponBench467'),button=bench.querySelector('.weaponBenchLabel467 button');
+      const original=window.requestAnimationFrame,callbacks=[],before=JSON.stringify(meta466());
+      try{
+        window.requestAnimationFrame=fn=>{callbacks.push(fn);return 2147483000+callbacks.length};
+        button.click();
+      }finally{window.requestAnimationFrame=original}
+      if(callbacks.length!==1)return {scheduled:callbacks.length};
+      callbacks[0](performance.now()+2000);
+      const canvas=bench.querySelector('.weaponFx468'),data=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;
+      return {scheduled:callbacks.length,phase:bench.dataset.demo509,shot:bench.dataset.shot510||null,
+        rendered:data.some((v,i)=>i%4===3&&v>0),animations:bench.querySelector('.weaponRender470').getAnimations().length,
+        unchanged:before===JSON.stringify(meta466())};
+    }""")
+    (folder/f'weapon-stale-frame-504-{size[0]}.json').write_text(json.dumps(result,indent=2),encoding='utf-8')
+    assert result['scheduled']==1,result
+    assert result['phase']=='ready' and not result['rendered'] and result['animations']==0 and result['unchanged'],result
+    # A recorded shot without any corresponding rendered shot is not success.
+    assert result['shot'] is None,('stale discharge recorded after animation expired',result)
+
+def extraction_receipt_504(page, ctx, size):
+    # Controlled real reward and transfer-boundary fixture. NOT a natural
+    # combat completion, natural economy benchmark or physical-device test.
+    page.emulate_media(reduced_motion='reduce')
+    page.evaluate("__test.reset(47533);__test.clear();__test.debugOff();take(S.offered[0])")
+    p=page.locator('.worldLoot474')
+    if not page.evaluate('__test.worldLoot474().near'):
+        p.click()
+        page.wait_for_function('__test.worldLoot474().near&&!__test.worldLoot474().flight')
+    p.click()
+    page.locator('#cargoAccept').wait_for()
+    manifest=page.evaluate("S.loot474.contents.map(p=>({id:p.id,name:p.name,value:p.value}))")
+    assert len(manifest)==3 and len({p['id'] for p in manifest})==3
+    credits=page.evaluate('meta466().credits')
+    page.click('#cargoAccept')
+    page.click('#cargoAccept')
+    page.click('#cargoReject')
+    taken=manifest[:2]
+    amount=sum(p['value'] for p in taken)
+    assert page.evaluate("S.loot474.outcomes.join(',')")=='taken,taken,left'
+    assert page.evaluate("S.cargo465.items.map(p=>p.id)")==[p['id'] for p in taken]
+    assert page.evaluate("validSave(read(STORE))&&JSON.stringify(S.cargo465)===JSON.stringify(read(STORE).state.cargo465)")
+    shot(page,f'extraction-cargo-504-{size[0]}')
+    page.click('#cargoTrade466')
+    marker=page.locator('.worldTrader494')
+    marker.wait_for()
+    if not page.evaluate('__test.trader494().near'):
+        marker.click()
+        page.wait_for_function('__test.trader494().near&&!__test.trader494().flight')
+    marker.click()
+    page.locator('#tradeGo').wait_for()
+    page.click('#tradeGo')
+    page.wait_for_function('S.sale466?.active')
+    sale_id=page.evaluate('S.sale466.id')
+    assert page.evaluate('S.sale466.amount')==amount
+    assert page.evaluate('meta466().credits')==credits
+    assert page.evaluate('cash466()') is False
+    # Isolate the exact settlement boundary without granting money or changing
+    # the price. This bypasses combat by design; report separately from play.
+    page.evaluate("()=>{const z=S.sale466.transfer470;z.held=z.required;z.complete=true;S.enemies=[];clear()}")
+    page.locator('#saleContinue').wait_for()
+    assert page.evaluate('meta466().credits')==credits+amount
+    assert page.evaluate('meta466().receipts[S.sale466.id]')==amount
+    assert page.evaluate("S.sale466.done&&!S.sale466.active&&S.cargo465.items.length===0&&!cash466()")
+    assert int(page.locator('.saleLedger strong').inner_text().strip())==amount
+    def receipt_snapshot():
+        return page.evaluate("""()=>({valid:validSave(read(STORE)),id:S.sale466.id,done:S.sale466.done,
+          live:(S.sale466.manifest471||[]).map(p=>({name:p.name,value:p.value})),
+          stored:(read(STORE).state.sale466?.manifest471||[]).map(p=>({name:p.name,value:p.value})),
+          balance:meta466().credits,receipt:meta466().receipts[S.sale466.id],cargo:S.cargo465.items.length})""")
+    before=receipt_snapshot()
+    expected=[{'name':p['name'],'value':p['value']} for p in taken]
+    (folder/f'extraction-receipt-before-504-{size[0]}.json').write_text(json.dumps(before,indent=2,ensure_ascii=False),encoding='utf-8')
+    shot(page,f'extraction-sale-504-{size[0]}')
+    # Reload without clicking Continue: the receipt must already be durable.
+    page.reload(wait_until='load')
+    page.wait_for_function('window.__test')
+    page.evaluate('restore()')
+    after=receipt_snapshot()
+    (folder/f'extraction-receipt-after-504-{size[0]}.json').write_text(json.dumps(after,indent=2,ensure_ascii=False),encoding='utf-8')
+    assert before['valid'] and before['id']==sale_id and before['done'] and before['live']==expected and before['stored']==expected,before
+    assert after==before,('receipt or manifest changed on reload',before,after)
+    assert page.evaluate('!cash466()') and page.evaluate('meta466().credits')==credits+amount
+
+
 def lab_meta(page, ctx, size):
     page.goto(url+'/Component_Lab_4.67.html',wait_until='load',timeout=45000)
     frame=page.frame_locator('#frame')
@@ -1943,7 +2110,7 @@ def check(browser, fn, size):
     options = {'viewport':{'width':size[0],'height':size[1]},'device_scale_factor':1}
     if fn.__name__ in ('trade_touch_tap','world_loot_touch_476'):
         options['has_touch']=True
-    recording = size == (390,844) and fn.__name__ in ('home','cargo','trade','garage','pickup_rearrange','pickup_fragmentation','trade_vfx_capture','natural_combat_capture','evacuation_471','world_loot_474','loot_motion_475','manifest_transfer_478','direct_pickup_479','rotate_pending_480','loaded_hinge_483','rarity_reveal_489','loot_identification_508','mounted_arsenal_509','cargo_selection_509','cargo_weight_490','cargo_return_492','physical_full_cargo_493','world_trader_494','trade_cargo_projection_495','settlement_presentation_496')
+    recording = size == (390,844) and fn.__name__ in ('home','cargo','trade','garage','pickup_rearrange','pickup_fragmentation','trade_vfx_capture','natural_combat_capture','evacuation_471','world_loot_474','loot_motion_475','manifest_transfer_478','direct_pickup_479','rotate_pending_480','loaded_hinge_483','rarity_reveal_489','loot_identification_508','mounted_arsenal_509','cargo_selection_509','weapon_complete_504','extraction_receipt_504','cargo_weight_490','cargo_return_492','physical_full_cargo_493','world_trader_494','trade_cargo_projection_495','settlement_presentation_496')
     if recording:
         options.update(record_video_dir=str(folder/'motion'),record_video_size={'width':390,'height':844})
     context = browser.new_context(**options)
@@ -1993,6 +2160,8 @@ for size in [(320,568),(390,844),(430,932)]:
     suite.extend((fn,size) for fn in (cargo,cargo_rarity,trade,garage,pickup_overflow_retry,cargo_stability_473,cargo_repeat_473,world_loot_474,world_loot_press_476,manifest_layout_477,valuable_discard_481))
 suite.extend((fn,size) for size in [(320,568),(390,844),(430,932),(1100,820)] for fn in (trade_preview_507,loot_identification_508,mounted_arsenal_509,cargo_selection_509))
 suite.extend((fn,(390,844)) for fn in (lab_cargo,reduced_cargo,packing_stress,cargo_cancel,cargo_audio,trade_gestures,trade_touch_tap,catalog_identity,pickup_fragmentation,sale_navigation,pickup_rearrange,pickup_budget,sale_persistence,trade_scaling,trade_vfx_capture,natural_combat_capture,audio_live,performance_probe,trade_transfer_restore,lab_meta,evacuation_471,weapon_vfx_472,expedition_policy_472,trade_write_failure_473,multi_loot_475,loot_motion_475,world_loot_touch_476,loot_skip_476,manifest_transfer_478,direct_pickup_479,rotate_pending_480,physical_crate_contents_482,loaded_hinge_483,crate_scene_485,rarity_reveal_489,cargo_weight_490,cargo_return_492,physical_full_cargo_493,world_trader_494,trade_cargo_projection_495,settlement_presentation_496))
+# Add 12 independent viewport cases; preserve all existing 102 cases.
+suite.extend((fn,size) for size in [(320,568),(390,844),(430,932),(1100,820)] for fn in (weapon_complete_504,weapon_stale_frame_504,extraction_receipt_504))
 priority={'trade_preview_507':-3,'loot_identification_508':-2,'mounted_arsenal_509':-1,'cargo_selection_509':-1,'world_trader_494':0,'trade_cargo_projection_495':1,'settlement_presentation_496':2,'manifest_layout_477':3,'world_loot_474':4,'trade':5}
 suite.sort(key=lambda pair:priority.get(pair[0].__name__,6))
 known={f'{fn.__name__}-{size[0]}' for fn,size in suite}
