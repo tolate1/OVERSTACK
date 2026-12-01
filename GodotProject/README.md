@@ -1,0 +1,8 @@
+# OVERSTACK — Godot G0
+Godot **4.7.2 .NET**, C# / .NET 8, Compatibility renderer for software-rendered CI and low-end devices. Unity U1.4 and original web 5.08 remain intact. New separate Godot save; no automatic migration or overwrite of prior saves.
+## Run
+Install official Godot 4.7.2 .NET and .NET 8 SDK. From repository root run `python GodotProject/Tools/bake_assets.py`; open GodotProject/project.godot, build C# and run F5. The CI source archive includes baked assets. WASD/arrows, Space dash, E near crate or trader. Cargo uses native Godot drag/drop and tap selection/transfer. Windows artifact includes executable and managed runtime files.
+## G0 scope
+Copies exact engine-independent C# combat rules, boss tactics and domain from Unity U1.4. Bakes 56 original/newly authored GLB assets and retains 11 icons and 14 sound files. New Node3D scene, camera, native Control UI, combat simulation, sector rewards, supply, spatial cargo, recurring buyers, partial settlement, relay delivery and basic rotating hangar. This is a migration candidate, not full parity; attack warning geometry, deployed unit presentation, muzzle effects, polished inventory preview, audio mixing, responsive phone and full natural run acceptance remain open. No browser export with .NET; mobile requires separate validation.
+## CI
+No Unity license or Godot activation. Official binary runs actual C# project headless and then with Mesa/Xvfb for real rendered screenshots. Controlled smoke clears combat through fixture and exercises native opening, transfer and settlement; it is not an autonomous human-like full expedition. Windows export is separate from verifying a Windows executable can launch. Check exact workflow conclusion before claiming success.
