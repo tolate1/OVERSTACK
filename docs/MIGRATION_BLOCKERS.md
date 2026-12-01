@@ -8,3 +8,6 @@
 - R5 evidence downloaded and visually reviewed against original Firefox artifact 15497110900: incorrect arena aspect, blank lower HUD, overlapping player/crate capture and simplified cargo/trade. See qa/Godot-G1-R6-visual-audit-devlog.md. Formal visual acceptance still open.
 
 - R7 source implementation pending native compile, actual transfer captures and risky trade/relay/save acceptance. Exact original trade lighting/typography, motion comparison remain open.
+
+- R6.1 native gate passed 46667593183; visual review of 15499551358 still shows HUD health meter overlapping text and low cargo cell contrast. R7.1 fixes fixed-height meter and border colors; verify actual captures.
+- R7 compile failed CS0136 price; R7.1 renamed linePrice. New exact CI must pass all prior and risk gates before declaring stable.

@@ -17,3 +17,5 @@ R5 exact native build/functional smoke/Windows export passed after repository be
 R6.1: first evidence-based visual review, CS0136 compile fix and source battlefield fit/HUD recovery. See [visual audit](qa/Godot-G1-R6-visual-audit-devlog.md). Do not mark the HUD or crate motion accepted before new captures are reviewed.
 
 R7 candidate: [original trade choreography](qa/Godot-G1-R7-trade-choreography-devlog.md). Verify latest native CI and visual evidence; retain all R6/R6.1 gates. Next complete risky trade tests, R8 and R9.
+
+- R7.1: compile collision correction, HUD meter/grid visual fixes and risky buyer regression. Pending exact CI and screenshot review; R8 not accepted.

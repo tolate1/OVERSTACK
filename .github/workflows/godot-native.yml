@@ -76,6 +76,7 @@ jobs:
           grep -q G1_R_ORIGINAL_FX_OK godot-render.log
           grep -q G1_R_CARGO_PARITY_OK godot-render.log
           grep -q G1_R_TRADE_POSE_OK godot-render.log
+          grep -q G1_R_TRADE_RISK_OK godot-render.log
           for image in cargo receipt hangar arena_original arena_moving_exhaust merchant_original crate_closed crate_open_mid crate_open_full enemy_windup boss_warning boss_armor_damaged original_combat_fx cargo_large_crate trade_negotiation trade_scan trade_carry trade_seat; do test -s "captures/$image.png"; done
       - name: Install official export templates
         run: |

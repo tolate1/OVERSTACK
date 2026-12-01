@@ -8,3 +8,5 @@ Working branch godot/4.7-migration, do not modify main or historical web/Unity b
 R6.1: check exact CI after CS0136 fix and arena/HUD restoration. Review new physical crate standoff screenshots; source browser QA Firefox artifact 15497110900 available. Old screenshots revealed major HUD and arena composition gaps. Keep 43% until new evidence changes matrix.
 
 R7 candidate: original trade choreography, risk roles, immutable quote shape and source negotiation/receipt UI. Check G1_R_TRADE_POSE_OK plus negotiation/scan/carry/seat screenshots. Add actual risky trade relay/abort/resume regression, compare original motion; then R8 and R9. No parity increase until evidence.
+
+R7.1: exact last successful native SHA is R6.1 5321893f5817397be084b73a395b855aaf23d674. Inspect R7.1 CI compile, G1_R_TRADE_POSE_OK and G1_R_TRADE_RISK_OK; download captures and compare. Risk test deliberately uses controlled fixtures, not a full natural expedition. Then R8 interface/audio/input. Do not mark visual gate accepted.

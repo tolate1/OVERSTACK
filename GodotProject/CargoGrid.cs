@@ -29,7 +29,7 @@ namespace Overstack {
             icon.Position=(extent-icon.Size)*.5f;icon.PivotOffset=icon.Size*.5f;icon.RotationDegrees=turn?90:0;
         }
         Item dragSource;
-        static readonly Color[] Rarity={new("#a2b1a7"),new("#8bc28f"),new("#b49bdb"),new("#e8bf69")};
+        static readonly Color[] Rarity={new("#a4b3ad"),new("#7eae8b"),new("#b5a0d4"),new("#dfbe7c")};
         Item At(Vector2 pos){
             var x=Mathf.FloorToInt(pos.X/Cell);var y=Mathf.FloorToInt(pos.Y/Cell);
             return Game.HoldAt(Location).items.FirstOrDefault(p=>x>=p.x&&x<p.x+p.w&&y>=p.y&&y<p.y+p.h);
@@ -37,8 +37,12 @@ namespace Overstack {
         public override void _Ready(){
             MouseFilter=MouseFilterEnum.Stop;
             var hold=Game.HoldAt(Location);
-            for(int y=0;y<hold.height;y++)for(int x=0;x<hold.width;x++)
-                AddChild(new ColorRect{Position=new Vector2(x*Cell+.5f,y*Cell+.5f),Size=new Vector2(Cell-1,Cell-1),Color=new Color("#101a16"),MouseFilter=MouseFilterEnum.Ignore});
+            var cellStyle=Border(new Color("#101a16"),new Color("#52645b"));
+            cellStyle.SetCornerRadiusAll(0);
+            for(int y=0;y<hold.height;y++)for(int x=0;x<hold.width;x++){
+                var cellPanel=new Panel{Position=new Vector2(x*Cell,y*Cell),Size=new Vector2(Cell,Cell),MouseFilter=MouseFilterEnum.Ignore};
+                cellPanel.AddThemeStyleboxOverride("panel",cellStyle);AddChild(cellPanel);
+            }
             foreach(var p in hold.items){
                 bool known=Game.Known(Location,p),selected=Game.IsSelected(Location,p);
                 var tile=new Panel{Position=new Vector2(p.x*Cell+1,p.y*Cell+1),Size=new Vector2(p.w*Cell-2,p.h*Cell-2),MouseFilter=MouseFilterEnum.Ignore,ClipContents=true};
@@ -48,7 +52,7 @@ namespace Overstack {
                     var texture=GD.Load<Texture2D>("res://Assets/OriginalArt/world_item_"+p.kind+".png");
                     var icon=new TextureRect{ExpandMode=TextureRect.ExpandModeEnum.IgnoreSize,Texture=texture,Position=new Vector2(4,4),Size=new Vector2(tile.Size.X-8,tile.Size.Y-23),StretchMode=TextureRect.StretchModeEnum.KeepAspectCentered,MouseFilter=MouseFilterEnum.Ignore};
                     tile.AddChild(icon);FitIcon(icon,p,tile.Size);
-                    var tier=new Label{Text=Tier[p.rarity],Position=new Vector2(3,1),Size=new Vector2(25,15),MouseFilter=MouseFilterEnum.Ignore};
+                    var tier=new Label{Text=Trade&&selected?"✓":Tier[p.rarity],Position=new Vector2(3,1),Size=new Vector2(25,15),MouseFilter=MouseFilterEnum.Ignore};
                     tier.AddThemeFontSizeOverride("font_size",11);tier.AddThemeColorOverride("font_color",Rarity[p.rarity]);tile.AddChild(tier);
                     if(Game.NewlyRevealed(p.id)){
                         tile.Modulate=new Color(.5f,.5f,.5f,.55f);float duration=RevealTimes[p.rarity];var tween=tile.CreateTween();

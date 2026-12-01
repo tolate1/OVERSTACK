@@ -8,3 +8,5 @@ Next: validate R6 and repair failures, then original trade choreography (R7), UI
 R6 first CI failed CS0136; fixed in R6.1 candidate. First actual screenshot review performed (native 15496602219 and web Firefox 15497110900, report 131 passed). Visual gate remains open. See qa/Godot-G1-R6-visual-audit-devlog.md.
 
 R7 code candidate added; no change to 43% weighted estimate. Source evidence now includes sealed browser input archive 15495234480. R6.1 exact CI still in progress at inspection, R7 checks pending.
+
+R6.1 5321893f5817397be084b73a395b855aaf23d674 passed exact native CI [46667593183](https://github.com/tolate1/OVERSTACK/actions/runs/46667593183), evidence 15499551358, Windows 15499126926. R6.1 comparison found actual HUD height/contrast defects. R7 ea682034f54cf7097760021ffc004a5b0e203eae failed CS0136 price (runs 46668600820 and 46668585854). R7.1 fixes that collision and fixed-size HUD meter, inventory borders and original rarity colors; adds risk route smoke for 6/10/14 and immutable quote. New CI pending. 43% remains preliminary, 0/10 accepted.

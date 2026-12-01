@@ -35,14 +35,12 @@ namespace Overstack {
         Camera3D cam; Control root,page;
         const float ArenaWidth=462, ArenaHeight=668,ArenaTop=86,ArenaLeft=9;
         Label sectorHud,clockHud,difficultyHud,buildHud;
-        static StyleBoxFlat HudBarStyle(Color color){var style=new StyleBoxFlat{BgColor=color};style.SetCornerRadiusAll(2);return style;}
-        ProgressBar HudBar(float x,float y,float width,float height){
-            var bar=new ProgressBar{Position=new Vector2(x,y),Size=new Vector2(width,height),ShowPercentage=false,MaxValue=1,MouseFilter=Control.MouseFilterEnum.Ignore};
-            bar.AddThemeStyleboxOverride("background",HudBarStyle(new Color("#2d3735")));
-            bar.AddThemeStyleboxOverride("fill",HudBarStyle(new Color("#b5d8c1")));page.AddChild(bar);return bar;
+        HudMeter HudBar(float x,float y,float width,float height){
+            var bar=new HudMeter{Position=new Vector2(x,y),Size=new Vector2(width,height),MouseFilter=Control.MouseFilterEnum.Ignore};
+            page.AddChild(bar);return bar;
         }
         Label status,hp,cargo;
-        ProgressBar health,progress;
+        HudMeter health,progress;
         readonly Dictionary<string,PackedScene> models=new();
         readonly Dictionary<int,Node3D> enemies=new();
         readonly Dictionary<ProjectileState,MeshInstance3D> bullets=new();
@@ -520,7 +518,7 @@ namespace Overstack {
                         var row=new HBoxContainer{CustomMinimumSize=new Vector2(420,44)};list.AddChild(row);
                         row.AddChild(new TextureRect{ExpandMode=TextureRect.ExpandModeEnum.IgnoreSize,Texture=OriginalTexture("world_item_"+line.kind),CustomMinimumSize=new Vector2(42,40),StretchMode=TextureRect.StretchModeEnum.KeepAspectCentered});
                         var name=new Label{Text=line.name,SizeFlagsHorizontal=Control.SizeFlags.ExpandFill};name.AddThemeFontSizeOverride("font_size",15);row.AddChild(name);
-                        var price=new Label{Text=line.value+" кр.",HorizontalAlignment=HorizontalAlignment.Right};price.AddThemeColorOverride("font_color",Gold);row.AddChild(price);
+                        var linePrice=new Label{Text=line.value+" кр.",HorizontalAlignment=HorizontalAlignment.Right};linePrice.AddThemeColorOverride("font_color",Gold);row.AddChild(linePrice);
                     }
                     Fill(page,16,514,448,198,new Color("#202e26"));
                     TradeSummaryRow("Продажа",R.trade.amount.ToString(),524);TradeSummaryRow("Контракт","+"+R.trade.bonus,558);
@@ -582,7 +580,9 @@ namespace Overstack {
                 if(Math.Abs(cam.Size-10.4f)>.001f||Math.Abs(view.Size.X/view.Size.Y-360f/520)>.003f)throw new Exception("Original arena aspect/scale");
                 if(OriginalLidPose(.119f)!=0||Math.Abs(OriginalLidPose(.315f)-.5f)>.001f||Math.Abs(OriginalLidPose(.510f)-1)>.001f)throw new Exception("G1-R original opening timeline");
                 // Exercise first wave with ordinary simulation and movement, not a clear-state shortcut.
-                await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);await Capture("arena_original");
+                await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+                if(health.Size.Y>5.01f||health.GetGlobalRect().End.Y>=buildHud.GetGlobalRect().Position.Y)throw new Exception("HUD meter overlaps build label");
+                await Capture("arena_original");
                 engineMoving=true;SyncOriginalEngine();
                 if(originalEngineIdle.Visible||!originalEngineMoving.Visible)throw new Exception("G1-R moving exhaust");
                 await Capture("arena_moving_exhaust");engineMoving=false;SyncOriginalEngine();
@@ -640,7 +640,7 @@ namespace Overstack {
                 R.crate=Rules.Generate(R.seed,4);R.crate.opened=true;Reveal(true);dirty=true;
                 await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
                 if(cargoGrids["crate"].GetGlobalRect().End.Y>=cargoGrids["cargo"].GetGlobalRect().Position.Y)throw new Exception("Large crate overlap");
-                await Capture("cargo_large_crate");
+                await ToSignal(GetTree().CreateTimer(.55),SceneTreeTimer.SignalName.Timeout);await Capture("cargo_large_crate");
                 R.crate=savedCrate;dirty=true;
                 if(R.cargo.items.Count!=cargoCount||R.cargo.Value!=cargoValue)throw new Exception("Cargo fixture mutated ownership");
                 GD.Print("G1_R_CARGO_PARITY_OK");
@@ -667,6 +667,37 @@ namespace Overstack {
                 if(R.trade==null||!R.trade.done||profile.credits<=0||R.cargo.items.Count!=1||R.cargo.items[0].id!=keep.id)throw new Exception("partial settlement");
                 int bank=profile.credits;if(Rules.Settle(profile)||profile.credits!=bank)throw new Exception("duplicate payout");
                 await ToSignal(GetTree().CreateTimer(.8),SceneTreeTimer.SignalName.Timeout);await Capture("receipt");
+                // Controlled risky route fixtures: interruption, retained relay progress, abort and immutable quote.
+                var checkpoint=ProfileStoreGodot.Copy(profile);
+                foreach(int room in new[]{6,10,14}){
+                    Enter(room);R.enemies.Clear();R.reserve.Clear();CombatRules.Clear(R);CombatRules.TakeReward(R,R.offered[0]);
+                    Switch("world");Rebuild();
+                    R.x=TraderPos().X;R.z=TraderPos().Z-1.4f;OpenTrade();selection.Add(keep.id);StartTrade();
+                    var t=R.trade;int initialGuards=room==14?2:1;
+                    if(!Pending||R.enemies.Count!=initialGuards||t.relays!=(room==14?2:1))throw new Exception("Risk buyer initial guards "+room);
+                    R.x=DockPos().X;R.z=DockPos().Z;
+                    for(int i=0;i<200&&!t.Blocked;i++)AdvanceTrade(.05f);
+                    if(!t.Blocked||Math.Abs(t.held-t.required*.4f)>.001f||R.enemies.Count!=initialGuards*2)throw new Exception("Risk buyer interrupt "+room);
+                    for(int i=0;i<t.relays;i++){
+                        var relay=RelayPos(t.relayDone);R.x=relay.X;R.z=relay.Z;
+                        AdvanceTrade(.4f);float held=t.relayHeld;
+                        R.x=0;R.z=-4.85f;AdvanceTrade(.5f);
+                        if(Math.Abs(t.relayHeld-held)>.001f||t.relayDone!=i)throw new Exception("Relay progress lost "+room);
+                        R.x=relay.X;R.z=relay.Z;AdvanceTrade(.81f);
+                        if(t.relayDone!=i+1||Math.Abs(t.held-t.required*.4f)>.001f)throw new Exception("Relay completion "+room);
+                    }
+                    if(t.Blocked||R.cargo.items.Count!=1||profile.credits!=bank)throw new Exception("Trade reservation changed ownership "+room);
+                    if(room==14){
+                        // Isolate quote validation from combat: complete the gate on a copied profile.
+                        var quoteFixture=ProfileStoreGodot.Copy(profile);quoteFixture.run.enemies.Clear();quoteFixture.run.trade.held=quoteFixture.run.trade.required;
+                        quoteFixture.run.cargo.items[0].name+=" altered";
+                        if(Rules.Settle(quoteFixture)||quoteFixture.credits!=bank)throw new Exception("Altered quote accepted");
+                    }
+                    Abort();if(!Pending)throw new Exception("Trade aborted without confirmation");
+                    Abort();if(Pending||!R.trade.aborted||R.cargo.items.Count!=1||profile.credits!=bank)throw new Exception("Risk abort changed ownership "+room);
+                }
+                profile=checkpoint;Switch("world");Rebuild();
+                GD.Print("G1_R_TRADE_RISK_OK");
                 // Verify all mounted weapons on an actual imported craft, including locked previews.
                 for(int i=0;i<3;i++){
                     viewGun=i;Hangar();await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
