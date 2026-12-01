@@ -64,7 +64,8 @@ jobs:
           mkdir -p captures
           timeout 120 xvfb-run -a -s '-screen 0 1280x1024x24' "$GODOT" --path GodotProject --rendering-method gl_compatibility --audio-driver Dummy -- --smoke 2>&1 | tee godot-render.log
           grep -q OVERSTACK_GODOT_SMOKE_OK godot-render.log
-          for image in cargo receipt hangar; do test -s "captures/$image.png"; done
+          grep -q G1_R_ORIGINAL_ART_OK godot-render.log
+          for image in cargo receipt hangar arena_original crate_closed crate_open_mid crate_open_full; do test -s "captures/$image.png"; done
       - name: Install official export templates
         run: |
           base="https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable"

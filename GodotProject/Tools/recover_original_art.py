@@ -24,6 +24,7 @@ for i,data in enumerate(images):save('ground_'+str(i)+'.jpg',data,b'\xff\xd8')
 actor=raw.split(b'const renderedActors=Object.fromEntries(Object.entries({',1)[1].split(b'}).map(',1)[0]
 pairs=re.findall(rb'"([a-zA-Z0-9]+)":"data:image/png;base64,([A-Za-z0-9+/=]+)"',actor)
 assert len(pairs)==12
+assert {'scout','tank','striker','vector','frontier'} <= {k.decode() for k,_ in pairs}, 'Missing original player artwork'
 for key,data in pairs:save('actor_'+key.decode()+'.png',data,b'\x89PNG\r\n\x1a\n')
 (out/'provenance.json').write_text(json.dumps(report,indent=2)+'\n')
 print('Restored',len(report['assets']),'byte-identical original visual assets')

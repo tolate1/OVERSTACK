@@ -185,10 +185,7 @@ namespace Overstack {
             var hold=R.crate.hold;
             var key=p.x+":"+p.y+":"+p.w+":"+p.h;
             if(itemLayout.TryGetValue(p.id,out var old)&&old==key)return;
-            float w=R.crate.family=="supply"?3:R.crate.family=="industrial"?3.55f:R.crate.family=="sealed"?3.6f:4.12f;
-            float h=R.crate.family=="supply"?2.28f:R.crate.family=="industrial"?2.48f:R.crate.family=="sealed"?2.96f:3.12f;
-            float cw=(w-.55f)*.28f/hold.width,ch=(h-.55f)*.28f/hold.height;
-            FitItem(n,CratePos()+P((p.x+p.w*.5f-hold.width*.5f)*cw,(hold.height*.5f-p.y-p.h*.5f)*ch,.126f),p.w*cw*.86f,p.h*ch*.86f,.16f);
+            LayoutOriginalCrateItem(p,n);
             itemLayout[p.id]=key;
         }
         void MarkerAt(Label marker,Vector3 point,string text){

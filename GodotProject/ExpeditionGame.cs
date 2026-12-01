@@ -7,7 +7,7 @@ namespace Overstack {
     public partial class ExpeditionGame : Node {
         Profile profile;
         Expedition R=>profile?.run;
-        bool smoke,dirty=true;
+        bool smoke,dirty=true,captureOpeningPose;
         string screen="home",message="",selectedId,selectedHold;
         readonly HashSet<string> selection=new();
         readonly HashSet<string> newReveal=new();
@@ -65,13 +65,16 @@ namespace Overstack {
             var n=scene.Instantiate<Node3D>();parent.AddChild(n);n.Position=position;n.Scale=Vector3.One*scale;return n;
         }
         Node3D Ship(Node3D parent,string hull,string weapon){
-            var n=new Node3D();parent.AddChild(n);Model("hull_"+hull,n,Vector3.Zero,.23f);
+            var n=new Node3D();parent.AddChild(n);
+            bool original=parent==world;
+            if(!original)Model("hull_"+hull,n,Vector3.Zero,.23f);
             float y=hull=="tank"?.97f:hull=="striker"?.72f:hull=="vector"?.73f:hull=="frontier"?.84f:.81f;
             float z=hull=="tank"?-.10f:hull=="striker"?-.16f:hull=="vector"?-.20f:hull=="frontier"?-.48f:-.35f;
             var mount=new Node3D{Name="Mount",Position=new Vector3(0,y,z)*.23f};n.AddChild(mount);
             var gun=Model("weapon_"+weapon,mount,Vector3.Zero,.115f);gun.RotationDegrees=new Vector3(0,-90,0);
             var points=weapon=="pulse"?new[]{new Vector3(1.82f,.77f,.33f),new Vector3(1.82f,.77f,-.33f)}:weapon=="tesla"?new[]{new Vector3(2.32f,.9f,.4f),new Vector3(2.32f,.9f,-.4f)}:new[]{new Vector3(2.65f,.875f,0)};
             for(int i=0;i<points.Length;i++)gun.AddChild(new Node3D{Name="Muzzle"+i,Position=points[i]});
+            if(original){gun.Visible=false;BuildOriginalHull(n,hull);}
             return n;
         }
         void Cue(string key){
@@ -111,7 +114,7 @@ namespace Overstack {
             world.Visible=true;currentDeck=Biomes[Math.Clamp((R.room-1)/4,0,4)];
             deck=OriginalGround(Math.Clamp((R.room-1)/4,0,4));
             ship=Ship(world,R.hull,R.weapon);ship.Position=P(R.x,R.z);
-            crateBody=Model("crate_"+R.crate.family+"_body",world,CratePos(),.28f);lid=Model("crate_"+R.crate.family+"_lid",world,CratePos(),.28f);
+            BuildOriginalCrate();
             lidPose=R.crate.opened?1:0;
             if(Rules.Buyer(R.room)!=null)merchant=Model("hauler",world,TraderPos(),.25f);
             SyncArt(0);
@@ -137,7 +140,7 @@ namespace Overstack {
         }
         void SyncArt(float dt){
             if(R==null||!GodotObject.IsInstanceValid(ship))return;
-            ship.Position=P(R.x,R.z);ship.Rotation=new Vector3(0,Mathf.Atan2(R.facingX,R.facingZ),0);
+            ship.Position=P(R.x,R.z);ship.Rotation=new Vector3(0,Mathf.Atan2(R.facingX,R.facingZ),0);SyncOriginalHullShadow();
             foreach(var id in enemies.Keys.Where(id=>!R.enemies.Any(e=>e.id==id)).ToArray()){Remove(enemies[id]);enemies.Remove(id);}
             foreach(var e in R.enemies){
                 if(!enemies.TryGetValue(e.id,out var n)){n=Model(e.kind=="boss"?"boss_"+Math.Clamp(e.bossIndex,0,11):"enemy_"+e.kind,world,P(e.x,e.z),e.kind=="boss"?.32f:CombatRules.Enemies[e.kind].radius/100f);enemies[e.id]=n;}
@@ -149,11 +152,10 @@ namespace Overstack {
             // The same physical crate exists from sector entry, including during combat.
             crateBody.Visible=lid.Visible=R.phase=="combat"||R.phase=="reward"||R.phase=="exit";
             lidPose=R.crate.opened?(screen=="opening"?OriginalLidPose(opening):1f):0f;
-            float travel=R.crate.family=="supply"?2.28f:R.crate.family=="industrial"?2.48f:R.crate.family=="sealed"?2.96f:3.12f;
-            lid.Position=CratePos()+P(0,-travel*.84f*.28f*lidPose);
+            lid.Position=OriginalLidPosition(lidPose);
             foreach(var id in crateItems.Keys.Where(id=>!R.crate.hold.items.Any(p=>p.id==id)).ToArray()){Remove(crateItems[id]);crateItems.Remove(id);itemLayout.Remove(id);}
             foreach(var p in R.crate.hold.items){
-                if(!crateItems.TryGetValue(p.id,out var n)){n=Model("item_"+p.kind,world,Vector3.Zero,.055f);crateItems[p.id]=n;}
+                if(!crateItems.TryGetValue(p.id,out var n)){n=OriginalCrateItem(p);crateItems[p.id]=n;}
                 PlaceCrateItem(p,n);
                 // The physical contents are visible before identification; the inventory still gates ownership.
                 n.Visible=crateBody.Visible&&R.crate.opened&&lidPose>.62f;
@@ -271,7 +273,7 @@ namespace Overstack {
         }
         void Dash(){if(screen=="world"&&(R.phase=="combat"||Pending))CombatSimulation.Dash(R,FX);}
         public override void _Process(double delta){
-            if(screen=="opening"){opening+=(float)delta;SyncArt((float)delta);if(opening>=CrateWorkspace)FinishCrateOpening();}
+            if(screen=="opening"&&!captureOpeningPose){opening+=(float)delta;SyncArt((float)delta);if(opening>=CrateWorkspace)FinishCrateOpening();}
             if(screen=="cargo"&&!GetViewport().GuiIsDragging()&&!smoke){revealClock-=(float)delta;if(revealClock<=0){revealClock=.25f;Reveal(false);}SyncArt((float)delta);}
             if(screen=="hangar"&&GodotObject.IsInstanceValid(preview)){angle+=(float)delta*.25f;preview.Rotation=new Vector3(0,angle,0);}
             if(!GetViewport().GuiIsDragging())dragGrid=null;
@@ -398,6 +400,14 @@ namespace Overstack {
             try{
                 StartRun();if(R==null||R.enemies.Count!=3||!R.crate.hold.Valid())throw new Exception("native launch");
                 if(!crateBody.Visible||!lid.Visible||lidPose!=0)throw new Exception("G1-R crate missing at combat entry");
+                foreach(var family in new[]{"supply","industrial","sealed","boss"}){
+                    var a=CrateArt(family);if(a.size<=0||a.footprint.X<=0||a.footprint.Y<=0||a.offset.LengthSquared()<=0)throw new Exception("Original crate projection "+family);
+                    OriginalTexture("crate_"+family+"_body");OriginalTexture("crate_"+family+"_lid");
+                }
+                foreach(var h in Rules.Hulls)OriginalTexture("actor_"+h.id);
+                if(ship.GetNodeOrNull<MeshInstance3D>("OriginalHull")==null||!GodotObject.IsInstanceValid(originalHullShadow))throw new Exception("G1-R original hull not in world");
+                if(crateBody.GetNodeOrNull<MeshInstance3D>("Body")==null||lid.GetNodeOrNull<MeshInstance3D>("Lid")==null)throw new Exception("G1-R original crate art missing");
+                GD.Print("G1_R_ORIGINAL_ART_OK");
                 if(OriginalLidPose(.119f)!=0||Math.Abs(OriginalLidPose(.315f)-.5f)>.001f||Math.Abs(OriginalLidPose(.510f)-1)>.001f)throw new Exception("G1-R original opening timeline");
                 // Exercise first wave with ordinary simulation and movement, not a clear-state shortcut.
                 await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);await Capture("arena_original");
@@ -423,6 +433,14 @@ namespace Overstack {
                 CombatRules.Clear(R);Switch("reward");Commit(()=>CombatRules.TakeReward(R,R.offered[0]));Switch("world");SyncArt(0);
                 R.x=CratePos().X;R.z=CratePos().Z;var originalCamera=cam.Position;float originalSize=cam.Size;OpenCrate();
                 if(screen!="opening"||cam.Position!=originalCamera||cam.Size!=originalSize)throw new Exception("G1-R opening replaced world camera");
+                captureOpeningPose=true;opening=0;SyncArt(0);
+                await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);await Capture("crate_closed");
+                opening=.315f;SyncArt(0);
+                if(lid.Position.DistanceTo(OriginalLidPosition(.5f))>.001f||crateItems.Values.Any(n=>n.Visible))throw new Exception("G1-R midpoint art");
+                await Capture("crate_open_mid");
+                opening=.510f;SyncArt(0);
+                if(lid.Position.DistanceTo(OriginalLidPosition(1))>.001f||crateItems.Values.Any(n=>!n.Visible))throw new Exception("G1-R final art");
+                await Capture("crate_open_full");captureOpeningPose=false;
                 await ToSignal(GetTree().CreateTimer(.9),SceneTreeTimer.SignalName.Timeout);
                 if(screen!="cargo"||lidPose<.999f)throw new Exception("opening transition");
                 GD.Print("G1_R_CRATE_TIMELINE_OK");Reveal(true);
