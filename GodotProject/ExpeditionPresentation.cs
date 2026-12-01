@@ -12,6 +12,7 @@ namespace Overstack {
         readonly Dictionary<string,string> itemLayout=new();
         Node3D outpostArt,escortArt,orbitArt;
         MeshInstance3D dockArt;
+        Node3D dockBeacon;
         readonly List<AudioStreamPlayer> voices=new();
         int voiceCursor;
         Button crateAction,traderAction,dashAction;
@@ -22,7 +23,7 @@ namespace Overstack {
         static readonly Color Threat=new("#f2a05d");
         void ResetPresentation(){
             warnings.Clear();warningKeys.Clear();mineArt.Clear();itemLayout.Clear();
-            outpostArt=escortArt=orbitArt=null;dockArt=null;lastHp=-1;
+            outpostArt=escortArt=orbitArt=dockBeacon=null;dockArt=null;lastHp=-1;
         }
         // Build a single immediate mesh for each warning, rather than one node per segment.
         MeshInstance3D Overlay(Node3D parent,Color color){
@@ -52,7 +53,7 @@ namespace Overstack {
             var mesh=new ImmediateMesh();mesh.SurfaceBegin(Mesh.PrimitiveType.Triangles);
             foreach(var zone in zones){
                 if(zone.kind=="lane"){
-                    var d=P(Mathf.Cos(zone.angle),Mathf.Sin(zone.angle)),s=P(-Mathf.Sin(zone.angle),Mathf.Cos(zone.angle))*zone.half;
+                    Vector3 d=P(Mathf.Cos(zone.angle),Mathf.Sin(zone.angle)),s=P(-Mathf.Sin(zone.angle),Mathf.Cos(zone.angle))*zone.half;
                     var a=P(zone.x,zone.z,.058f);var b=a+d*zone.length;
                     if(border){Strip(mesh,a-s,b-s,.038f);Strip(mesh,a+s,b+s,.038f);Strip(mesh,a-s,a+s,.038f);Strip(mesh,b-s,b+s,.038f);}
                     else Quad(mesh,a-s,a+s,b+s,b-s);
@@ -139,11 +140,8 @@ namespace Overstack {
         }
         Node3D Gadget(string name,Vector3 pos,bool drone=false){
             var n=new Node3D{Name=name,Position=pos};world.AddChild(n);
-            Primitive(n,new Vector3(0,.08f,0),new Vector3(.35f,.16f,.32f),new Color("#52695d"));
-            Primitive(n,new Vector3(0,.19f,0),new Vector3(.19f,.10f,.18f),Accent);
-            if(drone)for(int side=-1;side<=1;side+=2)Primitive(n,new Vector3(side*.22f,.08f,0),new Vector3(.13f,.10f,.27f),new Color("#92c6cc"));
-            else Primitive(n,new Vector3(0,.16f,.19f),new Vector3(.09f,.09f,.32f),new Color("#839788"));
-            return n;
+            string key=name=="Mine"?"gadget_mine":name=="Outpost"?"gadget_outpost":name=="Escort"?"gadget_escort":"gadget_satellite";
+            Model(key,n,Vector3.Zero,.25f);return n;
         }
         void SyncGadgets(){
             foreach(var m in mineArt.Keys.Where(m=>!R.mines.Contains(m)).ToArray()){Remove(mineArt[m]);mineArt.Remove(m);}
@@ -208,9 +206,11 @@ namespace Overstack {
             if(GodotObject.IsInstanceValid(traderMarker)){traderMarker.Visible=available;MarkerAt(traderMarker,TraderPos(),"ТОРГОВЕЦ");}
             if(GodotObject.IsInstanceValid(objectiveMarker)){objectiveMarker.Visible=Pending; if(Pending)MarkerAt(objectiveMarker,R.trade.Blocked?RelayPos(R.trade.relayDone):DockPos(),R.trade.Blocked?"РЕЛЕ СВЯЗИ":"ПОГРУЗКА");}
             if(Pending&&!GodotObject.IsInstanceValid(dockArt)){
+                dockBeacon=Model("gadget_beacon",world,DockPos(),.22f);
                 dockArt=Overlay(world,new Color(Accent,.9f));dockArt.Mesh=ZoneMesh(new[]{new AttackZone{kind="disk",x=DockPos().X,z=DockPos().Z,outer=1.12f}},true);
             }
             if(GodotObject.IsInstanceValid(dockArt))dockArt.Visible=Pending&&!R.trade.Blocked;
+            if(GodotObject.IsInstanceValid(dockBeacon))dockBeacon.Visible=Pending&&!R.trade.Blocked;
         }
         Label WorldMarker(string text){
             var l=Text(page,text,0,0,144,28,12,Ink);l.HorizontalAlignment=HorizontalAlignment.Center;
