@@ -38,6 +38,9 @@ jobs:
           assert len(list(p.glob('*.obj')))==56
           assert len(list(p.glob('*.mtl')))==56
           assert len(list(Path('UnityProject/Assets/Resources/Audio').glob('*.wav')))==14
+          icons=Path('UnityProject/Assets/Resources/Icons')
+          assert len(list(icons.glob('*.png')))==11
+          assert all(p.stat().st_size>100 for p in icons.glob('*.png'))
           print(report)
           PY
       - uses: actions/upload-artifact@v4
