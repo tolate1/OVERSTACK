@@ -28,6 +28,9 @@ namespace Overstack {
         readonly Dictionary<string,AudioStream> sounds=new();
         AudioStreamPlayer audio;
         float opening,revealClock,saveClock,angle,lidPose;
+        // 5.08 salvage507.js: 120 ms latch, 390 ms linear slide, workspace at 620 ms.
+        const float CrateLatch=.120f,CrateSlide=.390f,CrateWorkspace=.620f;
+        static float OriginalLidPose(float age)=>Mathf.Clamp((age-CrateLatch)/CrateSlide,0,1);
         int viewHull,viewGun,contract;
         bool dashWas,eWas,escapeWas;
         Vector2 touchStart,touchNow;int touch=-1;
@@ -143,15 +146,17 @@ namespace Overstack {
             foreach(var p in bullets.Keys.Where(p=>!R.projectiles.Contains(p)).ToArray()){Remove(bullets[p]);bullets.Remove(p);}
             foreach(var p in R.projectiles){if(!bullets.TryGetValue(p,out var n)){n=Primitive(world,P(p.x,p.z,.28f),new Vector3(.10f,.10f,.22f),new Color("#f28a53"));bullets[p]=n;}n.Position=P(p.x,p.z,.28f);n.Rotation=new Vector3(0,Mathf.Atan2(p.vx,p.vz),0);}
             SyncWarnings();SyncGadgets();
-            crateBody.Visible=lid.Visible=R.phase!="combat"||R.crate.opened||R.bonusActive;
-            lidPose=Mathf.MoveToward(lidPose,R.crate.opened&&(screen!="opening"||opening>.15f)?1:0,dt*2.8f);
+            // The same physical crate exists from sector entry, including during combat.
+            crateBody.Visible=lid.Visible=R.phase=="combat"||R.phase=="reward"||R.phase=="exit";
+            lidPose=R.crate.opened?(screen=="opening"?OriginalLidPose(opening):1f):0f;
             float travel=R.crate.family=="supply"?2.28f:R.crate.family=="industrial"?2.48f:R.crate.family=="sealed"?2.96f:3.12f;
             lid.Position=CratePos()+P(0,-travel*.84f*.28f*lidPose);
             foreach(var id in crateItems.Keys.Where(id=>!R.crate.hold.items.Any(p=>p.id==id)).ToArray()){Remove(crateItems[id]);crateItems.Remove(id);itemLayout.Remove(id);}
             foreach(var p in R.crate.hold.items){
                 if(!crateItems.TryGetValue(p.id,out var n)){n=Model("item_"+p.kind,world,Vector3.Zero,.055f);crateItems[p.id]=n;}
                 PlaceCrateItem(p,n);
-                n.Visible=crateBody.Visible&&R.crate.opened&&lidPose>.66f&&R.crate.revealed.Contains(p.id);
+                // The physical contents are visible before identification; the inventory still gates ownership.
+                n.Visible=crateBody.Visible&&R.crate.opened&&lidPose>.62f;
             }
             if(GodotObject.IsInstanceValid(merchant))merchant.Visible=R.phase=="exit"&&R.trade==null||Pending;
             if(Pending&&R.trade.Blocked){
@@ -170,15 +175,18 @@ namespace Overstack {
             bool hangar=screen=="hangar";view.Visible=screen=="world"||screen=="opening"||hangar;
             view.Position=new Vector2(0,hangar?78:112);view.Size=new Vector2(480,hangar?410:545);
             if(hangar){cam.Size=4.5f;cam.Position=new Vector3(3.6f,4.2f,-4.8f)+P(0,1.3f,.42f);cam.LookAt(P(0,1.3f,.42f),Vector3.Up);}
-            else{cam.Size=11.5f;cam.Position=new Vector3(0,16,0);cam.LookAt(Vector3.Zero,Vector3.Back);
-                if(screen=="opening"){float p=Mathf.SmoothStep(0,1,Mathf.Clamp(opening/.30f,0,1));var target=CratePos();cam.Position=cam.Position.Lerp(target+Vector3.Up*16,p);cam.Size=Mathf.Lerp(11.5f,3.5f,p);}
-            }
+            else{cam.Size=11.5f;cam.Position=new Vector3(0,16,0);cam.LookAt(Vector3.Zero,Vector3.Back);}
+            // No separate close-up camera: the original crate opens in the existing arena.
         }
         void OpenCrate(){
             if(screen!="world"||R.phase!="exit"||Pending||!Near(CratePos(),1.18f))return;
             bool first=!R.crate.opened;
             if(first&&!Commit(()=>R.crate.opened=true))return;
             selectedId=selectedHold=null;opening=0;revealClock=.18f;Cue("crate-open");Switch(first?"opening":"cargo");
+        }
+        void FinishCrateOpening(){
+            if(screen!="opening")return;
+            opening=CrateWorkspace;SyncArt(0);Switch("cargo");
         }
         void Reveal(bool all){
             var unknown=R.crate.hold.items.Where(p=>!R.crate.revealed.Contains(p.id)).ToArray();if(unknown.Length==0)return;
@@ -263,7 +271,7 @@ namespace Overstack {
         }
         void Dash(){if(screen=="world"&&(R.phase=="combat"||Pending))CombatSimulation.Dash(R,FX);}
         public override void _Process(double delta){
-            if(screen=="opening"){opening+=(float)delta;SetCamera();SyncArt((float)delta);if(opening>=.72f)Switch("cargo");}
+            if(screen=="opening"){opening+=(float)delta;SyncArt((float)delta);if(opening>=CrateWorkspace)FinishCrateOpening();}
             if(screen=="cargo"&&!GetViewport().GuiIsDragging()&&!smoke){revealClock-=(float)delta;if(revealClock<=0){revealClock=.25f;Reveal(false);}SyncArt((float)delta);}
             if(screen=="hangar"&&GodotObject.IsInstanceValid(preview)){angle+=(float)delta*.25f;preview.Rotation=new Vector3(0,angle,0);}
             if(!GetViewport().GuiIsDragging())dragGrid=null;
@@ -302,13 +310,15 @@ namespace Overstack {
                         Btn(page,"Начать экспедицию",20,630,440,62,StartRun,true);
                     }else{Text(page,"Сохранённый сектор "+R.room,20,220,440,48);Btn(page,"Продолжить",20,630,440,62,Resume,true);}
                     Btn(page,"Ангар",20,708,440,58,Hangar);break;
-                case "world":
+                case "opening":case "world":
                     Fill(page,0,0,480,110,PanelColor);hp=Text(page,"",16,8,388,30,20);cargo=Text(page,"",16,72,388,26,15,Muted);
                     health=new ProgressBar{Position=new Vector2(16,44),Size=new Vector2(384,17),ShowPercentage=false,MaxValue=1};page.AddChild(health);
-                    Btn(page,"Ⅱ",420,12,48,54,()=>{Save();Switch("pause");});
+                    Btn(page,"Ⅱ",420,12,48,54,()=>{Save();Switch("pause");},false,screen=="world");
                     status=Text(page,"",16,660,448,42,16);
                     progress=new ProgressBar{Position=new Vector2(16,708),Size=new Vector2(448,16),ShowPercentage=false,MaxValue=1};page.AddChild(progress);
-                    if(R.phase=="exit"&&!Pending){
+                    if(screen=="opening"){
+                        Btn(page,"Пропустить",16,724,218,54,FinishCrateOpening,true);
+                    }else if(R.phase=="exit"&&!Pending){
                         crateAction=Btn(page,"Контейнер",16,724,218,54,OpenCrate,true);
                         if(Rules.Buyer(R.room)!=null&&R.trade==null)traderAction=Btn(page,"Торговля",246,724,218,54,OpenTrade,true);
                         Btn(page,"Следующий сектор",16,790,448,52,Next);
@@ -317,7 +327,6 @@ namespace Overstack {
                     }else dashAction=Btn(page,"Рывок",342,776,122,60,Dash,true);
                     crateMarker=WorldMarker("СИГНАЛ ГРУЗА");traderMarker=WorldMarker("ТОРГОВЕЦ");objectiveMarker=WorldMarker("ПОГРУЗКА");
                     UpdateHUD();WorldFeedback();break;
-                case "opening":Text(page,"ВСКРЫТИЕ КОНТЕЙНЕРА",20,735,440,45,20);break;
                 case "cargo":case "cargoOnly":
                     bool both=screen=="cargo";Header(both?"Контейнер":"Грузовой отсек","Груз "+R.cargo.Value+" кр.",()=>Switch(both?"world":"pause"));
                     if(both){int hidden=R.crate.hold.items.Count(p=>!Known("crate",p));Text(page,hidden>0?"СКАНИРОВАНИЕ · "+hidden:"КОНТЕЙНЕР · "+R.crate.hold.items.Count,20,96,285,32,15,Muted);Btn(page,"Раскрыть всё",314,92,150,40,()=>Reveal(true),false,hidden>0);Grid("crate",140,50);}
@@ -388,6 +397,8 @@ namespace Overstack {
         async void RunSmoke(){
             try{
                 StartRun();if(R==null||R.enemies.Count!=3||!R.crate.hold.Valid())throw new Exception("native launch");
+                if(!crateBody.Visible||!lid.Visible||lidPose!=0)throw new Exception("G1-R crate missing at combat entry");
+                if(OriginalLidPose(.119f)!=0||Math.Abs(OriginalLidPose(.315f)-.5f)>.001f||Math.Abs(OriginalLidPose(.510f)-1)>.001f)throw new Exception("G1-R original opening timeline");
                 // Exercise first wave with ordinary simulation and movement, not a clear-state shortcut.
                 await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);await Capture("arena_original");
                 float firstHp=R.hp;
@@ -410,9 +421,11 @@ namespace Overstack {
                 if(R.hp<=0||R.enemies.Count+R.reserve.Count!=0||R.kills<6)throw new Exception("first encounter movement policy failed: "+R.hp+" HP, "+R.kills+" kills");
                 GD.Print("G1_NATURAL_DOMAIN_COMBAT_OK kills="+R.kills+" hp="+R.hp+" elapsed="+R.elapsed+" initial="+firstHp);
                 CombatRules.Clear(R);Switch("reward");Commit(()=>CombatRules.TakeReward(R,R.offered[0]));Switch("world");SyncArt(0);
-                R.x=CratePos().X;R.z=CratePos().Z;OpenCrate();
+                R.x=CratePos().X;R.z=CratePos().Z;var originalCamera=cam.Position;float originalSize=cam.Size;OpenCrate();
+                if(screen!="opening"||cam.Position!=originalCamera||cam.Size!=originalSize)throw new Exception("G1-R opening replaced world camera");
                 await ToSignal(GetTree().CreateTimer(.9),SceneTreeTimer.SignalName.Timeout);
-                if(screen!="cargo")throw new Exception("opening transition");Reveal(true);
+                if(screen!="cargo"||lidPose<.999f)throw new Exception("opening transition");
+                GD.Print("G1_R_CRATE_TIMELINE_OK");Reveal(true);
                 var id=R.crate.hold.items[0].id;var second=R.crate.hold.items[1].id;
                 Move("crate",id,"cargo");Move("crate",second,"cargo");
                 if(R.cargo.items.Count!=2||!R.cargo.Valid())throw new Exception("transfer");
