@@ -14,6 +14,9 @@ namespace Overstack {
         readonly Dictionary<string,AudioClip> clips=new Dictionary<string,AudioClip>();
         AudioSource audioSource;
         readonly Dictionary<EnemyState,Transform> enemyViews=new Dictionary<EnemyState,Transform>();
+        readonly Dictionary<ProjectileState,Transform> projectileViews=new Dictionary<ProjectileState,Transform>();
+        readonly Dictionary<EnemyState,LineRenderer> warningViews=new Dictionary<EnemyState,LineRenderer>();
+        Material fxMaterial,bulletMaterial;
         readonly Dictionary<string,Transform> crateObjects=new Dictionary<string,Transform>();
         Material metal,trim,glass,red,floor;
         string screen="home",message="",selectedId,selectedHold;
@@ -29,12 +32,13 @@ namespace Overstack {
         static Vector3 Pos(float x,float z,float y=0)=>new Vector3(x,y,z);
         void Start(){
             Application.targetFrameRate=60;
-            profile=ProfileStore.Load();if(profile==null){message=ProfileStore.Error;screen="error";}
+            profile=ProfileStore.Load();if(profile==null){message=ProfileStore.Error;screen="error";}else if(R!=null)CombatRules.Initialize(R);
             var cameraObject=new GameObject("Expedition Camera");cam=cameraObject.AddComponent<Camera>();cam.orthographic=true;cam.orthographicSize=5.75f;cam.clearFlags=CameraClearFlags.SolidColor;cam.backgroundColor=new Color(.055f,.07f,.065f);cam.transform.SetPositionAndRotation(new Vector3(0,16,0),Quaternion.Euler(90,0,0));
             var l=new GameObject("Key light").AddComponent<Light>();l.type=LightType.Directional;l.intensity=1.35f;l.transform.rotation=Quaternion.Euler(50,-28,0);
             RenderSettings.ambientLight=new Color(.43f,.47f,.44f);
             metal=Mat(new Color(.35f,.43f,.40f));trim=Mat(new Color(.67f,.66f,.49f));glass=Mat(new Color(.18f,.42f,.47f));red=Mat(new Color(.65f,.29f,.19f));floor=Mat(new Color(.16f,.20f,.19f));
             audioSource=gameObject.AddComponent<AudioSource>();audioSource.playOnAwake=false;
+            fxMaterial=new Material(Shader.Find("Sprites/Default"));bulletMaterial=Mat(new Color(.96f,.45f,.22f));
             BuildArena();if(profile!=null){viewHull=Math.Max(0,Array.FindIndex(Rules.Hulls,h=>h.id==profile.hull));viewWeapon=Math.Max(0,Array.IndexOf(Rules.Weapons,profile.weapon));}
         }
         Material Mat(Color c){var shader=Shader.Find("Standard");if(shader==null)shader=Shader.Find("Unlit/Color");var m=new Material(shader);m.color=c;return m;}
@@ -82,6 +86,8 @@ namespace Overstack {
             foreach(var v in crateObjects.Values)if(v)Destroy(v.gameObject);crateObjects.Clear();
             if(relayMarker)Destroy(relayMarker.gameObject);
             foreach(var v in enemyViews.Values)if(v)Destroy(v.gameObject);enemyViews.Clear();
+            foreach(var v in projectileViews.Values)if(v)Destroy(v.gameObject);projectileViews.Clear();
+            foreach(var v in warningViews.Values)if(v)Destroy(v.gameObject);warningViews.Clear();
             if(ship)Destroy(ship.gameObject);if(crateBody)Destroy(crateBody.gameObject);if(crateLid)Destroy(crateLid.gameObject);if(merchant)Destroy(merchant.gameObject);if(dock)Destroy(dock.gameObject);
             if(R==null){world.gameObject.SetActive(false);return;}
             world.gameObject.SetActive(true);
@@ -101,11 +107,16 @@ namespace Overstack {
             foreach(var old in enemyViews.Keys.Where(k=>!R.enemies.Contains(k)).ToArray()){if(enemyViews[old])Destroy(enemyViews[old].gameObject);enemyViews.Remove(old);}
             foreach(var e in R.enemies){
                 if(!enemyViews.TryGetValue(e,out var t)||!t){
-                    t=Group("Enemy "+e.kind,world,Pos(e.x,e.z));float s=e.kind=="boss"?1.05f:.36f;
-                    Box("Body",t,Pos(0,0,.2f),new Vector3(s,.30f,s),red);Box("Core",t,Pos(0,0,.4f),new Vector3(s*.43f,.10f,s*.43f),trim);enemyViews[e]=t;
+                    t=Group("Enemy "+e.kind,world,Pos(e.x,e.z));float s=CombatRules.Enemies[e.kind].radius/25;
+                    float length=e.kind=="ram"?s*1.6f:e.kind=="dart"||e.kind=="sniper"?s*1.35f:s;
+                    Box("Body",t,Pos(0,0,.2f),new Vector3(s,.30f,length),red);
+                    Box("Core",t,Pos(0,0,.4f),new Vector3(s*.43f,.10f,s*.43f),e.kind=="repair"?glass:trim);
+                    if(e.kind=="boss"||e.kind=="engineer"||e.kind=="mortar")for(int side=-1;side<=1;side+=2)Box("Arm",t,Pos(side*s*.55f,0,.2f),new Vector3(s*.28f,.22f,length*.7f),metal);
+                    enemyViews[e]=t;
                 }
-                t.position=Pos(e.x,e.z);
+                t.position=Pos(e.x,e.z);var direction=Pos(R.x-e.x,R.z-e.z);if(direction.sqrMagnitude>.001f)t.rotation=Quaternion.LookRotation(direction);
             }
+            SyncCombatArt();
             if(ship)ship.position=Pos(R.x,R.z);
             if(crateLid){
                 lidPose=Mathf.MoveTowards(lidPose,R.crate.opened?1:0,Time.deltaTime*2.8f);
@@ -115,6 +126,28 @@ namespace Overstack {
             if(merchant)merchant.gameObject.SetActive(R.phase=="exit"&&R.trade==null||tradePending);
             if(dock)dock.gameObject.SetActive(tradePending);
             SyncCargoArt();SyncRelay();
+        }
+        LineRenderer Line(string name,Transform parent,Color color,float width){
+            var obj=new GameObject(name);obj.transform.SetParent(parent,false);var line=obj.AddComponent<LineRenderer>();
+            line.useWorldSpace=true;line.sharedMaterial=fxMaterial;line.startColor=line.endColor=color;line.startWidth=line.endWidth=width;return line;
+        }
+        void SyncCombatArt(){
+            foreach(var p in projectileViews.Keys.Where(p=>!R.projectiles.Contains(p)).ToArray()){if(projectileViews[p])Destroy(projectileViews[p].gameObject);projectileViews.Remove(p);}
+            foreach(var p in R.projectiles){
+                if(!projectileViews.TryGetValue(p,out var t)||!t){t=Box("Hostile projectile",world,Pos(p.x,p.z,.28f),new Vector3(p.radius*1.4f,.12f,p.radius*2.7f),bulletMaterial);projectileViews[p]=t;}
+                t.position=Pos(p.x,p.z,.28f);var dir=Pos(p.vx,p.vz);if(dir.sqrMagnitude>.001f)t.rotation=Quaternion.LookRotation(dir);
+            }
+            foreach(var e in warningViews.Keys.Where(e=>!R.enemies.Contains(e)||e.wind<=0).ToArray()){if(warningViews[e])Destroy(warningViews[e].gameObject);warningViews.Remove(e);}
+            foreach(var e in R.enemies.Where(e=>e.wind>0&&e.hp>0)){
+                if(!warningViews.TryGetValue(e,out var line)||!line){line=Line("Attack telegraph",world,new Color(1,.48f,.23f,.78f),.035f);warningViews[e]=line;}
+                if(e.kind=="mortar"||e.kind=="boss"&&e.bossIndex%4==2){
+                    float radius=e.kind=="boss"?1.12f:.82f;line.positionCount=33;
+                    for(int i=0;i<33;i++){float angle=i*Mathf.PI*2/32;line.SetPosition(i,Pos(e.aimX+Mathf.Cos(angle)*radius,e.aimZ+Mathf.Sin(angle)*radius,.045f));}
+                }else{
+                    var a=Pos(e.x,e.z,.045f);var aim=Pos(e.aimX,e.aimZ,.045f);var d=(aim-a).normalized;
+                    line.positionCount=2;line.SetPosition(0,a);line.SetPosition(1,e.kind=="sniper"||e.kind=="turret"?a+d*9:e.kind=="ram"?a+d*2.35f:aim);
+                }
+            }
         }
         void SyncCargoArt(){
             if(R?.crate==null||!crateBody)return;
@@ -145,15 +178,30 @@ namespace Overstack {
             if(Commit(()=>{profile.run=new Expedition{id=Guid.NewGuid().ToString("N"),seed=Environment.TickCount,hull=profile.hull,weapon=profile.weapon,contract=contracts[contractIndex],hp=Rules.Hull(profile.hull).hp};Enter(1);},false)){screen="world";Rebuild();}
         }
         void Enter(int room){
-            R.room=room;R.phase="combat";R.trade=null;R.x=0;R.z=-3.4f;R.crate=Rules.Generate(R.seed,room);R.enemies.Clear();
-            // The original enemy roster/boss patterns are NOT yet ported.
-            if(room%4==0||room==6||room==14)Spawn("boss",0,2.8f,65+room*8);
-            else for(int i=0;i<2+Math.Min(4,room/3);i++)Spawn(i%2==0?"dart":"ram",(i%3-1)*1.8f,2.8f-(i/3)*1.8f,20+room*3);
+            R.room=room;R.trade=null;R.x=0;R.z=-3.4f;R.crate=Rules.Generate(R.seed,room);
+            R.bonusUsed=false;R.supplyVisited=false;R.repaired=false;R.supply.Clear();R.offered.Clear();
+            CombatRules.Begin(R,false);
         }
-        void Spawn(string kind,float x,float z,float hp){R.enemies.Add(new EnemyState{kind=kind,x=x,z=z,hp=hp,attack=1});}
+        void Spawn(string kind,float x,float z,float hp){var e=CombatRules.Spawn(R,kind,x,z);e.hp=e.maxHp=hp;}
         void Next(){
             if(R.phase!="exit"||tradePending)return;
-            if(Commit(()=>{int n=Rules.NextRoom(R.room);if(n==0){R.phase="complete";R.enemies.Clear();}else Enter(n); })){screen=R.phase=="complete"?"debrief":"world";Rebuild();}
+            if(Commit(()=>{int n=Rules.NextRoom(R.room);if(n==0){R.phase="complete";R.enemies.Clear();R.projectiles.Clear();}else Enter(n); })){screen=R.phase=="complete"?"debrief":"world";Rebuild();}
+        }
+        void Bonus(){
+            if(R.phase!="exit"||tradePending||R.bonusUsed||R.room==16)return;
+            if(Commit(()=>{R.bonusUsed=true;CombatRules.Begin(R,true);})){screen="world";SyncViews();}
+        }
+        void OpenSupply(){
+            if(R.phase!="exit"||tradePending||R.room%4!=2)return;
+            if(!R.supplyVisited&&!Commit(()=>CombatRules.PrepareSupply(R)))return;
+            screen="supply";
+        }
+        void ChooseReward(string id){
+            if(R.phase!="reward"||!R.offered.Contains(id))return;
+            if(Commit(()=>CombatRules.TakeReward(R,id))){screen="world";Cue("ui-confirm");}
+        }
+        void ResumeRun(){
+            screen=R.phase=="reward"?"reward":R.phase=="dead"||R.phase=="complete"?"debrief":"world";Rebuild();
         }
         Vector2 Movement(){
             float x=(Input.GetKey(KeyCode.D)||Input.GetKey(KeyCode.RightArrow)?1:0)-(Input.GetKey(KeyCode.A)||Input.GetKey(KeyCode.LeftArrow)?1:0);
@@ -169,27 +217,30 @@ namespace Overstack {
             return Vector2.ClampMagnitude(new Vector2(x,z),1);
         }
         void Beam(Vector3 a,Vector3 b,Color color){
-            var g=new GameObject("Shot");var line=g.AddComponent<LineRenderer>();line.positionCount=2;line.SetPositions(new[]{a+Vector3.up*.35f,b+Vector3.up*.35f});line.startWidth=.045f;line.endWidth=.025f;line.material=new Material(Shader.Find("Sprites/Default"));line.startColor=line.endColor=color;Destroy(line.material,.15f);Destroy(g,.15f);
+            var line=Line("Shot",transform,color,.045f);line.positionCount=2;line.SetPositions(new[]{a+Vector3.up*.35f,b+Vector3.up*.35f});Destroy(line.gameObject,.15f);
+        }
+        void CombatFx(float x,float z,float tx,float tz,string kind){
+            Color color=kind=="enemy"||kind=="ram"||kind=="mortar"?new Color(.95f,.42f,.28f):kind=="spark"||kind=="tesla"||kind=="reflect"?new Color(.52f,.8f,.94f):kind=="storm"||kind=="bounce"?new Color(.74f,.60f,.96f):new Color(.82f,.91f,.64f);
+            if(kind=="kill"||kind=="mortar"||kind=="heal"){
+                var line=Line(kind,transform,color,.045f);line.positionCount=25;
+                float radius=kind=="mortar"?.82f:kind=="heal"?.35f:.23f;
+                for(int i=0;i<25;i++){float a=i*Mathf.PI*2/24;line.SetPosition(i,Pos(x+Mathf.Cos(a)*radius,z+Mathf.Sin(a)*radius,.25f));}Destroy(line.gameObject,.28f);
+            }else Beam(Pos(x,z),Pos(tx,tz),color);
+            if(kind=="shot"||kind=="crit")Cue("pulse-shot",.45f);
+            else if(kind=="rail")Cue("rail-shot",.6f);
+            else if(kind=="tesla")Cue("tesla-arc",.45f);
         }
         void Fight(float dt){
             if(R.phase!="combat"&&!tradePending)return;
-            R.shotClock-=dt;R.weaponClock-=dt;
-            var target=R.enemies.OrderBy(e=>Vector2.Distance(new Vector2(R.x,R.z),new Vector2(e.x,e.z))).FirstOrDefault();
-            if(target!=null&&Near(Pos(target.x,target.z),3.44f)&&R.shotClock<=0){target.hp-=Hull.damage;Cue("pulse-shot",.45f);Beam(ship.position,Pos(target.x,target.z),new Color(.82f,.91f,.64f));R.shotClock=1/Hull.rate;}
-            if(target!=null&&R.weapon!="pulse"&&R.weaponClock<=0&&Near(Pos(target.x,target.z),4.6f)){
-                var targets=R.enemies.Where(e=>Near(Pos(e.x,e.z),4.6f)).OrderBy(e=>Vector2.Distance(new Vector2(R.x,R.z),new Vector2(e.x,e.z))).Take(R.weapon=="tesla"?3:1).ToArray();
-                var prev=ship.position;foreach(var e in targets){e.hp-=Hull.damage*(R.weapon=="tesla"?1.5f:4);Beam(prev,Pos(e.x,e.z),new Color(.52f,.8f,.94f));prev=Pos(e.x,e.z);}
-                if(R.weapon=="rail"){var d=(new Vector2(target.x-R.x,target.z-R.z)).normalized;foreach(var e in R.enemies)if(e!=target){var v=new Vector2(e.x-R.x,e.z-R.z);if(Vector2.Dot(v,d)>0&&Mathf.Abs(v.x*d.y-v.y*d.x)<.36f)e.hp-=Hull.damage*2;}}
-                R.weaponClock=R.weapon=="tesla"?6:5;Cue(R.weapon=="tesla"?"tesla-arc":"rail-shot",.65f);
-            }
-            foreach(var e in R.enemies.Where(e=>e.hp>0)){
-                var d=new Vector2(R.x-e.x,R.z-e.z);float range=e.kind=="ram"?.45f:e.kind=="boss"?1.8f:1.55f;
-                if(d.magnitude>range){var step=d.normalized*dt*(e.kind=="ram"?1.65f:1.1f);e.x+=step.x;e.z+=step.y;}
-                e.attack-=dt;if(d.magnitude<range+.15f&&e.attack<=0){R.hp-=e.kind=="boss"?9:4;e.attack=e.kind=="boss"?1.6f:1.15f;Beam(Pos(e.x,e.z),ship.position,new Color(.95f,.42f,.28f));}
-            }
-            R.enemies.RemoveAll(e=>e.hp<=0);
+            CombatSimulation.Tick(R,dt,CombatFx);
             if(R.hp<=0){R.hp=0;R.phase="dead";screen="debrief";ProfileStore.Write(profile);return;}
-            if(R.phase=="combat"&&R.enemies.Count==0){R.phase="exit";R.shards+=4;ProfileStore.Write(profile);}
+            if(R.phase=="combat"&&R.enemies.Count==0&&R.reserve.Count==0){
+                if(Commit(()=>CombatRules.Clear(R)))screen="reward";
+            }
+        }
+        void Dash(){
+            if(R==null||screen!="world"||(R.phase!="combat"&&!tradePending))return;
+            CombatSimulation.Dash(R,CombatFx);
         }
         void AdvanceTrade(float dt){
             if(!tradePending)return;var t=R.trade;
@@ -224,20 +275,21 @@ namespace Overstack {
             if(screen=="hangar"&&previewShip){previewAngle+=Time.deltaTime*20;previewShip.rotation=Quaternion.Euler(0,previewAngle,0);return;}
             if(screen!="world"||R==null)return;
             float dt=Math.Min(Time.deltaTime,.05f);R.dashClock=Math.Max(0,R.dashClock-dt);
-            var m=Movement();float speed=Hull.speed/50f;
-            if(Input.GetKeyDown(KeyCode.Space)&&R.dashClock<=0){R.dashClock=2;R.x=Mathf.Clamp(R.x+m.x*1.35f,-3.35f,3.35f);R.z=Mathf.Clamp(R.z+m.y*1.35f,-4.85f,4.85f);}
+            var m=Movement();float speed=CombatRules.Speed(R);
+            if(m.sqrMagnitude>.01f){var facing=m.normalized;R.facingX=facing.x;R.facingZ=facing.y;}
+            if(Input.GetKeyDown(KeyCode.Space))Dash();
             R.x=Mathf.Clamp(R.x+m.x*speed*dt,-3.35f,3.35f);R.z=Mathf.Clamp(R.z+m.y*speed*dt,-4.85f,4.85f);if(m.sqrMagnitude>.01f)ship.rotation=Quaternion.LookRotation(Pos(m.x,m.y));
             Fight(dt);if(R.phase!="dead")AdvanceTrade(dt);SyncViews();
             if(Input.GetKeyDown(KeyCode.E)&&R.phase=="exit"&&!tradePending){if(Rules.Buyer(R.room)!=null&&R.trade==null&&Near(TraderPosition(),1.5f))OpenTrade();else OpenCrate();}
-            if(Input.GetKeyDown(KeyCode.Escape)){screen="pause";ProfileStore.Write(profile);}
+            if(screen=="world"&&Input.GetKeyDown(KeyCode.Escape)){screen="pause";ProfileStore.Write(profile);}
             saveClock+=dt;if(saveClock>=3){saveClock=0;ProfileStore.Write(profile);}
         }
         void OpenTrade(){saleSelection.Clear();screen="trade";scroll=Vector2.zero;}
         void StartTrade(){
             var t=Rules.Quote(R,saleSelection);if(t==null)return;
-            if(Commit(()=>{R.trade=t;R.enemies.Clear();if(t.relays>0){Spawn("dart",0,3.6f,20+R.room*3);if(t.relays==2)Spawn("ram",-2,3.3f,25+R.room*3);}})){screen="world";SyncViews();}
+            if(Commit(()=>{R.trade=t;R.enemies.Clear();R.projectiles.Clear();R.reserve.Clear();R.encounter="trade466";if(t.relays>0){Spawn("dart",0,3.6f,20+R.room*3);if(t.relays==2)Spawn("ram",-2,3.3f,25+R.room*3);}})){screen="world";SyncViews();}
         }
-        void AbortTrade(){if(!tradePending)return;if(Commit(()=>{R.trade.aborted=true;R.trade.done=true;R.enemies.Clear();R.phase="exit";})){screen="world";SyncViews();}}
+        void AbortTrade(){if(!tradePending)return;if(Commit(()=>{R.trade.aborted=true;R.trade.done=true;R.enemies.Clear();R.projectiles.Clear();R.phase="exit";})){screen="world";SyncViews();}}
         void Hangar(){
             screen="hangar";world.gameObject.SetActive(false);
             if(!previewRoot){previewRoot=Group("Hangar",transform,Vector3.zero);Box("Showroom floor",previewRoot,Pos(0,0,-.17f),new Vector3(7.5f,.3f,10.8f),floor);Box("Mount platform",previewRoot,Pos(0,1.3f,.03f),new Vector3(4,.10f,4),metal);}
@@ -255,11 +307,21 @@ namespace Overstack {
             GUILayout.BeginArea(new Rect(18,20,324,600));
             if(screen=="home"){
                 GUILayout.Label("OVERSTACK / UNITY");GUILayout.Label("Кредиты: "+profile.credits);
-                if(R!=null&&R.phase!="dead"&&R.phase!="complete"&&GUILayout.Button("Продолжить экспедицию",GUILayout.Height(44))){screen="world";Rebuild();}
+                if(R!=null&&R.phase!="dead"&&R.phase!="complete"&&GUILayout.Button("Продолжить экспедицию",GUILayout.Height(44)){ResumeRun();}
                 if(R==null){GUILayout.Label("Контракт");contractIndex=GUILayout.SelectionGrid(contractIndex,contractNames,2);if(GUILayout.Button("Начать экспедицию",GUILayout.Height(44)))StartRun();}
                 if(GUILayout.Button("Ангар",GUILayout.Height(44)))Hangar();
                 if(R!=null&&(R.phase=="dead"||R.phase=="complete")&&GUILayout.Button("Завершить отчёт"))screen="debrief";
                 GUILayout.Label("Миграционная сборка • нативный C# / временный интерфейс");
+            }else if(screen=="reward"){
+                GUILayout.Label("СЕКТОР "+R.room+" · НАГРАДА");GUILayout.Label("Выбери артефакт для текущей экспедиции.");
+                foreach(var id in R.offered.ToArray()){var a=CombatRules.Artifact(id);if(a!=null&&GUILayout.Button(a.name+"  ×"+(R.Stacks(id)+1)+"\n"+a.description,GUILayout.Height(64)))ChooseReward(id);}
+                GUILayout.Label("Сборка: "+string.Join(" · ",R.artifacts.Select(a=>CombatRules.Artifact(a.id)?.name+" ×"+a.count)));
+            }else if(screen=="supply"){
+                GUILayout.Label("Снабжение · "+R.shards+" осколков");
+                foreach(var o in R.supply.ToArray()){var a=CombatRules.Artifact(o.id);GUI.enabled=!o.bought&&R.shards>=o.price;if(GUILayout.Button(a.name+" · "+o.price+" ◇\n"+a.description,GUILayout.Height(62)))Commit(()=>CombatRules.BuySupply(R,o.id));GUI.enabled=true;}
+                GUI.enabled=!R.repaired&&R.hp<CombatRules.MaxHp(R)&&R.shards>=CombatRules.Price(R,8);
+                if(GUILayout.Button("Ремонт +25% HP · "+CombatRules.Price(R,8)+" ◇",GUILayout.Height(42)))Commit(()=>CombatRules.Repair(R));GUI.enabled=true;
+                if(GUILayout.Button("Вернуться в сектор",GUILayout.Height(44)))screen="world";
             }else if(screen=="cargo")CargoGUI();
             else if(screen=="trade")TradeGUI();
             else if(screen=="receipt"){GUILayout.Label("Груз принят");GUILayout.Label("+"+(R.trade.amount+R.trade.bonus)+" кр.");foreach(var l in R.trade.lines)GUILayout.Label(l.name+"  "+l.value);GUILayout.Label("Осталось: "+R.cargo.Value+" кр. · Баланс: "+profile.credits);if(GUILayout.Button("Продолжить",GUILayout.Height(44)))screen="world";}
@@ -270,13 +332,17 @@ namespace Overstack {
             if(!string.IsNullOrEmpty(message))GUILayout.Label(message);GUILayout.EndArea();
         }
         void WorldGUI(){
-            GUI.Box(new Rect(8,8,344,50),"");GUI.Label(new Rect(16,14,220,24),"Сектор "+R.room+"/16 · HP "+Mathf.CeilToInt(R.hp)+"/"+Hull.hp);GUI.Label(new Rect(16,34,220,22),"Груз "+R.cargo.Value+" кр. · Осколки "+R.shards);
+            GUI.Box(new Rect(8,8,344,50),"");GUI.Label(new Rect(16,14,220,24),"Сектор "+R.room+"/16 · HP "+Mathf.CeilToInt(R.hp)+"/"+CombatRules.MaxHp(R));GUI.Label(new Rect(16,34,220,22),"Груз "+R.cargo.Value+" кр. · Осколки "+R.shards);
             if(GUI.Button(new Rect(300,14,44,36),"II"))screen="pause";
+            if(R.phase=="combat"||tradePending){GUI.enabled=R.dashClock<=0;if(GUI.Button(new Rect(268,535,84,40),R.dashClock<=0?"Рывок":R.dashClock.ToString("0.0")+" с"))Dash();GUI.enabled=true;}
+            if(R.phase=="combat")GUI.Label(new Rect(12,65,330,24),"Враги: "+R.enemies.Count+(R.reserve.Count>0?" · Подкрепление: "+R.reserve.Count:""));
             if(tradePending){
                 var t=R.trade;string label=t.Blocked?"Реле "+(t.relayDone+1)+"/"+t.relays+" · "+Mathf.RoundToInt(t.relayHeld/1.2f*100)+"%":"Передача "+Mathf.RoundToInt(t.held/t.required*100)+"%";
                 Vector3 p=t.Blocked?RelayPosition(t.relayDone):DockPosition();var pos=cam.WorldToScreenPoint(p);float sx=(pos.x-(Screen.width-360*GUI.matrix.m00)/2)/GUI.matrix.m00,sy=(Screen.height-pos.y-(Screen.height-640*GUI.matrix.m11)/2)/GUI.matrix.m11;
                 GUI.Box(new Rect(Mathf.Clamp(sx-65,8,222),Mathf.Clamp(sy-22,60,520),130,24),t.Blocked?"ВОССТАНОВИТЬ СВЯЗЬ":"ЗОНА ПОГРУЗКИ");GUI.Box(new Rect(8,580,344,48),label);
             }else if(R.phase=="exit"){
+                if(!R.bonusUsed&&R.room!=16&&GUI.Button(new Rect(8,488,166,40),"Доп. волна"))Bonus();
+                if(R.room%4==2&&GUI.Button(new Rect(180,488,172,40),"Снабжение"))OpenSupply();
                 bool near=Near(CratePosition(),1.18f);
                 if(near&&GUI.Button(new Rect(8,535,166,44),"Открыть контейнер"))OpenCrate();
                 if(Rules.Buyer(R.room)!=null&&R.trade==null&&Near(TraderPosition(),1.5f)&&GUI.Button(new Rect(180,535,172,44),"Торговля"))OpenTrade();
