@@ -3,6 +3,8 @@ using System;
 using System.Linq;
 using Newtonsoft.Json.Linq;
 using UnityEditor;
+using UnityEditor.Build;
+using UnityEditor.Build.Reporting;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -10,6 +12,19 @@ using Overstack;
 
 public static class ProjectBootstrap {
     const string ScenePath="Assets/OVERSTACK/Scenes/Expedition.unity";
+    static string ProjectRoot=>Path.GetDirectoryName(Application.dataPath);
+    // Initial import: create the native scene without replacing any scene
+    // the developer has edited. Batch builds explicitly generate it below.
+    [InitializeOnLoadMethod]
+    static void ScheduleFirstScene(){
+        if(Application.isBatchMode)return;
+        EditorApplication.delayCall+=()=>{
+            if(EditorApplication.isPlayingOrWillChangePlaymode||EditorApplication.isCompiling||File.Exists(ScenePath))return;
+            var scene=SceneManager.GetActiveScene();
+            if(scene.isDirty||!string.IsNullOrEmpty(scene.path))return;
+            CreateScene();
+        };
+    }
     [MenuItem("OVERSTACK/Create or open migration scene")]
     public static void OpenScene() {
         if(EditorApplication.isPlayingOrWillChangePlaymode)return;
@@ -24,6 +39,8 @@ public static class ProjectBootstrap {
         PlayerSettings.defaultScreenWidth=480;PlayerSettings.defaultScreenHeight=854;
         PlayerSettings.fullScreenMode=FullScreenMode.Windowed;
         PlayerSettings.defaultInterfaceOrientation=UIOrientation.Portrait;
+        PlayerSettings.runInBackground=true;
+        PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone,ScriptingImplementation.Mono2x);
     }
     static void CreateScene() {
         ConfigurePlayer();
@@ -33,6 +50,38 @@ public static class ProjectBootstrap {
         EditorSceneManager.SaveScene(scene,ScenePath);
         EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(ScenePath,true)};
         AssetDatabase.SaveAssets();
+    }
+    static void EnsureRuntimeMaterials(){
+        const string folder="Assets/Resources/BuildSupport";
+        Directory.CreateDirectory(folder);AssetDatabase.Refresh();
+        foreach(var pair in new[]{("Surface","Standard"),("Effects","Sprites/Default"),("Fallback","Unlit/Color")}){
+            string path=folder+"/"+pair.Item1+".mat";
+            if(AssetDatabase.LoadAssetAtPath<Material>(path)!=null)continue;
+            var shader=Shader.Find(pair.Item2);
+            if(!shader)throw new BuildFailedException("Missing built-in shader: "+pair.Item2);
+            AssetDatabase.CreateAsset(new Material(shader),path);
+        }
+        AssetDatabase.SaveAssets();
+    }
+    static void ValidateNativeAssets(){
+        // Fail loudly before packaging a player full of fallback geometry.
+        var models=AssetDatabase.FindAssets("t:Model",new[]{"Assets/Resources/Models"});
+        int imported=0;
+        foreach(string guid in models){
+            var path=AssetDatabase.GUIDToAssetPath(guid);
+            if(!path.EndsWith(".obj",StringComparison.OrdinalIgnoreCase))continue;
+            var model=AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            if(!model||!model.GetComponentInChildren<MeshFilter>(true))throw new BuildFailedException("Invalid imported mesh: "+path);
+            imported++;
+        }
+        if(imported!=56)throw new BuildFailedException("Expected 56 imported OBJ models; got "+imported+". Export models before opening Unity.");
+        foreach(string key in new[]{"microchip","power","drive","optic","rod","bearing","fastener507","fuse507","connector507","cable507"}){
+            if(!Resources.Load<Texture2D>("Icons/item_"+key))throw new BuildFailedException("Missing item icon: "+key);
+        }
+        if(!Resources.Load<Texture2D>("Icons/hauler"))throw new BuildFailedException("Missing hauler icon");
+        if(AssetDatabase.FindAssets("t:AudioClip",new[]{"Assets/Resources/Audio"}).Length!=14)throw new BuildFailedException("Expected 14 imported original audio clips");
+        if(!Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"))throw new BuildFailedException("Missing UI font");
+        Debug.Log("OVERSTACK: imported 56 models, 11 icons and 14 audio clips.");
     }
     [MenuItem("OVERSTACK/Import banked web profile")]
     public static void ImportWebProfile(){
@@ -60,12 +109,33 @@ public static class ProjectBootstrap {
             EditorUtility.DisplayDialog("Imported","Banked credits, owned equipment and receipt IDs copied. No active run imported.","OK");
         }catch(Exception e){EditorUtility.DisplayDialog("Import failed",e.Message,"OK");}
     }
-    // Batchmode entry point. No license secret is stored in this repository.
-    public static void BuildWindows() {
-        if(!File.Exists(ScenePath))CreateScene();
-        Directory.CreateDirectory("Builds/Windows");
-        var report=BuildPipeline.BuildPlayer(new[]{ScenePath},"Builds/Windows/OVERSTACK.exe",BuildTarget.StandaloneWindows64,BuildOptions.None);
-        if(report.summary.result!=UnityEditor.Build.Reporting.BuildResult.Succeeded)
-            throw new System.Exception("Windows player build failed: "+report.summary.result);
+    [MenuItem("OVERSTACK/Build Windows player")]
+    public static void BuildWindows(){
+        BuildWindowsAt(Path.Combine(ProjectRoot,"Builds","Windows","OVERSTACK.exe"));
+    }
+    // GameCI runs with repository workspace mounted; the output is outside
+    // the Unity project and is uploaded together with its data and DLLs.
+    public static void BuildWindowsCI(){
+        BuildWindowsAt(Path.Combine(Directory.GetParent(ProjectRoot).FullName,"build","StandaloneWindows64","OVERSTACK.exe"));
+    }
+    static void BuildWindowsAt(string path){
+        if(!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Standalone,BuildTarget.StandaloneWindows64))
+            throw new BuildFailedException("Install Windows Build Support (Mono) for the pinned Unity editor.");
+        ConfigurePlayer();
+        AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+        ValidateNativeAssets();EnsureRuntimeMaterials();
+        if(!File.Exists(ScenePath)){
+            if(!Application.isBatchMode&&!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())return;
+            CreateScene();
+        }
+        EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(ScenePath,true)};
+        string output=Path.GetFullPath(path);Directory.CreateDirectory(Path.GetDirectoryName(output));
+        var report=BuildPipeline.BuildPlayer(new BuildPlayerOptions{
+            scenes=new[]{ScenePath},locationPathName=output,target=BuildTarget.StandaloneWindows64,
+            options=BuildOptions.None
+        });
+        if(report.summary.result!=BuildResult.Succeeded||!File.Exists(output))
+            throw new BuildFailedException("Windows player build failed: "+report.summary.result);
+        Debug.Log("OVERSTACK_WINDOWS_BUILD_OK "+output+" "+report.summary.totalSize+" bytes");
     }
 }
