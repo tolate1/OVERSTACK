@@ -51,7 +51,9 @@ namespace Overstack {
         public bool Blocked => wave&&relayDone<relays;
     }
     [Serializable] public sealed class EnemyState {
-        public string kind; public int id,bossIndex,charges=3;
+        public string kind,attackPattern; public int id,bossIndex,charges=3,sequence;
+        public bool phase2,attackPhase2;
+        public float windTotal;
         public float x,z,hp,maxHp,attack,slow,wind,aimX,aimZ;
     }
     [Serializable] public sealed class ProjectileState { public float x,z,vx,vz,damage,life,radius=.13f; }
