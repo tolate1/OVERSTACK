@@ -22,3 +22,5 @@ R9.2: inspect exact CI and new G1_R_CRYO_ART_OK/G1_R_TRADE_DISK_OK. Compare cryo
 R9.2.1 candidate: R9.1 native confirmed successful; current branch contains cryo/quote tests and correction for backup test isolation, recovery rewrite safety. Check exact CI and capture cryo art. Next natural full expedition, actual touch, hangar/animation. 46% remains.
 
 R9.3 candidate: inspect OVERSTACK campaign behavioral QA artifact/log (15 deterministic attempts, all 5 hulls, 3 seeds). Diagnose actual losses or timeouts rather than granting artificial resources or disabling test. Also check native exact commit and R9.2.1 recovery/cryo gates. Natural human/pointer/visual run remains open.
+
+R9.4 candidate: code be1fe260812fe9c177574cbc055794d51351fb83 fixes root input interception and adds native viewport dispatch test G1_R_POINTER_ROUTING_OK. See [R9.4 devlog](qa/Godot-G1-R9.4-pointer-routing-devlog.md). Verify exact CI (including prior R9.3 campaign), then actual cargo drag/drop, device safe areas and hangar/source animation parity. No score increase or visual acceptance. R9.3 run 46692217231 compile/import/smoke/render succeeded at inspection, export still running.
