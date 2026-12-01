@@ -1607,11 +1607,15 @@ def world_trader_494(page, ctx, size):
     page.click('#cargoAccept')
     page.click('#cargoReject')
     page.click('#cargoReject')
+    assert page.locator('#cargoBack').is_visible()
+    page.evaluate('draw()')
+    assert page.locator('#cargoBack').is_visible()
     before=page.evaluate("""()=>({items:JSON.stringify(S.cargo465.items),credits:meta466().credits,
       rng:[spawnState,combatState,lootState],x:S.x,y:S.y,room:S.room})""")
     page.click('#cargoTrade466')
     marker=page.locator('.worldTrader494')
     marker.wait_for()
+    page.wait_for_function("__test.trader494()?.rendered===true && !__test.trader494().fault")
     assert page.evaluate("!S.sale466&&S.phase==='exit'&&S.loot474.cursor===3")
     assert page.evaluate('[S.x,S.y]')==[before['x'],before['y']]
     loc=page.evaluate('__test.trader494()')
@@ -1727,6 +1731,8 @@ def check(browser, fn, size):
     page = context.new_page()
     page.set_default_timeout(10000)
     page.on('pageerror', lambda e: errors.append(str(e)))
+    console_errors=[]
+    page.on('console', lambda message: console_errors.append(message.text[:2000]) if message.type=='error' else None)
     page.on('crash', lambda _: errors.append('Browser renderer crashed'))
     result = {'case':name, 'size':size, 'status':'failed', 'errors':errors}
     start = time.monotonic()
@@ -1735,9 +1741,16 @@ def check(browser, fn, size):
         fn(page, context, size)
         assert not errors, errors
         assert not page.evaluate('window.__runtimeFault473===true'), 'game loop stopped on runtime error'
+        diagnostics=page.evaluate("window.__test?.stability473?.() || null")
+        assert not any(e['kind'].startswith('visual:') or e['kind']=='frame' for e in (diagnostics or {}).get('errors',[])), diagnostics
         result['status'] = 'passed'
     except Exception:
         result['trace'] = traceback.format_exc()
+        result['console_errors']=console_errors
+        try:
+            result['runtime_diagnostics']=page.evaluate("window.__test?.stability473?.() || null")
+        except Exception as diagnostic_error:
+            result['diagnostics_error']=str(diagnostic_error)
         try:
             shot(page, name + '-failure')
         except Exception:

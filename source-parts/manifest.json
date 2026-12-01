@@ -97,13 +97,13 @@
     ]
   },
   "stability473.html": {
-    "sha256": "506ce12f2cf529f773461c1c93c3de43d52420bb065ad24c81e7fcf2cba42eca",
+    "sha256": "d8955fadcbe637e52a8fd352294219772a3509729e61ea8876bdb516bdd388b6",
     "parts": [
       "source-parts/stability473.part"
     ]
   },
   "loot474.html": {
-    "sha256": "cc80eff2253f045017934fd648a1b604a7c5c8e1fc0381087165bf866c8f3200",
+    "sha256": "2e31263073936bfe50f90bae22777a854686b10ad3edbab248b4da702ee78853",
     "parts": [
       "source-parts/loot474.part"
     ]

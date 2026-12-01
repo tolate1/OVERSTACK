@@ -236,13 +236,13 @@ const traderButton494=document.createElement('button');traderButton494.type='but
 // Position derives solely from the current physical crate. No RNG, new save
 // fields or encounter modifiers. Available only after all crate decisions.
 function trader494(){
- const z=state(),c=z&&cargoState();
- if(!z||!Array.isArray(z.contents)||z.cursor!==z.contents.length||c.pending||!c.items.length||S.sale466)return null;
+ const z=state(),c=S?.cargo465;
+ if(!z||!Array.isArray(z.contents)||z.cursor!==z.contents.length||!c||c.pending||!Array.isArray(c.items)||!c.items.length||S.sale466)return null;
  return {x:z.x<W*.5?W*.74:W*.26,y:z.y<H*.5?H*.65:H*.30,room:z.room}
 }
 const closeTrader494=z=>Math.hypot(S.x-z.x,S.y-z.y)<=78;
 function updateTrader494(){
- const z=trader494();if(!z||!visible()){traderButton494.hidden=true;return}
+ const z=trader494();if(!z||!visible()){traderButton494.hidden=true;delete traderButton494.dataset.render497;return}
  traderButton494.hidden=false;traderButton494.disabled=busy();
  const title=flight?.run===S?'Подлетаю…':closeTrader494(z)?'Условия сделки':'Подлететь к торговцу';
  if(traderButton494.dataset.label!==title){
@@ -581,6 +581,39 @@ const openCargo0=openCargo;openCargo=function(...args){
  if(shown<items.length)setTimeout(stage,280);
  return result
 };
+// The original 4.94 ellipse call omitted its start angle. Keep the
+// complete Canvas2D signature and isolate this optional presentation.
+const traderImages497=new WeakMap();
+let traderFault497=null;
+function reportTrader497(error){
+ if(traderFault497)return;
+ traderFault497=String(error?.stack||error?.message||error);
+ console.error('Trader render 497:',traderFault497);
+ window.recordVisualFault497?.('trader',traderFault497)
+}
+function drawTrader497(){
+ if(!visible())return;
+ const trader=trader494();if(!trader)return;
+ const ship=window.merchantArt470?.top;if(!ship)return;
+ let readiness=traderImages497.get(ship);
+ if(!readiness){
+  readiness={ready:false};traderImages497.set(ship,readiness);
+  Promise.resolve().then(()=>typeof ship.decode==='function'?ship.decode():null).then(()=>{readiness.ready=!!ship.naturalWidth},error=>reportTrader497(error));
+ }
+ if(!readiness.ready||!ship.complete||!ship.naturalWidth)return;
+ const mx=trader.x,my=trader.y,w=100,h=w*ship.naturalHeight/ship.naturalWidth;
+ if(![mx,my,w,h].every(Number.isFinite)||h<=0)return;
+ ctx.save();
+ try{
+  ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
+  ctx.fillStyle='#06110da8';ctx.beginPath();ctx.ellipse(mx,my+h*.29,w*.42,9,0,0,Math.PI*2);ctx.fill();
+  ctx.drawImage(ship,mx-w/2,my-h/2,w,h);
+  ctx.strokeStyle=closeTrader494(trader)?'#bcd9c8':'#8ca8a780';ctx.lineWidth=1.3;
+  for(let i=0;i<4;i++){const a=i*Math.PI/2+Math.PI/4;ctx.beginPath();ctx.arc(mx,my,57,a-.14,a+.14);ctx.stroke()}
+  traderButton494.dataset.render497='true'
+ }catch(error){readiness.ready=false;reportTrader497(error)}
+ finally{ctx.restore()}
+}
 const draw0=draw;draw=function(...a){
  const result=draw0.apply(this,a);if(feedPreviewDrawing)return result;
  const z=state();if(!z){button.hidden=true;traderButton494.hidden=true;return result}
@@ -600,16 +633,7 @@ const draw0=draw;draw=function(...a){
  // Four acquisition marks rather than an unexplained glowing circle. No effect on combat.
  if(!opened&&!isOpening){const close=near(z),r=close?32:36;ctx.strokeStyle=close?'#d7e4bfaa':'#b9cbb96b';ctx.lineWidth=1.2;for(let i=0;i<4;i++){const a=i*Math.PI/2+Math.PI/4;ctx.beginPath();ctx.arc(x,y,r,a-.13,a+.13);ctx.stroke()}}
  if(opening?.run===S&&frame>4&&!reduced()){const f=frame/(imgs.length-1);ctx.globalCompositeOperation='screen';for(let i=0;i<8;i++){const age=(f+i/8)%1;ctx.globalAlpha=(1-age)*.65;ctx.fillStyle='#dce8c6';ctx.fillRect(x+(i%4-1.5)*8*age,y-6-age*26,1.4,2)}}
- const trader=trader494(),ship=window.merchantArt470?.top;
- if(trader&&ship?.complete&&ship.naturalWidth){
-  const mx=trader.x,my=trader.y,w=100,h=w*ship.naturalHeight/ship.naturalWidth;
-  ctx.save();ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
-  ctx.fillStyle='#06110da8';ctx.beginPath();ctx.ellipse(mx,my+h*.29,w*.42,9,0,TAU);ctx.fill();
-  ctx.drawImage(ship,mx-w/2,my-h/2,w,h);
-  ctx.strokeStyle=closeTrader494(trader)?'#bcd9c8':'#8ca8a780';ctx.lineWidth=1.3;
-  for(let i=0;i<4;i++){const a=i*TAU/4+TAU/8;ctx.beginPath();ctx.arc(mx,my,57,a-.14,a+.14);ctx.stroke()}
-  ctx.restore()
- }
+ drawTrader497();
  }finally{ctx.restore()}update();updateTrader494();return result
 };
 const next0=next;next=function(...a){if(busy())return;if(unresolved()){cargo();return}releasePilot();return next0.apply(this,a)};
@@ -621,6 +645,6 @@ const bonus0=bonus;bonus=function(...a){if(busy()||unresolved())return;return bo
 $('#feedSupply').onclick=visitSupply;$('#bonus').onclick=showTrial;
 __test.worldLoot474=()=>({state:state()?structuredClone(state()):null,near:state()?near(state()):false,flight:flight?.run===S,opening:opening?.run===S,openingFrame:opening?.run===S?frame:null,openingLoaded:opening?.run===S&&!!opening.frames&&opening.frames!==window.crateFrames474,manual:!!pilot});
 __test.lootManifest475=lootManifest475;
-__test.trader494=()=>{const z=trader494();return z?{...z,near:closeTrader494(z),flight:flight?.run===S&&!!flight.trader,visible:!traderButton494.hidden}:null};
+__test.trader494=()=>{const z=trader494();return z?{...z,near:closeTrader494(z),flight:flight?.run===S&&!!flight.trader,visible:!traderButton494.hidden,rendered:traderButton494.dataset.render497==='true',fault:traderFault497}:null};
 })();
 </script>
