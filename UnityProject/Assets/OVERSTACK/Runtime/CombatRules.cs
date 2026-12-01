@@ -1,0 +1,199 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Overstack {
+    public sealed class ArtifactDef {
+        public readonly string id,name,description; public readonly double weight;
+        public ArtifactDef(string id,string name,string description,double weight=1){this.id=id;this.name=name;this.description=description;this.weight=weight;}
+    }
+    public sealed class EnemyDef {
+        public readonly float hp,damage,speed,radius; public readonly int shards;
+        public EnemyDef(float hp,float damage,float speed,float radius,int shards){this.hp=hp;this.damage=damage;this.speed=speed;this.radius=radius;this.shards=shards;}
+    }
+    public sealed class EncounterDef {
+        public string id,name;public string[] first,reserve;public float at;public int bossIndex=-1;
+    }
+    // Port of 5.08 catalog, weighted reward selection, primary encounter roster,
+    // and core combat. Advanced animation-linked boss patterns remain U1 work.
+    public static class CombatRules {
+        public static readonly ArtifactDef[] Catalog={
+            new ArtifactDef("edge","Заточка","+15% урона за стак"),
+            new ArtifactDef("spring","Пружина","+12% скорости стрельбы"),
+            new ArtifactDef("core","Ядро","+15 HP и лечение"),
+            new ArtifactDef("spark","Искра","18% шанс молнии · до 2 соседей"),
+            new ArtifactDef("blast","Разлом","Взрыв при уничтожении врага",.65),
+            new ArtifactDef("patch","Ремкомплект","Лечение при убийстве"),
+            new ArtifactDef("frost","Иней","20% шанс замедлить на 40% · 2 с",.65),
+            new ArtifactDef("pulse","Пульсар","Рывок наносит 80% урона за стак",.65),
+            new ArtifactDef("bounce","Рикошет","25% шанс рикошета",.65),
+            new ArtifactDef("stride","Скачок","+8% скорости движения"),
+            new ArtifactDef("shell","Оболочка","8 брони за стак"),
+            new ArtifactDef("lens","Линза","+7 п.п. шанса крита"),
+            new ArtifactDef("cooler","Охладитель","−8% перезарядки рывка"),
+            new ArtifactDef("orbit","Спутник","Удар каждые 1,5 с",.65),
+            new ArtifactDef("surge","Разгон","После убийства +12% скорости атаки на 3 с",.65),
+            new ArtifactDef("needle","Игла","20% шанс дополнительного пробития"),
+            new ArtifactDef("storm","Грозовой узел","8% шанс ударить до 5 целей",.20),
+            new ArtifactDef("hunger","Голод","+25% урона; −12% максимального HP",.12),
+            new ArtifactDef("reflect","Отражатель","Перехват снаряда, базовый интервал 8 с",.20),
+            new ArtifactDef("focus","Резонатор","Третий выстрел в цель: +60% урона",.65),
+            new ArtifactDef("medic","Медик","3% максимального HP каждые 8 с",.20),
+            new ArtifactDef("lance","Копьё","Пробивающий импульс каждые 4,5 с",.20),
+            new ArtifactDef("rocket","Залп","Ракета каждые 5 с · урон по площади",.20),
+            new ArtifactDef("relay","Детонатор","Прямое убийство: цепь до 3 переходов",.20),
+            new ArtifactDef("fracture","Излом","Добивание обычных целей при низком HP",.12),
+            new ArtifactDef("inverter","Инвертор","Ответный разряд при HP ≤40% · 12 с",.12)
+        };
+        public static readonly Dictionary<string,EnemyDef> Enemies=new Dictionary<string,EnemyDef>{
+            {"mite",new EnemyDef(24,8,57,9,2)},{"dart",new EnemyDef(32,10,48,11,3)},
+            {"ram",new EnemyDef(62,15,42,14,5)},{"mortar",new EnemyDef(42,13,39,13,4)},
+            {"sniper",new EnemyDef(30,14,41,11,4)},{"repair",new EnemyDef(34,7,45,11,4)},
+            {"interceptor",new EnemyDef(38,14,70,12,4)},{"engineer",new EnemyDef(50,8,40,14,5)},
+            {"turret",new EnemyDef(19,9,0,9,1)},{"chameleon",new EnemyDef(39,15,65,12,5)},
+            {"splitter",new EnemyDef(48,8,45,15,4)},{"boss",new EnemyDef(315,22,32,24,12)}
+        };
+        static readonly string[] BossNames={"Смотритель","Линзовик","Титан","Коронованный","Призма","Гравитон","Архитектор","Вихрь","Левиафан","Паразит","Бастион-страж","Импульсный дозор"};
+        static readonly string[][] Pairs={new[]{"blast","surge"},new[]{"spark","frost"},new[]{"pulse","cooler"},new[]{"lens","needle"},new[]{"shell","patch"},new[]{"orbit","stride"},new[]{"reflect","shell"},new[]{"focus","spark"}};
+        public static int N(Expedition r,string id)=>r.Stacks(id);
+        public static bool Pair(Expedition r,string a,string b)=>N(r,a)>0&&N(r,b)>0;
+        public static float MaxHp(Expedition r)=>Math.Max(1,(float)Math.Floor((Rules.Hull(r.hull).hp+15*N(r,"core"))*Math.Max(.4f,1-.12f*N(r,"hunger"))+.5f));
+        public static float Damage(Expedition r)=>Rules.Hull(r.hull).damage*(1+.15f*N(r,"edge"))*(1+.25f*N(r,"hunger"));
+        public static float Rate(Expedition r)=>Math.Min(12,Rules.Hull(r.hull).rate*(1+.12f*N(r,"spring")+(r.surge>0?.12f*N(r,"surge"):0)));
+        public static float Speed(Expedition r)=>Rules.Hull(r.hull).speed*(1+.08f*N(r,"stride"))/50;
+        public static float Difficulty(Expedition r)=>(1+.20f*r.elapsed/60)*(float)Math.Pow(1.20,(r.room-1)/4);
+        public static float DashCooldown(Expedition r)=>3.8f*Math.Max(.35f,1-.08f*N(r,"cooler"));
+        public static int Price(Expedition r,int basePrice)=>(int)Math.Ceiling(basePrice*Math.Pow(Difficulty(r),.55));
+        static double Next(ref uint state){state=unchecked(state*1664525u+1013904223u);return state/4294967296.0;}
+        public static void Initialize(Expedition r){
+            if(r.combatInitialized)return;
+            r.spawnRng=(uint)r.seed;r.combatRng=(uint)r.seed^0x85ebca6bu;r.lootRng=(uint)r.seed^0x9e3779b9u;r.combatInitialized=true;
+            r.orbitClock=1.5f;r.medicClock=8;r.lanceClock=4.5f;r.rocketClock=5;
+            foreach(var e in r.enemies){if(e.id<=0)e.id=r.nextEnemyId++;if(e.maxHp<=0)e.maxHp=e.hp;}
+        }
+        public static double RandomCombat(Expedition r)=>Next(ref r.combatRng);
+        public static ArtifactDef Artifact(string id)=>Catalog.FirstOrDefault(a=>a.id==id);
+        public static List<string> Choose(Expedition r,int count,bool synergy=true){
+            Initialize(r);var a=Catalog.ToList();var result=new List<string>();
+            while(result.Count<count&&a.Count>0){
+                double pick=Next(ref r.lootRng)*a.Sum(x=>x.weight);int j=0;
+                while(j<a.Count-1&&pick>=a[j].weight){pick-=a[j].weight;j++;}
+                result.Add(a[j].id);a.RemoveAt(j);
+            }
+            if(synergy&&result.Count>=2){
+                var missing=Pairs.SelectMany(p=>N(r,p[0])>0&&N(r,p[1])==0?new[]{p[1]}:N(r,p[1])>0&&N(r,p[0])==0?new[]{p[0]}:Array.Empty<string>()).Distinct().ToList();
+                if(missing.Count>0&&!result.Any(missing.Contains))result[result.Count-1]=missing[(int)(Next(ref r.lootRng)*missing.Count)];
+            }
+            return result;
+        }
+        public static bool Grant(Expedition r,string id){
+            if(Artifact(id)==null)return false;
+            float old=MaxHp(r);var stack=r.artifacts.Find(a=>a.id==id);if(stack==null)r.artifacts.Add(new ArtifactStack{id=id,count=1});else stack.count++;
+            float max=MaxHp(r);r.hp=Math.Min(max,Math.Max(1,r.hp+(id=="core"?max-old:0)));return true;
+        }
+        public static bool TakeReward(Expedition r,string id){
+            if(r.phase!="reward"||!r.offered.Contains(id)||!Grant(r,id))return false;
+            r.offered.Clear();r.bonusActive=false;r.phase="exit";return true;
+        }
+        public static void Clear(Expedition r){
+            r.shards+=r.bonusActive?6:4;r.projectiles.Clear();
+            if(r.room%4==0&&!r.bonusActive)r.hp=Math.Min(MaxHp(r),r.hp+MaxHp(r)*.12f);
+            int count=(r.room==1||r.room%4==0)&&!r.bonusActive?3:2;
+            if((r.room==6||r.room==14)&&!r.bonusActive)count=3;
+            r.offered=Choose(r,count);r.phase="reward";
+        }
+        public static void PrepareSupply(Expedition r){
+            if(r.supplyVisited)return;r.supplyVisited=true;
+            r.supply=Choose(r,2,false).Select(id=>new SupplyOffer{id=id,price=Price(r,12)}).ToList();
+        }
+        public static bool BuySupply(Expedition r,string id){
+            var o=r.supply.Find(s=>s.id==id&&!s.bought);
+            if(o==null||r.shards<o.price||!Grant(r,id))return false;
+            o.bought=true;r.shards-=o.price;return true;
+        }
+        public static bool Repair(Expedition r){
+            int cost=Price(r,8);if(r.repaired||r.shards<cost||r.hp>=MaxHp(r))return false;
+            r.repaired=true;r.shards-=cost;r.hp=Math.Min(MaxHp(r),r.hp+MaxHp(r)*.25f);return true;
+        }
+        public static EncounterDef Plan(int seed,int room,bool bonus=false){
+            if(bonus)return new EncounterDef{id="bonus",name="Подкрепление",first=new[]{"ram","mortar"}.Concat(Enumerable.Repeat("mite",Math.Min(5,2+room/5))).ToArray(),reserve=Array.Empty<string>(),at=3.1f};
+            int boss=-1;
+            if(room==6)boss=10;else if(room==14)boss=11;
+            else if(room%4==0){int slot=(room-1)/4;uint s=(uint)seed;
+                boss=slot==2&&s%5==0?8:slot==3&&s%5==2?9:slot==1&&(s&1)!=0?4:slot==3&&((s>>1)&1)!=0?5:slot==2?new[]{2,6,7}[(int)((s>>2)%3)]:slot;}
+            if(boss>=0)return new EncounterDef{id=boss>=10?"mini424":"boss",name=BossNames[boss],bossIndex=boss,first=new[]{"boss"},reserve=Array.Empty<string>(),at=3.1f};
+            int i=Array.IndexOf(new[]{1,2,5,6,9,10,13,14},room);
+            int v=i==0?0:i==1?1:i>=2?(new[]{2,3,4,0,1,2}[i-2]+(i>=5?(int)((uint)seed%3):0))%5:0;
+            var plans=new[]{
+                new EncounterDef{id="intercept",name="Перехват",first=new[]{"dart","mite","mite"},reserve=new[]{"ram","mite","mite"},at=3.7f},
+                new EncounterDef{id="crossfire",name="Перекрёстный огонь",first=new[]{"dart","mortar","mite"},reserve=new[]{"ram","dart","mite"},at=4},
+                new EncounterDef{id="swarm",name="Рой",first=Enumerable.Repeat("mite",6).ToArray(),reserve=Enumerable.Repeat("mite",4).ToArray(),at=3.8f},
+                new EncounterDef{id="hunt",name="Охота",first=new[]{"ram","mite","mite"},reserve=new[]{"mortar","mite"},at=4.2f},
+                new EncounterDef{id="ambush",name="Засада",first=new[]{"mortar","mite","ram"},reserve=new[]{"ram","dart","mite","mite"},at=3.5f}
+            };
+            var p=plans[v];var first=p.first.Concat(Enumerable.Repeat("mite",Math.Min(2,(room-1)/8))).ToList();var reserve=p.reserve.Concat(Enumerable.Repeat("mite",Math.Min(1,room/12))).ToList();
+            Action<List<string>,string> replace=(a,k)=>{int j=a.LastIndexOf("mite");a[j<0?a.Count-1:j]=k;};
+            if(room>=5){int slot=(room-1)%4;replace(first,slot==0?"sniper":"repair");if(room>=9){replace(reserve,slot==0?"repair":"sniper");replace(room>=13?first:reserve,slot==0?"interceptor":"splitter");}}
+            if(room>=9){var pool=room%4==1?first:reserve;int j=pool.LastIndexOf("mite");if(j<0){pool=pool==first?reserve:first;j=pool.LastIndexOf("mite");}if(j>=0)pool[j]=room%4==1?"engineer":"chameleon";}
+            p.first=first.ToArray();p.reserve=reserve.ToArray();return p;
+        }
+        public static EnemyState Spawn(Expedition r,string kind,float x,float z,int bossIndex=-1,bool mini=false){
+            var d=Enemies[kind];float difficulty=Difficulty(r),hp=d.hp*(float)Math.Pow(difficulty,.95)*(mini?.48f:1);
+            if(r.encounter=="swarm"&&kind=="mite")hp*=.52f;
+            if(r.encounter=="crossfire"&&kind=="dart")hp*=.86f;
+            var e=new EnemyState{id=r.nextEnemyId++,kind=kind,x=x,z=z,hp=hp,maxHp=hp,bossIndex=bossIndex,attack=kind=="boss"?1.5f:.65f+(float)Next(ref r.spawnRng)*.7f};
+            r.enemies.Add(e);return e;
+        }
+        public static void Begin(Expedition r,bool bonus){
+            Initialize(r);r.bonusActive=bonus;r.roomTime=0;r.enemies.Clear();r.projectiles.Clear();r.invulnerability=.6f;r.focusId=0;r.focusHits=0;
+            var p=Plan(r.seed,r.room,bonus);r.encounter=p.id;r.reserve=p.reserve.ToList();r.reserveAt=p.at;r.phase="combat";
+            for(int i=0;i<p.first.Length;i++){string kind=p.first[i];float x=(i%3-1)*2.1f,z=3.2f-(i/3)*1.65f;
+                if(kind=="boss"){x=0;z=2.68f;}
+                var e=Spawn(r,kind,x,z,p.bossIndex,p.id=="mini424");if(kind!="boss")e.attack+=i*.22f;
+            }
+        }
+        public static float Distance(float x,float z,float a,float b){float dx=x-a,dz=z-b;return (float)Math.Sqrt(dx*dx+dz*dz);}
+        public static IEnumerable<EnemyState> Targets(Expedition r,float x,float z,float radius,int limit,EnemyState exclude=null)=>
+            r.enemies.Where(e=>e!=exclude&&e.hp>0&&Distance(x,z,e.x,e.z)<=radius&&!(e.kind=="chameleon"&&e.wind<=0&&Distance(r.x,r.z,e.x,e.z)>1.1f)).OrderBy(e=>Distance(x,z,e.x,e.z)).ThenBy(e=>e.id).Take(limit).ToArray();
+        public static bool Arrivals(Expedition r){
+            if(r.reserve.Count==0||r.roomTime<r.reserveAt&&r.enemies.Count>0)return false;
+            var points=new[]{(-3.1f,3.8f),(3.1f,3.8f),(-3.1f,-3.8f),(3.1f,-3.8f),(0f,4.5f),(0f,-4.5f)};
+            var sorted=points.OrderByDescending(p=>Distance(r.x,r.z,p.Item1,p.Item2)).ToArray();
+            for(int i=0;i<r.reserve.Count;i++){var p=sorted[i%sorted.Length];Spawn(r,r.reserve[i],p.Item1,p.Item2);}
+            r.reserve.Clear();return true;
+        }
+        public delegate void Effect(float x,float z,float tx,float tz,string kind);
+        // Bounded proc traversal: no unbounded self-recursive explosions.
+        public static void Hit(Expedition r,EnemyState e,float amount,string source,Effect fx=null,int depth=0,int mask=0,int chain=0){
+            if(e==null||e.hp<=0||amount<=0||depth>4)return;
+            float baseDamage=Damage(r);
+            if(source=="shot"&&N(r,"fracture")>0&&e.kind!="boss"&&e.hp-amount<=e.maxHp*Math.Min(.20f,.08f+.04f*(N(r,"fracture")-1)))amount=Math.Max(amount,e.hp);
+            e.hp-=amount;
+            if(e.hp<=0){
+                r.kills++;r.surge=3;var d=Enemies[e.kind];
+                float factor=e.bossIndex>=10?.72f:r.encounter=="swarm"&&e.kind=="mite"?.65f:1;
+                r.shards+=(int)Math.Floor(d.shards*Math.Pow(Difficulty(r),.55)*factor);
+                r.hp=Math.Min(MaxHp(r),r.hp+Math.Min(1.5f*N(r,"patch"),.04f*MaxHp(r))*(Pair(r,"shell","patch")&&r.hp<MaxHp(r)*.5f?1.5f:1));
+                fx?.Invoke(e.x,e.z,e.x,e.z,"kill");
+                if(e.kind=="splitter")for(int side=-1;side<=1;side+=2){var child=Spawn(r,"mite",Math.Max(-3.3f,Math.Min(3.3f,e.x+side*.44f)),e.z);child.hp*=.48f;child.maxHp=child.hp;}
+                if(N(r,"blast")>0&&((mask&2)==0||Pair(r,"blast","surge")&&source=="blast"&&chain<3)){
+                    foreach(var o in Targets(r,e.x,e.z,1.56f,12,e)){fx?.Invoke(e.x,e.z,o.x,o.z,"blast");Hit(r,o,.65f*baseDamage*N(r,"blast")*(float)Math.Pow(.65,chain),"blast",fx,depth+1,mask|2,chain+1);}
+                }
+                if(N(r,"relay")>0&&depth==0){var from=e;for(int i=0;i<3;i++){var o=Targets(r,from.x,from.z,1.36f,1,from).FirstOrDefault();if(o==null)break;fx?.Invoke(from.x,from.z,o.x,o.z,"spark");Hit(r,o,.9f*baseDamage*N(r,"relay")*(float)Math.Pow(.75,i),"relay",fx,depth+1,31);if(o.hp>0)break;from=o;}}
+            }
+            if(depth!=0)return;
+            if(e.hp>0&&N(r,"needle")>0&&RandomCombat(r)<1-Math.Pow(.8,N(r,"needle")))Hit(r,e,.35f*baseDamage*N(r,"needle"),"needle",fx,1,8);
+            if(e.hp>0&&N(r,"frost")>0&&RandomCombat(r)<1-Math.Pow(.8,N(r,"frost")))e.slow=2;
+            if(N(r,"storm")>0&&RandomCombat(r)<1-Math.Pow(.92,N(r,"storm")))foreach(var o in Targets(r,e.x,e.z,3.2f,5,e)){fx?.Invoke(e.x,e.z,o.x,o.z,"storm");Hit(r,o,.6f*baseDamage*N(r,"storm"),"storm",fx,1,16);}
+            if(N(r,"spark")>0&&RandomCombat(r)<1-Math.Pow(.82,N(r,"spark")))foreach(var o in Targets(r,e.x,e.z,2.2f,2,e)){fx?.Invoke(e.x,e.z,o.x,o.z,"spark");Hit(r,o,.45f*baseDamage*(Pair(r,"spark","frost")&&o.slow>0?1.8f:1),"spark",fx,1,1);}
+            if(N(r,"bounce")>0&&RandomCombat(r)<1-Math.Pow(.75,N(r,"bounce")))foreach(var o in Targets(r,e.x,e.z,2.9f,1,e)){fx?.Invoke(e.x,e.z,o.x,o.z,"bounce");Hit(r,o,.75f*baseDamage,"bounce",fx,1,4);}
+        }
+        public static void Hurt(Expedition r,float amount,Effect fx=null){
+            if(r.invulnerability>0||r.hp<=0)return;
+            r.hp=Math.Max(0,r.hp-amount*100/(100+8*N(r,"shell")));r.invulnerability=.38f;
+            if(r.hp>0&&r.hp<=MaxHp(r)*.4f&&N(r,"inverter")>0&&r.inverterClock<=0){
+                var targets=Targets(r,r.x,r.z,1.4f,5).ToArray();if(targets.Length>0){r.inverterClock=12;foreach(var e in targets){fx?.Invoke(r.x,r.z,e.x,e.z,"storm");Hit(r,e,Damage(r)*N(r,"inverter"),"inverter",fx,1,31);}}
+            }
+        }
+    }
+}
