@@ -53,10 +53,16 @@ namespace Overstack {
             RenderSettings.ambientLight=new Color(.43f,.47f,.44f);
             metal=Mat(new Color(.35f,.43f,.40f));trim=Mat(new Color(.67f,.66f,.49f));glass=Mat(new Color(.18f,.42f,.47f));red=Mat(new Color(.65f,.29f,.19f));floor=Mat(new Color(.16f,.20f,.19f));
             audioSource=gameObject.AddComponent<AudioSource>();audioSource.playOnAwake=false;
-            fxMaterial=new Material(Shader.Find("Sprites/Default"));bulletMaterial=Mat(new Color(.96f,.45f,.22f));
+            fxMaterial=RuntimeMaterial("Effects","Sprites/Default",Color.white);bulletMaterial=Mat(new Color(.96f,.45f,.22f));
             BuildArena();if(profile!=null){viewHull=Math.Max(0,Array.FindIndex(Rules.Hulls,h=>h.id==profile.hull));viewWeapon=Math.Max(0,Array.IndexOf(Rules.Weapons,profile.weapon));}
         }
-        Material Mat(Color c){var shader=Shader.Find("Standard");if(shader==null)shader=Shader.Find("Unlit/Color");var m=new Material(shader);m.color=c;return m;}
+        Material RuntimeMaterial(string key,string shaderName,Color c){
+            var template=Resources.Load<Material>("BuildSupport/"+key);
+            var shader=template?template.shader:Shader.Find(shaderName);if(!shader)shader=Shader.Find("Unlit/Color");
+            if(!shader)throw new InvalidOperationException("Required runtime shader is unavailable: "+shaderName);
+            var m=template?new Material(template):new Material(shader);m.color=c;return m;
+        }
+        Material Mat(Color c)=>RuntimeMaterial("Surface","Standard",c);
         Transform Box(string name,Transform parent,Vector3 position,Vector3 scale,Material material){
             var go=GameObject.CreatePrimitive(PrimitiveType.Cube);go.name=name;go.transform.SetParent(parent,false);go.transform.localPosition=position;go.transform.localScale=scale;go.GetComponent<Renderer>().sharedMaterial=material;var col=go.GetComponent<Collider>();if(col)Destroy(col);return go.transform;
         }
