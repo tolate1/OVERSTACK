@@ -1,0 +1,148 @@
+using System;
+using System.Linq;
+
+namespace Overstack {
+    // Native simulation. Distances are original pixels / 50. Attack patterns
+    // are a first-pass native translation, not exact animation/boss parity.
+    public static class CombatSimulation {
+        static float Dist(Expedition r,EnemyState e)=>CombatRules.Distance(r.x,r.z,e.x,e.z);
+        static int N(Expedition r,string id)=>r.Stacks(id);
+        static float Clamp(float x,float min,float max)=>Math.Max(min,Math.Min(max,x));
+        static EnemyState Target(Expedition r,float radius)=>CombatRules.Targets(r,r.x,r.z,radius,1).FirstOrDefault();
+        static void Beam(CombatRules.Effect fx,float x,float z,EnemyState e,string kind)=>fx?.Invoke(x,z,e.x,e.z,kind);
+        static void Fire(Expedition r,EnemyState e,float angle,float speed,float damage,float radius=.13f){
+            if(r.projectiles.Count>=100)return;
+            r.projectiles.Add(new ProjectileState{x=e.x,z=e.z,vx=(float)Math.Cos(angle)*speed,vz=(float)Math.Sin(angle)*speed,damage=damage,life=3.5f,radius=radius});
+        }
+        static void Attack(Expedition r,EnemyState e,CombatRules.Effect fx){
+            var d=CombatRules.Enemies[e.kind];float damage=d.damage*(float)Math.Pow(CombatRules.Difficulty(r),.65)*(e.bossIndex>=10?.69f:1);
+            float dx=e.aimX-e.x,dz=e.aimZ-e.z,angle=(float)Math.Atan2(dz,dx),length=Math.Max(.001f,CombatRules.Distance(e.x,e.z,e.aimX,e.aimZ));
+            if(e.kind=="mite"||e.kind=="interceptor"||e.kind=="chameleon"){
+                if(Dist(r,e)<.72f)CombatRules.Hurt(r,damage,fx);
+            }else if(e.kind=="ram"){
+                float endX=Clamp(e.x+dx/length*2.35f,-3.3f,3.3f),endZ=Clamp(e.z+dz/length*2.35f,-4.8f,4.8f);
+                float lx=endX-e.x,lz=endZ-e.z,den=Math.Max(.0001f,lx*lx+lz*lz),t=Clamp(((r.x-e.x)*lx+(r.z-e.z)*lz)/den,0,1);
+                if(CombatRules.Distance(r.x,r.z,e.x+lx*t,e.z+lz*t)<.44f)CombatRules.Hurt(r,damage,fx);
+                fx?.Invoke(e.x,e.z,endX,endZ,"ram");e.x=endX;e.z=endZ;
+            }else if(e.kind=="mortar"){
+                fx?.Invoke(e.aimX,e.aimZ,e.aimX,e.aimZ,"mortar");
+                if(CombatRules.Distance(r.x,r.z,e.aimX,e.aimZ)<.82f)CombatRules.Hurt(r,damage,fx);
+            }else if(e.kind=="sniper"||e.kind=="turret"){
+                float px=r.x-e.x,pz=r.z-e.z;
+                if((px*dx+pz*dz)/length>0&&Math.Abs(px*dz-pz*dx)/length<.25f)CombatRules.Hurt(r,damage,fx);
+                fx?.Invoke(e.x,e.z,e.x+dx/length*9,e.z+dz/length*9,"enemy");
+            }else if(e.kind=="repair"){
+                var target=r.enemies.Where(o=>o!=e&&o.hp>0&&o.hp<o.maxHp&&CombatRules.Distance(e.x,e.z,o.x,o.z)<2.6f).OrderBy(o=>o.hp/o.maxHp).FirstOrDefault();
+                if(target!=null&&e.charges>0){target.hp=Math.Min(target.maxHp,target.hp+target.maxHp*.18f);e.charges--;Beam(fx,e.x,e.z,target,"heal");}
+                else Fire(r,e,angle,3.6f,damage);
+            }else if(e.kind=="engineer"&&e.charges>1&&r.enemies.Count(o=>o.kind=="turret"&&o.hp>0)<4){
+                e.charges--;CombatRules.Spawn(r,"turret",Clamp(e.x+.55f,-3.3f,3.3f),e.z);
+            }else Fire(r,e,angle,3.6f,damage);
+        }
+        static void EnemyTick(Expedition r,EnemyState e,float dt,CombatRules.Effect fx){
+            if(e.hp<=0)return;if(e.kind=="boss"){BossTactics.Tick(r,e,dt,fx);return;}var def=CombatRules.Enemies[e.kind];
+            e.slow=Math.Max(0,e.slow-dt);
+            if(e.wind>0){e.wind-=dt;if(e.wind<=0){e.wind=0;Attack(r,e,fx);e.attack=e.kind=="boss"?1.5f:e.kind=="sniper"?2.4f:e.kind=="mortar"?2.1f:e.kind=="ram"?1.65f:1.15f;}return;}
+            float dist=Dist(r,e),dx=r.x-e.x,dz=r.z-e.z;
+            float range=e.kind=="mite"?.54f:e.kind=="ram"?1.9f:e.kind=="interceptor"?.66f:e.kind=="chameleon"?.9f:e.kind=="boss"?2.45f:e.kind=="mortar"||e.kind=="sniper"?3.6f:2.5f;
+            float speed=def.speed/50f*(e.kind=="mite"?1.55f:e.kind=="ram"?1.18f:e.kind=="dart"?1.12f:1)*Math.Min(1.35f,(float)Math.Pow(CombatRules.Difficulty(r),.15))*(e.slow>0?.6f:1);
+            if(dist>range&&dist>.001f){e.x=Clamp(e.x+dx/dist*speed*dt,-3.3f,3.3f);e.z=Clamp(e.z+dz/dist*speed*dt,-4.8f,4.8f);}
+            else if(dist<range*.60f&&e.kind!="ram"&&e.kind!="mite"&&e.kind!="interceptor"&&e.kind!="chameleon"&&dist>.001f){e.x=Clamp(e.x-dx/dist*speed*.45f*dt,-3.3f,3.3f);e.z=Clamp(e.z-dz/dist*speed*.45f*dt,-4.8f,4.8f);}
+            e.attack-=dt;
+            if(e.attack<=0&&dist<=range+.22f){e.aimX=r.x;e.aimZ=r.z;e.wind=e.kind=="boss"?.85f:e.kind=="mortar"?.78f:e.kind=="sniper"?.65f:e.kind=="ram"?.48f:.28f;}
+        }
+        static float Closest(float x,float z,ProjectileState p,float window){
+            float vv=p.vx*p.vx+p.vz*p.vz,t=vv<=.0001f?0:Clamp(((x-p.x)*p.vx+(z-p.z)*p.vz)/vv,0,Math.Min(window,p.life));
+            return CombatRules.Distance(x,z,p.x+p.vx*t,p.z+p.vz*t);
+        }
+        static bool Precise(Expedition r,float ox,float oz){
+            if(r.invulnerability>0||CombatRules.Distance(ox,oz,r.x,r.z)<.7f)return false;
+            if(r.projectiles.Any(p=>p.life>0&&Closest(ox,oz,p,.2f)<.28f+p.radius&&Closest(r.x,r.z,p,.4f)>.38f+p.radius))return true;
+            if(r.enemies.Any(e=>e.hp>0&&e.kind=="boss"&&e.wind>0&&e.wind<=.30f&&e.attackPattern!="volley"&&BossTactics.Zones(r,e).Any(zone=>zone.Hits(ox,oz,.16f))&&!BossTactics.Zones(r,e).Any(zone=>zone.Hits(r.x,r.z,.26f))))return true;
+            return r.enemies.Any(e=>e.hp>0&&e.wind>0&&e.wind<=.30f&&e.kind=="mortar"&&CombatRules.Distance(ox,oz,e.aimX,e.aimZ)<.98f&&CombatRules.Distance(r.x,r.z,e.aimX,e.aimZ)>1.08f);
+        }
+        public static void Dash(Expedition r,CombatRules.Effect fx){
+            if(r.dashClock>0||r.hp<=0)return;
+            float ox=r.x,oz=r.z;r.x=Clamp(r.x+r.facingX*1.76f,-3.35f,3.35f);r.z=Clamp(r.z+r.facingZ*1.76f,-4.85f,4.85f);
+            bool precise=Precise(r,ox,oz);
+            r.dashClock=CombatRules.DashCooldown(r)*(precise&&r.hull=="vector"?.6f:1);r.invulnerability=.40f;fx?.Invoke(ox,oz,r.x,r.z,"dash");
+            if(precise){r.counterClock=1.6f;r.shotClock=Math.Min(r.shotClock,.08f);if(N(r,"damper")>0)r.damperArmed=true;}
+            if(CombatRules.Distance(ox,oz,r.x,r.z)>=.4f){
+                if(N(r,"mine")>0){r.mines.Add(new MineState{x=ox,z=oz});if(r.mines.Count>3)r.mines.RemoveAt(0);}
+                if(N(r,"outpost")>0&&r.outpostClock<=0){r.outpost=new OutpostState{x=ox,z=oz};r.outpostClock=8;}
+            }
+            if(CombatRules.Pair(r,"orbit","stride")&&Target(r,2)!=null)r.orbitClock=0;
+            bool boosted=precise&&CombatRules.Pair(r,"pulse","cooler");
+            if(N(r,"pulse")>0)foreach(var e in CombatRules.Targets(r,r.x,r.z,boosted?2.3f:1.7f,30)){Beam(fx,r.x,r.z,e,"pulse");CombatRules.Hit(r,e,.8f*CombatRules.Damage(r)*N(r,"pulse")*(boosted?1.5f:1),"pulse",fx,1);}
+        }
+        public static (float x,float z) EscortPosition(Expedition r){
+            double angle=r.elapsed*1.65+Math.PI;return (Clamp(r.x+(float)Math.Cos(angle)*.86f,-3.35f,3.35f),Clamp(r.z-(float)Math.Sin(angle)*.86f,-4.85f,4.85f));
+        }
+        public static void Tick(Expedition r,float dt,CombatRules.Effect fx){
+            CombatRules.Initialize(r);
+            r.elapsed+=dt;r.roomTime+=dt;r.invulnerability=Math.Max(0,r.invulnerability-dt);r.surge=Math.Max(0,r.surge-dt);r.shotClock-=dt;r.weaponClock-=dt;
+            r.orbitClock-=dt;r.medicClock-=dt;r.lanceClock-=dt;r.rocketClock-=dt;r.reflectClock-=dt;r.inverterClock-=dt;r.escortClock-=dt;r.outpostClock-=dt;r.counterClock=Math.Max(0,r.counterClock-dt);
+            float damage=CombatRules.Damage(r);var target=Target(r,3.44f);
+            if(target!=null&&r.shotClock<=0){
+                bool critical=CombatRules.RandomCombat(r)<Math.Min(1,.05+.07*N(r,"lens"));float amount=damage*(critical?2:1)*(r.counterClock>0?1.75f:1)*(r.hull=="frontier"&&Dist(r,target)>=2.4f?1.4f:1);r.counterClock=0;
+                if(N(r,"focus")>0){if(r.focusId!=target.id){r.focusId=target.id;r.focusHits=0;}if(++r.focusHits>=3){r.focusHits=0;amount*=1+.6f*N(r,"focus");if(CombatRules.Pair(r,"focus","spark")){var o=CombatRules.Targets(r,target.x,target.z,2.2f,1,target).FirstOrDefault();if(o!=null){Beam(fx,target.x,target.z,o,"spark");CombatRules.Hit(r,o,.45f*damage,"spark",fx,1);}}}}
+                Beam(fx,r.x,r.z,target,critical?"crit":"shot");CombatRules.Hit(r,target,amount,"shot",fx);
+                r.shotClock=1/CombatRules.Rate(r);
+            }
+            var gunTarget=Target(r,4.6f);
+            if(gunTarget!=null&&r.weapon!="pulse"&&r.weaponClock<=0){
+                if(r.weapon=="rail"){
+                    Beam(fx,r.x,r.z,gunTarget,"rail");CombatRules.Hit(r,gunTarget,damage*4,"weapon",fx);
+                    float dx=gunTarget.x-r.x,dz=gunTarget.z-r.z,l=Math.Max(.001f,Dist(r,gunTarget));
+                    foreach(var e in r.enemies.Where(e=>e!=gunTarget&&e.hp>0).ToArray()){float x=e.x-r.x,z=e.z-r.z;if((x*dx+z*dz)/l>0&&Math.Abs(x*dz-z*dx)/l<.36f)CombatRules.Hit(r,e,damage*2,"weapon",fx,1);}
+                }else{float x=r.x,z=r.z;foreach(var e in CombatRules.Targets(r,r.x,r.z,4.6f,3)){Beam(fx,x,z,e,"tesla");CombatRules.Hit(r,e,damage*1.5f,"weapon",fx);x=e.x;z=e.z;}}
+                r.weaponClock=r.weapon=="tesla"?6:5;
+            }
+            var orb=Target(r,2);if(N(r,"orbit")>0&&orb!=null&&r.orbitClock<=0){Beam(fx,r.x,r.z,orb,"orbit");CombatRules.Hit(r,orb,.55f*damage*N(r,"orbit"),"orbit",fx,1);r.orbitClock=1.5f;}
+            if(N(r,"medic")>0&&r.medicClock<=0&&r.hp<CombatRules.MaxHp(r)){r.hp=Math.Min(CombatRules.MaxHp(r),r.hp+CombatRules.MaxHp(r)*.03f*N(r,"medic"));r.medicClock=8;fx?.Invoke(r.x,r.z,r.x,r.z,"heal");}
+            var lance=Target(r,4.4f);
+            if(N(r,"lance")>0&&lance!=null&&r.lanceClock<=0){
+                float dx=lance.x-r.x,dz=lance.z-r.z,l=Math.Max(.001f,Dist(r,lance));
+                fx?.Invoke(r.x,r.z,r.x+dx/l*4.4f,r.z+dz/l*4.4f,"rail");
+                foreach(var e in r.enemies.Where(e=>e.hp>0).Where(e=>{float x=e.x-r.x,z=e.z-r.z,t=(x*dx+z*dz)/l;return t>0&&t<4.4f&&Math.Abs(x*dz-z*dx)/l<.35f;}).OrderBy(e=>Dist(r,e)).Take(3).ToArray())CombatRules.Hit(r,e,damage*1.4f*N(r,"lance"),"lance",fx,1);
+                r.lanceClock=4.5f;
+            }
+            var rocket=Target(r,3.44f);if(N(r,"rocket")>0&&rocket!=null&&r.rocketClock<=0){
+                fx?.Invoke(r.x,r.z,rocket.x,rocket.z,"rocket");foreach(var e in CombatRules.Targets(r,rocket.x,rocket.z,.98f,30))CombatRules.Hit(r,e,1.1f*damage*N(r,"rocket"),"rocket",fx,1);r.rocketClock=5;
+            }
+            foreach(var m in r.mines.ToArray()){
+                m.arm-=dt;m.life-=dt;if(m.life<=0){r.mines.Remove(m);continue;}
+                if(m.arm>0||!r.enemies.Any(e=>e.hp>0&&CombatRules.Distance(m.x,m.z,e.x,e.z)<=.54f))continue;
+                r.mines.Remove(m);fx?.Invoke(m.x,m.z,m.x,m.z,"mine");
+                foreach(var e in CombatRules.Targets(r,m.x,m.z,1.12f,12)){CombatRules.Hit(r,e,1.2f*damage*N(r,"mine"),"mine",fx,1);if(e.hp>0&&CombatRules.Pair(r,"mine","frost"))e.slow=Math.Max(e.slow,2);}
+            }
+            if(r.outpost!=null){
+                var u=r.outpost;u.life-=dt;u.shot-=dt;
+                if(u.life<=0)r.outpost=null;
+                else if(u.shot<=0){var e=CombatRules.Targets(r,u.x,u.z,2.8f,1).FirstOrDefault();if(e!=null){Beam(fx,u.x,u.z,e,"outpost");CombatRules.Hit(r,e,.6f*damage*N(r,"outpost"),"outpost",fx,1);u.shot=CombatRules.Pair(r,"outpost","spring")?.8f:1.1f;}}
+            }
+            if(N(r,"escort")>0&&r.escortClock<=0){
+                var p=EscortPosition(r);var e=CombatRules.Targets(r,p.x,p.z,2.4f,1).FirstOrDefault();
+                if(e!=null){Beam(fx,p.x,p.z,e,"escort");CombatRules.Hit(r,e,.75f*damage*N(r,"escort"),"escort",fx,1);r.escortClock=CombatRules.Pair(r,"escort","orbit")?1.2f:1.8f;}
+            }
+            foreach(var e in r.enemies.ToArray())EnemyTick(r,e,dt,fx);
+            // Separate actors without frame-dependent overlap or clipping.
+            for(int i=0;i<r.enemies.Count;i++)for(int j=i+1;j<r.enemies.Count;j++){
+                var a=r.enemies[i];var b=r.enemies[j];if(a.hp<=0||b.hp<=0||a.kind=="boss"||b.kind=="boss"||a.kind=="turret"||b.kind=="turret")continue;
+                float dx=b.x-a.x,dz=b.z-a.z,l=CombatRules.Distance(a.x,a.z,b.x,b.z),gap=(CombatRules.Enemies[a.kind].radius+CombatRules.Enemies[b.kind].radius+3)/50;
+                if(l>.001f&&l<gap){float push=Math.Min((gap-l)*.5f,.7f*dt);a.x=Clamp(a.x-dx/l*push,-3.3f,3.3f);a.z=Clamp(a.z-dz/l*push,-4.8f,4.8f);b.x=Clamp(b.x+dx/l*push,-3.3f,3.3f);b.z=Clamp(b.z+dz/l*push,-4.8f,4.8f);}
+            }
+            foreach(var p in r.projectiles){
+                float oldX=p.x,oldZ=p.z;p.x+=p.vx*dt;p.z+=p.vz*dt;p.life-=dt;
+                float dx=p.x-oldX,dz=p.z-oldZ,den=Math.Max(.00001f,dx*dx+dz*dz),t=Clamp(((r.x-oldX)*dx+(r.z-oldZ)*dz)/den,0,1);
+                if(CombatRules.Distance(r.x,r.z,oldX+t*dx,oldZ+t*dz)<.28f+p.radius){
+                    p.life=0;
+                    if(r.invulnerability<=0&&N(r,"reflect")>0&&r.reflectClock<=0){r.reflectClock=Math.Max(3,(8-1.25f*(N(r,"reflect")-1))*(N(r,"shell")>0?.75f:1));var e=Target(r,3.44f);if(e!=null){Beam(fx,r.x,r.z,e,"reflect");CombatRules.Hit(r,e,.8f*damage,"reflect",fx,1);}}
+                    else CombatRules.Hurt(r,p.damage,fx);
+                }
+            }
+            r.projectiles.RemoveAll(p=>p.life<=0||Math.Abs(p.x)>3.8f||Math.Abs(p.z)>5.5f);r.enemies.RemoveAll(e=>e.hp<=0);
+            if(r.hp>0&&r.phase=="combat")CombatRules.Arrivals(r);
+        }
+    }
+}

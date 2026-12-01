@@ -1,0 +1,54 @@
+name: OVERSTACK Unity source package
+on:
+  push:
+    branches: ['unity/**']
+  pull_request:
+    paths: ['UnityProject/**', '.github/workflows/unity-source.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source-package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Compile C# domain and verify original 6000-crate distribution
+        run: dotnet run --project UnityProject/Tools/DomainCheck/DomainCheck.csproj --configuration Release
+      - name: Export authored native models and original sound library
+        run: python UnityProject/Tools/export_models.py
+      - name: Validate source package (not an Editor build)
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path('UnityProject/Assets/Resources/Models')
+          report=json.loads((p/'export-report.json').read_text())
+          assert len(report['triangles'])==56
+          assert all(n>0 for n in report['triangles'].values())
+          assert len(report['hardpoints'])==5
+          assert all('boss_'+str(i) in report['triangles'] for i in range(12))
+          assert all('deck_'+i in report['triangles'] for i in ('transit','thermal','bio','signal','cryo'))
+          assert len(list(p.glob('*.obj')))==56
+          assert len(list(p.glob('*.mtl')))==56
+          assert len(list(Path('UnityProject/Assets/Resources/Audio').glob('*.wav')))==14
+          icons=Path('UnityProject/Assets/Resources/Icons')
+          assert len(list(icons.glob('*.png')))==11
+          assert all(p.stat().st_size>100 for p in icons.glob('*.png'))
+          print(report)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OVERSTACK-Unity-project
+          path: |
+            UnityProject/
+            !UnityProject/Tools/DomainCheck/bin/**
+            !UnityProject/Tools/DomainCheck/obj/**
+          if-no-files-found: error
+          retention-days: 30
