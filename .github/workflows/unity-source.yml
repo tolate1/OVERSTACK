@@ -30,10 +30,13 @@ jobs:
           from pathlib import Path
           p=Path('UnityProject/Assets/Resources/Models')
           report=json.loads((p/'export-report.json').read_text())
-          assert len(report['triangles'])==22
+          assert len(report['triangles'])==56
           assert all(n>0 for n in report['triangles'].values())
-          assert len(list(p.glob('*.obj')))==22
-          assert len(list(p.glob('*.mtl')))==22
+          assert len(report['hardpoints'])==5
+          assert all('boss_'+str(i) in report['triangles'] for i in range(12))
+          assert all('deck_'+i in report['triangles'] for i in ('transit','thermal','bio','signal','cryo'))
+          assert len(list(p.glob('*.obj')))==56
+          assert len(list(p.glob('*.mtl')))==56
           assert len(list(Path('UnityProject/Assets/Resources/Audio').glob('*.wav')))==14
           print(report)
           PY
