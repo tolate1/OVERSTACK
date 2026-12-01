@@ -459,7 +459,7 @@ namespace Overstack {
             scroll=GUILayout.BeginScrollView(scroll);
             if(crate){if(GUILayout.Button("Раскрыть всё"))Reveal(true);Grid(R.crate.hold,"crate",true);}
             Grid(R.cargo,"cargo",false);GUILayout.EndScrollView();
-            if(Event.current.type!=EventType.Layout)inventoryClip=ScreenRect(GUILayoutUtility.GetLastRect());
+            if(Event.current.type==EventType.Repaint)inventoryClip=ScreenRect(GUILayoutUtility.GetLastRect());
             CargoPointer();
             if(selectedId!=null){var h=selectedHold=="crate"?R.crate.hold:R.cargo;var p=h.items.Find(i=>i.id==selectedId);if(p!=null){GUILayout.Label(p.name+" · "+p.w+"×"+p.h+" · "+p.value+" кр.");GUILayout.BeginHorizontal();if(GUILayout.Button("Повернуть"))Move(selectedHold,p.x,p.y,true);if(crate&&GUILayout.Button("Перенести"))Move(selectedHold=="crate"?"cargo":"crate");GUILayout.EndHorizontal();}}
             if(crate&&GUILayout.Button("Взять всё доступное",GUILayout.Height(40)))Commit(()=>{foreach(var p in R.crate.hold.items.Where(i=>R.crate.revealed.Contains(i.id)).OrderByDescending(i=>i.value/(float)(i.w*i.h)).ToArray())Hold.Transfer(R.crate.hold,R.cargo,p.id);});
