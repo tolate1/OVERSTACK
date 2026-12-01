@@ -10,6 +10,12 @@ namespace Overstack {
         bool smoke,dirty=true;
         string screen="home",message="",selectedId,selectedHold;
         readonly HashSet<string> selection=new();
+        readonly HashSet<string> newReveal=new();
+        CargoGrid dragGrid;
+        internal bool GridDragRotated=>GodotObject.IsInstanceValid(dragGrid)&&dragGrid.DragRotated;
+        internal void BeginGridDrag(CargoGrid grid){dragGrid=grid;}
+        internal bool NewlyRevealed(string id)=>newReveal.Remove(id);
+        internal void TapEmpty(string location,int x,int y){if(selectedId!=null&&selectedHold!=null&&CanMove(selectedHold,selectedId,location,x,y,false))Move(selectedHold,selectedId,location,x,y);}
         Node3D world,ship,crateBody,lid,merchant,deck,showroom,preview,relay,transfer;
         SubViewport viewport; SubViewportContainer view;
         Camera3D cam; Control root,page;
@@ -176,7 +182,8 @@ namespace Overstack {
         }
         void Reveal(bool all){
             var unknown=R.crate.hold.items.Where(p=>!R.crate.revealed.Contains(p.id)).ToArray();if(unknown.Length==0)return;
-            if(Commit(()=>R.crate.revealed.AddRange((all?unknown:unknown.Take(1)).Select(p=>p.id)))){revealClock=.21f+unknown[0].rarity*.11f;Cue("loot-reveal");}
+            var next=(all?unknown:unknown.Take(1)).Select(p=>p.id).ToArray();
+            if(Commit(()=>R.crate.revealed.AddRange(next))){foreach(var id in next)newReveal.Add(id);revealClock=.21f+unknown[0].rarity*.11f;Cue("loot-reveal");}
         }
         internal Hold HoldAt(string name)=>name=="crate"?R.crate.hold:R.cargo;
         internal bool Known(string name,Item p)=>name!="crate"||R.crate.revealed.Contains(p.id);
@@ -224,6 +231,7 @@ namespace Overstack {
             preview=Ship(showroom,Rules.Hulls[viewHull].id,Rules.Weapons[viewGun]);preview.Position=P(0,1.3f,.25f);preview.Scale=Vector3.One*2.7f;Switch("hangar");
         }
         public override void _Input(InputEvent e){
+            if((screen=="cargo"||screen=="cargoOnly")&&GetViewport().GuiIsDragging()&&e is InputEventKey key&&key.Pressed&&!key.Echo&&key.Keycode==Key.R){if(GodotObject.IsInstanceValid(dragGrid))dragGrid.RotateGhost();GetViewport().SetInputAsHandled();return;}
             if(screen!="world")return;
             if(e is InputEventScreenTouch t){if(t.Pressed&&touch<0&&t.Position.Y>112&&t.Position.Y<657){touch=t.Index;touchStart=touchNow=t.Position;}else if(!t.Pressed&&t.Index==touch)touch=-1;}
             if(e is InputEventScreenDrag d&&d.Index==touch)touchNow=d.Position;
@@ -253,6 +261,7 @@ namespace Overstack {
             if(screen=="opening"){opening+=(float)delta;SetCamera();SyncArt((float)delta);if(opening>=.72f)Switch("cargo");}
             if(screen=="cargo"&&!GetViewport().GuiIsDragging()&&!smoke){revealClock-=(float)delta;if(revealClock<=0){revealClock=.25f;Reveal(false);}SyncArt((float)delta);}
             if(screen=="hangar"&&GodotObject.IsInstanceValid(preview)){angle+=(float)delta*.25f;preview.Rotation=new Vector3(0,angle,0);}
+            if(!GetViewport().GuiIsDragging())dragGrid=null;
             if(dirty&&!GetViewport().GuiIsDragging()){dirty=false;BuildPage();}
             if(screen=="world"&&status!=null){UpdateHUD();WorldFeedback();}
             if(screen=="receipt"&&GodotObject.IsInstanceValid(receiptTotal)){receiptAt+=(float)delta;float t=Mathf.Clamp(receiptAt/.65f,0,1);receiptTotal.Text="+"+Mathf.RoundToInt((R.trade.amount+R.trade.bonus)*Mathf.SmoothStep(0,1,t))+" кр.";}
@@ -306,12 +315,14 @@ namespace Overstack {
                 case "opening":Text(page,"ВСКРЫТИЕ КОНТЕЙНЕРА",20,735,440,45,20);break;
                 case "cargo":case "cargoOnly":
                     bool both=screen=="cargo";Header(both?"Контейнер":"Грузовой отсек","Груз "+R.cargo.Value+" кр.",()=>Switch(both?"world":"pause"));
-                    if(both){Text(page,"КОНТЕЙНЕР",20,96,270,28,15,Muted);Btn(page,"Раскрыть всё",314,92,150,40,()=>Reveal(true));Grid("crate",140,50);}
+                    if(both){int hidden=R.crate.hold.items.Count(p=>!Known("crate",p));Text(page,hidden>0?"СКАНИРОВАНИЕ · "+hidden:"КОНТЕЙНЕР · "+R.crate.hold.items.Count,20,96,285,32,15,Muted);Btn(page,"Раскрыть всё",314,92,150,40,()=>Reveal(true),false,hidden>0);Grid("crate",140,50);}
                     Text(page,"ТРЮМ · "+R.cargo.Cells+"/30",20,both?350:100,440,28,15,Muted);Grid("cargo",both?386:140,54);
                     var item=selectedHold==null?null:HoldAt(selectedHold).items.Find(p=>p.id==selectedId);
-                    Text(page,item==null?"Выбери или перетащи предмет":item.name+" · "+item.value+" кр.",20,both?660:435,440,40,19,Gold);
+                    Text(page,item==null?"Выбери или перетащи предмет":item.name+" · "+item.w+"×"+item.h+" · "+item.value+" кр.",20,both?660:435,440,40,19,Gold);
+                    if(!both)Text(page,"Выбери предмет, затем свободные ячейки. R — поворот при перетаскивании.",20,490,440,60,16,Muted);
                     Btn(page,"Повернуть",16,716,140,52,()=>{if(item!=null)Move(selectedHold,item.id,selectedHold,item.x,item.y,true);},false,item!=null);
                     if(both){Btn(page,"Перенести",170,716,140,52,()=>{if(item!=null)Move(selectedHold,item.id,selectedHold=="crate"?"cargo":"crate");},false,item!=null);Btn(page,"Взять всё",324,716,140,52,All,true);}
+                    Btn(page,"Закрыть отсек",16,786,448,52,()=>Switch(both?"world":"pause"));
                     break;
                 case "reward":
                     Header("Сектор зачищен","Выбери один артефакт");int i=0;
