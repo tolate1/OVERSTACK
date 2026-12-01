@@ -210,15 +210,20 @@ namespace Overstack {
         void StartTrade(){
             var t=Rules.Quote(R,selection);if(t==null)return;
             if(Commit(()=>{R.trade=t;R.enemies.Clear();R.projectiles.Clear();R.mines.Clear();R.outpost=null;R.reserve.Clear();R.encounter="trade466";
-                if(t.relays>0){CombatRules.Spawn(R,"dart",0,3.6f);if(t.relays==2)CombatRules.Spawn(R,"ram",-2,3.3f);}
+                // Safe first buyer is a tutorial. Later buyers draw a role-specific intercept group only at the signal break.
             }))Switch("world");
         }
         void AdvanceTrade(float dt){
             var t=R.trade;if(!Pending)return;
-            if(t.Blocked){if(!Near(RelayPos(t.relayDone),.7f))t.relayHeld=0;if(Near(RelayPos(t.relayDone),.7f)){t.relayHeld=Math.Min(1.2f,t.relayHeld+dt);if(t.relayHeld>=1.2f){t.relayDone++;t.relayHeld=0;Save();}}return;}
+            if(t.Blocked){if(!Near(RelayPos(t.relayDone),.7f))t.relayHeld=0;if(Near(RelayPos(t.relayDone),.7f)){t.relayHeld=Math.Min(1.2f,t.relayHeld+dt);if(t.relayHeld>=1.2f){if(Commit(()=>{t.relayDone++;t.relayHeld=0;}))Cue("ui-confirm");}}return;}
             if(Near(DockPos(),1.12f)&&t.held<t.required){
                 t.held=Math.Min(t.required,t.held+dt);
-                if(t.relays>0&&!t.wave&&t.held>=t.required*.4f){t.held=t.required*.4f;t.wave=true;CombatRules.Spawn(R,"dart",2.5f,3.5f);if(t.relays==2)CombatRules.Spawn(R,"ram",-2.5f,3.5f);Save();return;}
+                if(t.relays>0&&!t.wave&&t.held>=t.required*.4f){
+                    if(Commit(()=>{t.held=t.required*.4f;t.wave=true;
+                        string[] roles=t.buyer=="industry"?new[]{"ram","mortar"}:t.buyer=="collector"?new[]{"sniper","interceptor"}:new[]{"dart","engineer","ram"};
+                        for(int i=0;i<roles.Length;i++)CombatRules.Spawn(R,roles[i],i%2==0?2.75f:-2.75f,i==2?-3.8f:3.85f);
+                    }))Cue("ui-confirm");return;
+                }
             }
             if(t.held>=t.required&&t.relayDone>=t.relays&&R.enemies.Count==0){
                 bool ok=false;if(Commit(()=>{ok=Rules.Settle(profile);if(ok){R.projectiles.Clear();R.mines.Clear();R.outpost=null;}})&&ok){Cue("sale-transfer");Switch("receipt");}else{message="Расчёт приостановлен.";Switch("settleError");}
@@ -335,14 +340,22 @@ namespace Overstack {
                 case "trade":
                     var b=Rules.Buyer(R.room);Header(b.name,b.relays==0?"Безопасная стыковка":"Перехват · реле "+b.relays,()=>Switch("world"));
                     Btn(page,"Все",20,106,210,50,()=>{foreach(var p in R.cargo.items)selection.Add(p.id);});Btn(page,"Сброс",250,106,210,50,()=>selection.Clear());Grid("cargo",176,62,true);
-                    var q=Rules.Quote(R,selection);Text(page,"Выбрано "+selection.Count+" · Останется "+(R.cargo.Value-(q?.lines.Sum(l=>l.baseValue)??0))+" кр.",20,500,440,40,17,Muted);
-                    Text(page,"К получению "+((q?.amount??0)+(q?.bonus??0))+" кр.",20,560,440,60,30,Gold);
-                    Text(page,q==null?"Выбери груз":"Погрузка "+q.required.ToString("0.0")+" с · Премия "+q.bonus,20,625,440,50,18,Muted);
+                    var q=Rules.Quote(R,selection);int baseValue=q?.lines.Sum(l=>l.baseValue)??0;int payout=q?.amount??0,bonus=q?.bonus??0;
+                    Text(page,"Выбрано "+selection.Count+" · Останется "+(R.cargo.Value-baseValue)+" кр.",20,490,440,30,17,Muted);
+                    Fill(page,16,532,448,148,Card);
+                    Text(page,"Груз "+baseValue+" · Наценка +"+(payout-baseValue)+" · Премия +"+bonus,28,537,424,32,15,Muted);
+                    Text(page,"К получению "+(payout+bonus)+" кр.",28,570,424,54,30,Gold);
+                    Text(page,q==null?"Выбери груз":"Погрузка "+q.required.ToString("0.0")+" с · "+(q.relays==0?"без перехвата":q.relays+" реле · риск атаки"),28,628,424,44,16,Muted);
                     Btn(page,"Начать передачу",20,716,440,58,StartTrade,true,q!=null);break;
                 case "receipt":
                     Header("Груз принят","Сделка сохранена");receiptTotal=Text(page,"+"+(R.trade.amount+R.trade.bonus)+" кр.",20,104,440,70,42,Gold);
                     var scroll=new ScrollContainer{Position=new Vector2(20,190),Size=new Vector2(440,430)};page.AddChild(scroll);var list=new VBoxContainer{CustomMinimumSize=new Vector2(420,0)};scroll.AddChild(list);
-                    foreach(var l in R.trade.lines)list.AddChild(new Label{Text=l.name+" · "+l.value+" кр."});
+                    foreach(var l in R.trade.lines){
+                        var row=new HBoxContainer{CustomMinimumSize=new Vector2(420,48)};list.AddChild(row);
+                        row.AddChild(new TextureRect{ExpandMode=TextureRect.ExpandModeEnum.IgnoreSize,Texture=GD.Load<Texture2D>("res://Assets/Icons/item_"+l.kind+".png"),CustomMinimumSize=new Vector2(48,44),StretchMode=TextureRect.StretchModeEnum.KeepAspectCentered});
+                        var name=new Label{Text=l.name,SizeFlagsHorizontal=Control.SizeFlags.ExpandFill};name.AddThemeFontSizeOverride("font_size",17);row.AddChild(name);
+                        var value=new Label{Text=l.value+" кр.",HorizontalAlignment=HorizontalAlignment.Right};value.AddThemeColorOverride("font_color",Gold);row.AddChild(value);
+                    }
                     Text(page,"Осталось "+R.cargo.Value+" · Баланс "+profile.credits,20,640,440,45,20);Btn(page,"Продолжить",20,730,440,60,()=>Switch("world"),true);break;
                 case "pause":
                     Header("Пауза","Сектор "+R.room);Btn(page,"Продолжить",20,130,440,60,()=>Switch("world"),true);
@@ -369,7 +382,7 @@ namespace Overstack {
         void UpdateHUD(){
             if(R==null||hp==null)return;
             hp.Text="Сектор "+R.room+" · "+Mathf.CeilToInt(R.hp)+"/"+CombatRules.MaxHp(R)+" HP";health.Value=R.hp/CombatRules.MaxHp(R);cargo.Text="Груз "+R.cargo.Value+" кр. · Осколки "+R.shards;
-            status.Text=Pending?R.trade.Blocked?"Реле "+(R.trade.relayDone+1)+"/"+R.trade.relays:"Погрузка "+Mathf.RoundToInt(R.trade.held/R.trade.required*100)+"%":R.phase=="exit"?"Контейнер "+(Near(CratePos(),1.18f)?"рядом":"на поле"):"Враги "+R.enemies.Count+" · резерв "+R.reserve.Count;
+            status.Text=Pending?(R.trade.Blocked?(Near(RelayPos(R.trade.relayDone),.7f)?"Восстановление связи ":"Сигнал потерян · к реле ")+(R.trade.relayDone+1)+"/"+R.trade.relays:R.trade.held>=R.trade.required?"Груз передан · устрани перехватчиков":!Near(DockPos(),1.12f)?"Вернись в зону погрузки · "+Mathf.RoundToInt(R.trade.held/R.trade.required*100)+"%":"Погрузка "+Mathf.RoundToInt(R.trade.held/R.trade.required*100)+"%"):R.phase=="exit"?"Контейнер "+(Near(CratePos(),1.18f)?"рядом":"на поле"):"Враги "+R.enemies.Count+" · резерв "+R.reserve.Count;
             progress.Visible=Pending;if(Pending)progress.Value=R.trade.Blocked?R.trade.relayHeld/1.2f:R.trade.held/R.trade.required;
         }
         async void RunSmoke(){
