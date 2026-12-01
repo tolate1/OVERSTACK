@@ -1,0 +1,140 @@
+"""Capture the isolated art lab in browser; never run it against live save data."""
+import argparse, json, traceback
+from pathlib import Path
+from functools import partial
+from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
+from threading import Thread
+from PIL import Image
+from playwright.sync_api import sync_playwright
+
+p=argparse.ArgumentParser()
+p.add_argument('--browser',choices=['firefox','webkit'],required=True)
+p.add_argument('--html',type=Path,required=True)
+p.add_argument('--out',type=Path,required=True)
+a=p.parse_args();a.out.mkdir(parents=True,exist_ok=True)
+server=ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,directory=str(a.html.resolve().parent)))
+Thread(target=server.serve_forever,daemon=True).start()
+report={'browser':a.browser,'scope':'isolated art comparison','cases':[],'motion':[],'status':'failed'}
+def capture(page,size,path):
+    # Fixed viewport clip avoids the element-stability wait that timed out on
+    # WebKit 503. Still check actual iframe bounds and dimensions.
+    frame=page.locator('#preview')
+    rect=frame.bounding_box()
+    w,h=map(int,size.split('x'))
+    assert rect and abs(rect['width']-w)<1 and abs(rect['height']-h)<1,rect
+    clip={'x':round(rect['x']),'y':round(rect['y']),'width':w,'height':h}
+    viewport=page.viewport_size
+    assert clip['x']>=0 and clip['y']>=0 and clip['x']+w<=viewport['width'] and clip['y']+h<=viewport['height'],(clip,viewport)
+    page.screenshot(path=str(path),clip=clip,timeout=60000)
+    with Image.open(path) as im: assert im.size==(w,h),im.size
+def hit(child,selector,min_height):
+    r=child.locator(selector).evaluate("""e=>{const r=e.getBoundingClientRect(),at=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return {h:r.height,w:r.width,x:r.x,y:r.y,hit:!!at&&(at===e||e.contains(at)),disabled:!!e.disabled}}""")
+    assert r['h']>=min_height and r['w']>=44 and r['hit'] and not r['disabled'],(selector,r)
+    return r
+def play_and_wait(page,child):
+    page.click('#play')
+    child.wait_for_function("window.artLab504Metrics()?.trace?.reason==='complete'",timeout=5000)
+    t=child.evaluate('window.artLab504Metrics().trace')
+    samples=t['samples']
+    assert samples and samples[0]['pose']==0 and samples[-1]['pose']==24 and samples[-1]['display']==3000,t
+    assert all(x['pose']<=y['pose'] and x['display']<=y['display'] for x,y in zip(samples,samples[1:])),t
+    assert samples[0]['phase']=='verify' and samples[-1]['phase']=='credit',t
+    assert child.locator('.saleSkip496').is_hidden()
+    assert child.locator('.saleAmount').inner_text()=='+3000'
+    return {'samples':samples,'elapsed_ms':t['end']-t['start'],'distinct_poses':len({s['pose'] for s in samples}),'max_callback_gap_ms':max((b['t']-a['t'] for a,b in zip(samples,samples[1:])),default=0),'note':'RAF callbacks, not display FPS or device performance'}
+try:
+    with sync_playwright() as pw:
+        browser=getattr(pw,a.browser).launch()
+        try:
+            context=browser.new_context(viewport={'width':1320,'height':1150},reduced_motion='no-preference',record_video_dir=str(a.out/'video'),record_video_size={'width':1320,'height':1150})
+            page=context.new_page()
+            errors=[]
+            page.on('pageerror',lambda e: errors.append(str(e)))
+            page.goto(f'http://127.0.0.1:{server.server_port}/{a.html.name}',wait_until='load',timeout=60000)
+            page.wait_for_function("document.body.dataset.ready==='true'",timeout=60000)
+            f=page.frame_locator('#preview')
+            child=page.locator('#preview').element_handle().content_frame()
+            child.wait_for_function("document.documentElement.dataset.lab504==='ready'")
+            assert child.evaluate("()=>{try{localStorage.getItem('overstack.web.v1');return false}catch{return true}}"),'Storage sandbox absent'
+            original=child.locator('.machineRender471').get_attribute('src')
+            initial=child.evaluate('JSON.stringify({sale:S.sale466,cargo:S.cargo465,meta:meta466()})')
+            metrics=child.evaluate('window.artLab504Metrics()')
+            assert metrics['frames']==25 and metrics['decodedRGBA']<=16*1024*1024,metrics
+            assert all(w>=384 and h>=384 for w,h in metrics['dimensions'])
+            report['frame_budget']=metrics
+            for size in ['320x568','390x844','430x932','1100x820']:
+                page.select_option('#size',size)
+                w,h=map(int,size.split('x'))
+                child.wait_for_function(f'innerWidth==={w}&&innerHeight==={h}')
+                page.click('#old')
+                child.wait_for_function("document.querySelector('.meta-sale').dataset.artlab504==='old'")
+                assert child.locator('.machineRender471').get_attribute('src')==original
+                assert child.locator('.saleConfirm').is_visible()
+                capture(page,size,a.out/f'{size}-original.png')
+                for pose in [0,12,24]:
+                    page.locator('#pose').evaluate("(e,v)=>{e.value=String(v);e.dispatchEvent(new Event('input',{bubbles:true}))}",pose)
+                    child.wait_for_function(f"document.querySelector('.meta-sale').dataset.artlab504==='new'&&document.querySelector('.meta-sale').dataset.pose504==='{pose}'")
+                    child.locator('.machineRender471').evaluate('e=>e.decode()')
+                    rect=child.evaluate("""()=>{const image=document.querySelector('.machineRender471').getBoundingClientRect(),stage=document.querySelector('.saleStage').getBoundingClientRect(),amount=document.querySelector('.saleAmount').getBoundingClientRect();return {width:image.width,height:image.height,stage:stage.height,imageTop:image.top,imageBottom:image.bottom,amountTop:amount.top,amountBottom:amount.bottom,stageTop:stage.top,stageBottom:stage.bottom}}""")
+                    assert rect['width']>0 and rect['height']>0
+                    assert child.locator('.machineRender471').evaluate('e=>e.naturalWidth>=384&&e.naturalHeight>=384')
+                    assert child.locator('.saleConfirm').is_hidden()
+                    assert child.locator('.meta-sale > small').inner_text()=='ТОРГОВЫЙ ТРАНСПОРТ / РАСЧЁТ'
+                    panel=child.locator('.meta-sale')
+                    layout=panel.evaluate("""e=>{const b=e.getBoundingClientRect(),c=e.querySelector('#saleContinue').getBoundingClientRect(),m=document.querySelector('#modal').getBoundingClientRect(),style=getComputedStyle(e);return {height:e.clientHeight,scroll:e.scrollHeight,viewport:innerHeight,bottom:b.bottom,top:b.top,modalTop:m.top,modalBottom:m.bottom,excessBottom:b.bottom-c.bottom-parseFloat(style.paddingBottom)-parseFloat(style.borderBottomWidth),buttonHeight:c.height,flexGrow:style.flexGrow}}""")
+                    assert layout['scroll']<=layout['height']+2 and layout['bottom']<=layout['viewport']+1 and layout['top']>=-1, layout
+                    # Not merely "visible": verify the action's hit target, flex
+                    # behaviour and final content-to-panel padding.
+                    assert abs(layout['excessBottom'])<=3 and layout['flexGrow']=='0',layout
+                    assert abs((layout['top']-layout['modalTop'])-(layout['modalBottom']-layout['bottom']))<=4,layout
+                    hit(child,'#saleContinue',44)
+                    assert child.locator('.saleLedger').is_visible()
+                    assert rect['imageTop']>=rect['stageTop']-1 and rect['amountBottom']<=rect['stageBottom']+1,rect
+                    assert child.locator('.saleAmount').inner_text()=='+3000'
+                    capture(page,size,a.out/f'{size}-pose-{pose:02}.png')
+                    report['cases'].append({'size':size,'pose':pose,'geometry':rect,'panel':layout})
+                motion=play_and_wait(page,child)
+                report['motion'].append({'size':size,**motion})
+                # Receipt disclosure and action reachability at each width.
+                summary=child.locator('.saleReceipt471 summary')
+                summary.click()
+                assert child.locator('.saleReceipt471').evaluate('e=>e.open')
+                assert 'Энергомодуль' in child.locator('.receiptLines471').inner_text()
+                child.locator('#saleContinue').scroll_into_view_if_needed()
+                hit(child,'#saleContinue',44)
+                summary.click()
+                assert not child.locator('.saleReceipt471').evaluate('e=>e.open')
+                assert child.evaluate('JSON.stringify({sale:S.sale466,cargo:S.cargo465,meta:meta466()})')==initial
+                assert not child.evaluate('window.__runtimeFault473===true')
+            # Interrupt while genuinely active. No screenshot between probe and click.
+            page.select_option('#size','390x844')
+            child.wait_for_function('innerWidth===390&&innerHeight===844')
+            page.click('#play')
+            skipped=child.evaluate("""()=>{const skip=document.querySelector('.saleSkip496'),t=window.artLab504Metrics().trace;const active=!!t&&t.reason===null&&!skip.hidden;if(active)skip.click();return active}""")
+            assert skipped,'Skip was not exercised during live playback'
+            assert child.evaluate("window.artLab504Metrics().trace.reason==='skip'")
+            assert child.locator('.saleAmount').inner_text()=='+3000'
+            assert child.locator('.saleSkip496').is_hidden()
+            page.click('#play')
+            page.click('#old')
+            assert child.evaluate("window.artLab504Metrics().trace.reason==='switch'")
+            assert child.locator('.machineRender471').get_attribute('src')==original
+            page.emulate_media(reduced_motion='reduce')
+            page.click('#play')
+            child.wait_for_function("window.artLab504Metrics().trace.reason==='reduced'")
+            assert child.locator('.saleAmount').inner_text()=='+3000'
+            assert child.locator('.saleSkip496').is_hidden()
+            assert child.evaluate('JSON.stringify({sale:S.sale466,cargo:S.cargo465,meta:meta466()})')==initial
+            report['interruptions']=['skip','switch','reduced-motion']
+            assert not errors,errors
+            report['status']='passed'
+        finally:
+            context.close()
+            browser.close()
+except Exception:
+    report['trace']=traceback.format_exc()
+finally:
+    server.shutdown()
+    (a.out/'report.json').write_text(json.dumps(report,indent=2,ensure_ascii=False),encoding='utf-8')
+    print(json.dumps(report,indent=2,ensure_ascii=False))
+raise SystemExit(0 if report['status']=='passed' else 1)
