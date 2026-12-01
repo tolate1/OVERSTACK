@@ -28,3 +28,6 @@ Original master document remains authoritative for gameplay: docs/OVERSTACK_MAST
 
 ## Release boundaries
 Source migration != full playable Unity release. Unity installation, build support and license are required for an actual player build. Keep 5.08 web and Unity branches independent until native parity and owner playtest. No main merge or claim of shipped conversion.
+
+## U1.1 status — combat and progression implementation
+30 artifact effects, all 12 enemy stat definitions, five normal wave compositions and boss identities ported in first native implementation. Native projectiles/telegraphs, distinct enemy roles, precise dodge, deployables, reward selection, bonus wave, supply and repair integrated. Native pointer-based spatial cargo transfers added. Original exact individual boss sequences, full synergies, hull-specific behavior, actual biome/ship art, final UI, and verified Editor/player build remain open. Source package run 46638503760 passed independent C# compilation/domain checks and asset export. See [U1.1 devlog](qa/Unity-U1.1-combat-devlog.md). Do not mark U1 complete.
