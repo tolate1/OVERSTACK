@@ -17,6 +17,8 @@ namespace Overstack {
         readonly Dictionary<ProjectileState,Transform> projectileViews=new Dictionary<ProjectileState,Transform>();
         readonly Dictionary<EnemyState,LineRenderer> warningViews=new Dictionary<EnemyState,LineRenderer>();
         Material fxMaterial,bulletMaterial;
+        readonly Dictionary<MineState,Transform> mineViews=new Dictionary<MineState,Transform>();
+        Transform turretView,escortView;
         readonly Dictionary<string,Transform> crateObjects=new Dictionary<string,Transform>();
         Material metal,trim,glass,red,floor;
         string screen="home",message="",selectedId,selectedHold;
@@ -62,7 +64,7 @@ namespace Overstack {
             // Player hull mesh is explicitly a temporary native blockout until
             // the original hull silhouettes are rebuilt as real 3D hardpoints.
             var t=Group("Player "+hull,parent,Vector3.zero);
-            float width=hull=="tank"?.66f:hull=="striker"?.42f:.53f;
+            float width=hull=="tank"? .66f:hull=="striker"? .42f:.53f;
             Box("Hull",t,Pos(0,0,.20f),new Vector3(width,.29f,.78f),metal);
             Box("Cockpit",t,Pos(0,.15f,.39f),new Vector3(.25f,.13f,.29f),glass);
             for(int side=-1;side<=1;side+=2){
@@ -88,6 +90,8 @@ namespace Overstack {
             foreach(var v in enemyViews.Values)if(v)Destroy(v.gameObject);enemyViews.Clear();
             foreach(var v in projectileViews.Values)if(v)Destroy(v.gameObject);projectileViews.Clear();
             foreach(var v in warningViews.Values)if(v)Destroy(v.gameObject);warningViews.Clear();
+            foreach(var v in mineViews.Values)if(v)Destroy(v.gameObject);mineViews.Clear();
+            if(turretView)Destroy(turretView.gameObject);if(escortView)Destroy(escortView.gameObject);turretView=null;escortView=null;
             if(ship)Destroy(ship.gameObject);if(crateBody)Destroy(crateBody.gameObject);if(crateLid)Destroy(crateLid.gameObject);if(merchant)Destroy(merchant.gameObject);if(dock)Destroy(dock.gameObject);
             if(R==null){world.gameObject.SetActive(false);return;}
             world.gameObject.SetActive(true);
@@ -116,7 +120,7 @@ namespace Overstack {
                 }
                 t.position=Pos(e.x,e.z);var direction=Pos(R.x-e.x,R.z-e.z);if(direction.sqrMagnitude>.001f)t.rotation=Quaternion.LookRotation(direction);
             }
-            SyncCombatArt();
+            SyncCombatArt();SyncDeployables();
             if(ship)ship.position=Pos(R.x,R.z);
             if(crateLid){
                 lidPose=Mathf.MoveTowards(lidPose,R.crate.opened?1:0,Time.deltaTime*2.8f);
@@ -148,6 +152,22 @@ namespace Overstack {
                     line.positionCount=2;line.SetPosition(0,a);line.SetPosition(1,e.kind=="sniper"||e.kind=="turret"?a+d*9:e.kind=="ram"?a+d*2.35f:aim);
                 }
             }
+        }
+        void SyncDeployables(){
+            foreach(var m in mineViews.Keys.Where(m=>!R.mines.Contains(m)).ToArray()){if(mineViews[m])Destroy(mineViews[m].gameObject);mineViews.Remove(m);}
+            foreach(var m in R.mines){
+                if(!mineViews.TryGetValue(m,out var t)||!t){t=Group("Mine",world,Pos(m.x,m.z));Box("Mine base",t,Pos(0,0,.06f),new Vector3(.28f,.12f,.25f),metal);Box("Arming light",t,Pos(0,0,.14f),new Vector3(.09f,.035f,.09f),trim);mineViews[m]=t;}
+                t.localScale=Vector3.one*(m.arm>0? .85f:1);
+            }
+            if(R.outpost!=null){
+                if(!turretView){turretView=Group("Outpost",world,Vector3.zero);Box("Base",turretView,Pos(0,0,.10f),new Vector3(.39f,.20f,.39f),metal);Box("Barrel",turretView,Pos(0,.14f,.26f),new Vector3(.10f,.13f,.40f),trim);}
+                turretView.position=Pos(R.outpost.x,R.outpost.z);
+                var e=CombatRules.Targets(R,R.outpost.x,R.outpost.z,2.8f,1).FirstOrDefault();if(e!=null){var d=Pos(e.x-R.outpost.x,e.z-R.outpost.z);if(d.sqrMagnitude>.001f)turretView.rotation=Quaternion.LookRotation(d);}
+            }else if(turretView){Destroy(turretView.gameObject);turretView=null;}
+            if(R.Stacks("escort")>0){
+                if(!escortView){escortView=Group("Escort",world,Vector3.zero);Box("Drone core",escortView,Pos(0,0,.4f),new Vector3(.23f,.16f,.31f),metal);for(int side=-1;side<=1;side+=2)Box("Drive",escortView,Pos(side*.15f,-.04f,.4f),new Vector3(.09f,.12f,.19f),glass);}
+                var p=CombatSimulation.EscortPosition(R);escortView.position=Pos(p.x,p.z);
+            }else if(escortView){Destroy(escortView.gameObject);escortView=null;}
         }
         void SyncCargoArt(){
             if(R?.crate==null||!crateBody)return;
@@ -221,9 +241,9 @@ namespace Overstack {
         }
         void CombatFx(float x,float z,float tx,float tz,string kind){
             Color color=kind=="enemy"||kind=="ram"||kind=="mortar"?new Color(.95f,.42f,.28f):kind=="spark"||kind=="tesla"||kind=="reflect"?new Color(.52f,.8f,.94f):kind=="storm"||kind=="bounce"?new Color(.74f,.60f,.96f):new Color(.82f,.91f,.64f);
-            if(kind=="kill"||kind=="mortar"||kind=="heal"){
+            if(kind=="kill"||kind=="mortar"||kind=="heal"||kind=="mine"){
                 var line=Line(kind,transform,color,.045f);line.positionCount=25;
-                float radius=kind=="mortar"?.82f:kind=="heal"?.35f:.23f;
+                float radius=kind=="mortar" ? .82f:kind=="mine"?1.12f:kind=="heal" ? .35f:.23f;
                 for(int i=0;i<25;i++){float a=i*Mathf.PI*2/24;line.SetPosition(i,Pos(x+Mathf.Cos(a)*radius,z+Mathf.Sin(a)*radius,.25f));}Destroy(line.gameObject,.28f);
             }else Beam(Pos(x,z),Pos(tx,tz),color);
             if(kind=="shot"||kind=="crit")Cue("pulse-shot",.45f);
@@ -287,9 +307,9 @@ namespace Overstack {
         void OpenTrade(){saleSelection.Clear();screen="trade";scroll=Vector2.zero;}
         void StartTrade(){
             var t=Rules.Quote(R,saleSelection);if(t==null)return;
-            if(Commit(()=>{R.trade=t;R.enemies.Clear();R.projectiles.Clear();R.reserve.Clear();R.encounter="trade466";if(t.relays>0){Spawn("dart",0,3.6f,20+R.room*3);if(t.relays==2)Spawn("ram",-2,3.3f,25+R.room*3);}})){screen="world";SyncViews();}
+            if(Commit(()=>{R.trade=t;R.enemies.Clear();R.projectiles.Clear();R.mines.Clear();R.outpost=null;R.reserve.Clear();R.encounter="trade466";if(t.relays>0){Spawn("dart",0,3.6f,20+R.room*3);if(t.relays==2)Spawn("ram",-2,3.3f,25+R.room*3);}})){screen="world";SyncViews();}
         }
-        void AbortTrade(){if(!tradePending)return;if(Commit(()=>{R.trade.aborted=true;R.trade.done=true;R.enemies.Clear();R.projectiles.Clear();R.phase="exit";})){screen="world";SyncViews();}}
+        void AbortTrade(){if(!tradePending)return;if(Commit(()=>{R.trade.aborted=true;R.trade.done=true;R.enemies.Clear();R.projectiles.Clear();R.mines.Clear();R.outpost=null;R.phase="exit";})){screen="world";SyncViews();}}
         void Hangar(){
             screen="hangar";world.gameObject.SetActive(false);
             if(!previewRoot){previewRoot=Group("Hangar",transform,Vector3.zero);Box("Showroom floor",previewRoot,Pos(0,0,-.17f),new Vector3(7.5f,.3f,10.8f),floor);Box("Mount platform",previewRoot,Pos(0,1.3f,.03f),new Vector3(4,.10f,4),metal);}
