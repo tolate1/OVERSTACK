@@ -109,7 +109,7 @@ namespace Overstack {
         }
         void Rebuild(){
             foreach(var n in world.GetChildren())Remove(n);
-            ResetPresentation();enemies.Clear();originalEnemyVisuals.Clear();bullets.Clear();crateItems.Clear();transfer=null;transferId="";relay=null;merchant=null;currentDeck="";
+            ResetPresentation();ResetNativeFX();enemies.Clear();originalEnemyVisuals.Clear();bullets.Clear();crateItems.Clear();transfer=null;transferId="";relay=null;merchant=null;currentDeck="";
             if(GodotObject.IsInstanceValid(showroom))showroom.Visible=false;
             if(R==null)return;
             world.Visible=true;currentDeck=Biomes[Math.Clamp((R.room-1)/4,0,4)];
@@ -132,11 +132,22 @@ namespace Overstack {
             for(int i=0;i<24;i++){float a=i*Mathf.Tau/24,b=(i+1)*Mathf.Tau/24;Line(P(x+Mathf.Cos(a)*radius,z+Mathf.Sin(a)*radius,.06f),P(x+Mathf.Cos(b)*radius,z+Mathf.Sin(b)*radius,.06f),color,.04f,seconds);}
         }
         void FX(float x,float z,float tx,float tz,string kind){
+            var a=P(x,z);var b=P(tx,tz);
+            if(kind=="hit-number"||kind=="critical-number"){OriginalHitNumber(a,tx,kind=="critical-number");return;}
+            if(kind=="kill"){
+                var e=R.enemies.FirstOrDefault(o=>o.hp<=0&&CombatRules.Distance(o.x,o.z,x,z)<.001f);
+                bool boss=e?.kind=="boss";float r=e==null?.18f:CombatRules.Enemies[e.kind].radius/ArtPixelsPerUnit;
+                if(e!=null)OriginalWreck(e);
+                OriginalKill(a,r,boss);return;
+            }
+            if(kind=="dash"){OriginalDash(a,b);return;}
             if(kind=="boss-disk"||kind=="boss-ring"){ImpactRing(x,z,tx,Threat,kind=="boss-ring"?tz:0);return;}
-            if(kind=="kill"||kind=="phase"||kind=="mine"||kind=="mortar"||kind=="heal"){ImpactRing(x,z,kind=="phase"?1.3f:kind=="mine"?1.12f:kind=="mortar"?.82f:.32f,new Color("#e0c47c"));return;}
-            if(R!=null&&CombatRules.Distance(x,z,R.x,R.z)<.001f&&((R.weapon=="pulse"&&(kind=="shot"||kind=="crit"))||(R.weapon=="rail"&&kind=="rail")||(R.weapon=="tesla"&&kind=="tesla"))){if(Discharge(ship,world,P(tx,tz,.35f),R.weapon)>0)return;}
-            var color=kind=="enemy"||kind=="ram"||kind=="boss-lane"?new Color("#ee875d"):kind=="tesla"||kind=="spark"||kind=="reflect"?new Color("#73d0eb"):Accent;
-            Line(P(x,z,.35f),P(tx,tz,.35f),color,kind=="boss-lane"?.16f:.04f);
+            if(kind=="phase"||kind=="mine"||kind=="mortar"||kind=="heal"){
+                ImpactRing(x,z,kind=="phase"?1.3f:kind=="mine"?1.12f:kind=="mortar"?.82f:.32f,new Color("#e0c47c"));
+                return;
+            }
+            if(kind=="rocket")OriginalSmoke(b,.48f,.72f,Mathf.Atan2(tz-z,tx-x));
+            OriginalBeam(a,b,kind);
             if(kind=="shot"||kind=="crit")Cue("pulse-shot");else if(kind=="rail")Cue("rail-shot");else if(kind=="tesla")Cue("tesla-arc");
         }
         void SyncArt(float dt){
@@ -148,8 +159,8 @@ namespace Overstack {
                 SyncOriginalEnemy(e,n);
             }
             foreach(var p in bullets.Keys.Where(p=>!R.projectiles.Contains(p)).ToArray()){Remove(bullets[p]);bullets.Remove(p);}
-            foreach(var p in R.projectiles){if(!bullets.TryGetValue(p,out var n)){n=Primitive(world,P(p.x,p.z,.28f),new Vector3(.10f,.10f,.22f),new Color("#f28a53"));bullets[p]=n;}n.Position=P(p.x,p.z,.28f);n.Rotation=new Vector3(0,Mathf.Atan2(p.vx,p.vz),0);}
-            SyncWarnings();SyncGadgets();
+            foreach(var p in R.projectiles){if(!bullets.TryGetValue(p,out var n)){n=BuildOriginalProjectile(p);bullets[p]=n;}n.Position=P(p.x,p.z,.28f);n.Rotation=new Vector3(0,Mathf.Atan2(p.vx,p.vz),0);}
+            SyncWarnings();SyncGadgets();SyncActorLights();
             // The same physical crate exists from sector entry, including during combat.
             crateBody.Visible=lid.Visible=R.phase=="combat"||R.phase=="reward"||R.phase=="exit";
             lidPose=R.crate.opened?(screen=="opening"?OriginalLidPose(opening):1f):0f;
@@ -290,6 +301,7 @@ namespace Overstack {
         }
         void Dash(){if(screen=="world"&&(R.phase=="combat"||Pending))CombatSimulation.Dash(R,FX);}
         public override void _Process(double delta){
+            if(screen=="world"||screen=="reward")AdvanceNativeFX(Math.Min((float)delta,.1f));
             if(screen=="opening"&&!captureOpeningPose){opening+=(float)delta;SyncArt((float)delta);if(opening>=CrateWorkspace)FinishCrateOpening();}
             if(screen=="cargo"&&!GetViewport().GuiIsDragging()&&!smoke){revealClock-=(float)delta;if(revealClock<=0){revealClock=.25f;Reveal(false);}SyncArt((float)delta);}
             if(screen=="hangar"&&GodotObject.IsInstanceValid(preview)){angle+=(float)delta*.25f;preview.Rotation=new Vector3(0,angle,0);}
@@ -511,6 +523,10 @@ namespace Overstack {
                 if(originalEnemyVisuals[boss.id].armor!=3)throw new Exception("Original boss armor not updated");
                 await Capture("boss_armor_damaged");
                 GD.Print("G1_R_ORIGINAL_COMBAT_OK");
+                VerifyOriginalFX();
+                await Capture("original_combat_fx");
+                AdvanceNativeFX(2);
+                if(nativeFX.Count!=0)throw new Exception("Original FX cleanup");
                 GD.Print("OVERSTACK_GODOT_SMOKE_OK");GetTree().Quit();
             }catch(Exception e){GD.PushError(e.ToString());GetTree().Quit(1);}
         }

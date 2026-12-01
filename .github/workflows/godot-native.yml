@@ -72,7 +72,8 @@ jobs:
           grep -q G1_R_ORIGINAL_ART_OK godot-render.log
           grep -q G1_R_ENGINE_AND_MERCHANT_OK godot-render.log
           grep -q G1_R_ORIGINAL_COMBAT_OK godot-render.log
-          for image in cargo receipt hangar arena_original arena_moving_exhaust merchant_original crate_closed crate_open_mid crate_open_full enemy_windup boss_warning boss_armor_damaged; do test -s "captures/$image.png"; done
+          grep -q G1_R_ORIGINAL_FX_OK godot-render.log
+          for image in cargo receipt hangar arena_original arena_moving_exhaust merchant_original crate_closed crate_open_mid crate_open_full enemy_windup boss_warning boss_armor_damaged original_combat_fx; do test -s "captures/$image.png"; done
       - name: Install official export templates
         run: |
           base="https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable"

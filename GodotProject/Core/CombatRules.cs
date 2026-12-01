@@ -172,7 +172,9 @@ namespace Overstack {
             if(e==null||e.hp<=0||amount<=0||depth>4)return;
             float baseDamage=Damage(r);
             if(source=="shot"&&N(r,"fracture")>0&&e.kind!="boss"&&e.hp-amount<=e.maxHp*Math.Min(.20f,.08f+.04f*(N(r,"fracture")-1)))amount=Math.Max(amount,e.hp);
+            float dealt=Math.Min(e.hp,amount);
             e.hp-=amount;
+            fx?.Invoke(e.x,e.z,dealt,0,source=="shot"&&amount>baseDamage*1.5f?"critical-number":"hit-number");
             if(e.hp<=0){
                 r.kills++;r.surge=3;var d=Enemies[e.kind];
                 float factor=e.bossIndex>=10?.72f:r.encounter=="swarm"&&e.kind=="mite"?.65f:1;

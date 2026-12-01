@@ -63,7 +63,26 @@ with sync_playwright() as pw:
     for kind in kinds:bake('enemy_'+kind,kind,0,0)
     for index in range(12):
         for stage in range(4):bake(f'boss_{index}_armor_{stage}','boss',index,stage)
+    # The original smokeArt454() is isolated from source, not re-painted.
+    smoke_js=section('function smokeArt454()','function paintSmoke454(')
+    page.add_script_tag(content='let smoke454=null;'+smoke_js)
+    fx_out=out.parent
+    def save_fx(name,encoded):
+        data=base64.b64decode(encoded,validate=True)
+        assert data.startswith(b'\x89PNG\r\n\x1a\n')
+        (fx_out/(name+'.png')).write_bytes(data)
+        report.setdefault('fx',{})[name]=hashlib.sha256(data).hexdigest()
+    save_fx('fx_smoke',page.evaluate("smokeArt454().toDataURL('image/png').split(',')[1]"))
+    # Same radial gradient stops and RGB as artLight() in 019.part.
+    for name,rgb in [('blue','69,164,255'),('warm','255,137,64'),('gold','255,203,127')]:
+        encoded=page.evaluate("""rgb=>{
+          const c=document.createElement('canvas');c.width=c.height=128;
+          const g=c.getContext('2d'),v=g.createRadialGradient(64,64,0,64,64,64);
+          for(const [p,a] of [[0,.68],[.24,.27],[.64,.07],[1,0]])v.addColorStop(p,'rgba('+rgb+','+a+')');
+          g.fillStyle=v;g.fillRect(0,0,128,128);return c.toDataURL('image/png').split(',')[1];
+        }""",rgb)
+        save_fx('fx_light_'+name,encoded)
     browser.close()
-assert len(report['atlases'])==59
+assert len(report['atlases'])==59 and len(report['fx'])==4
 (out/'provenance.json').write_text(json.dumps(report,indent=2)+'\n',encoding='utf-8')
 print('G1_R_ORIGINAL_COMBAT_BAKE_OK: 59 atlases, 767 source pose frames')
