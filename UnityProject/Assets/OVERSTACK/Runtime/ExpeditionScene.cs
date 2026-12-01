@@ -45,7 +45,7 @@ namespace Overstack {
         void Start(){
             Application.targetFrameRate=60;
             profile=ProfileStore.Load();if(profile==null){message=ProfileStore.Error;screen="error";}else if(R!=null)CombatRules.Initialize(R);
-            var cameraObject=new GameObject("Expedition Camera");cam=cameraObject.AddComponent<Camera>();cam.orthographic=true;cam.orthographicSize=5.75f;cam.clearFlags=CameraClearFlags.SolidColor;cam.backgroundColor=new Color(.055f,.07f,.065f);cam.transform.SetPositionAndRotation(new Vector3(0,16,0),Quaternion.Euler(90,0,0));
+            var cameraObject=new GameObject("Expedition Camera");cam=cameraObject.AddComponent<Camera>();cameraObject.AddComponent<AudioListener>();cam.orthographic=true;cam.orthographicSize=5.75f;cam.clearFlags=CameraClearFlags.SolidColor;cam.backgroundColor=new Color(.055f,.07f,.065f);cam.transform.SetPositionAndRotation(new Vector3(0,16,0),Quaternion.Euler(90,0,0));
             keyLight=new GameObject("Key light").AddComponent<Light>();keyLight.type=LightType.Directional;keyLight.intensity=1.25f;keyLight.shadows=LightShadows.Soft;keyLight.shadowStrength=.70f;keyLight.transform.rotation=Quaternion.Euler(50,-28,0);
             QualitySettings.shadows=ShadowQuality.All;QualitySettings.shadowDistance=30;
             RenderSettings.ambientLight=new Color(.43f,.47f,.44f);
@@ -91,7 +91,7 @@ namespace Overstack {
             // original Y maps to -Z in OBJ, then mount rotates -90 around Y.
             var points=weapon=="pulse"?new[]{new Vector3(1.82f,.77f,.33f),new Vector3(1.82f,.77f,-.33f)}:
                 weapon=="tesla"?new[]{new Vector3(2.32f,.9f,.40f),new Vector3(2.32f,.9f,-.40f)}:
-                new[]{new Vector3(2.63f,.90f,0)};
+                new[]{new Vector3(2.65f,.875f,0)};
             for(int i=0;i<points.Length;i++)Group("Muzzle"+i,gun,points[i]);
             return t;
         }
@@ -301,6 +301,22 @@ namespace Overstack {
         void Beam(Vector3 a,Vector3 b,Color color){
             var line=Line("Shot",transform,color,.045f);line.positionCount=2;line.SetPositions(new[]{a+Vector3.up*.35f,b+Vector3.up*.35f});Destroy(line.gameObject,.15f);
         }
+        bool MountedDischarge(float x,float z,float tx,float tz,string kind,Color color){
+            if(!ship||R==null||CombatRules.Distance(x,z,R.x,R.z)>.001f)return false;
+            bool special=kind=="rail"&&R.weapon=="rail"||kind=="tesla"&&R.weapon=="tesla";
+            if(!special&&!(R.weapon=="pulse"&&(kind=="shot"||kind=="crit")))return false;
+            var mount=ship.Find("Weapon mount");if(!mount)return false;
+            var direction=Pos(tx-x,tz-z);if(direction.sqrMagnitude<.0001f)return false;
+            mount.rotation=Quaternion.LookRotation(direction);
+            foreach(var muzzle in Muzzles(ship)){
+                var line=Line("Mounted discharge",world,color,kind=="rail"? .07f:.035f);
+                Vector3 a=muzzle.position,b=Pos(tx,tz,.28f);
+                if(kind=="tesla"){line.positionCount=7;for(int i=0;i<7;i++)line.SetPosition(i,Vector3.Lerp(a,b,i/6f)+(i==0||i==6?Vector3.zero:mount.right*(i%2==0? .07f:-.07f)));}
+                else{line.positionCount=2;line.SetPositions(new[]{a,b});}
+                Destroy(line.gameObject,kind=="tesla"? .25f:.14f);
+            }
+            return true;
+        }
         void CombatFx(float x,float z,float tx,float tz,string kind){
             Color color=kind=="enemy"||kind=="ram"||kind=="mortar"?new Color(.95f,.42f,.28f):kind=="spark"||kind=="tesla"||kind=="reflect"?new Color(.52f,.8f,.94f):kind=="storm"||kind=="bounce"?new Color(.74f,.60f,.96f):new Color(.82f,.91f,.64f);
             if(kind=="boss-disk"||kind=="boss-ring"){
@@ -317,7 +333,7 @@ namespace Overstack {
                 var line=Line(kind,transform,color,.045f);line.positionCount=25;
                 float radius=kind=="mortar" ? .82f:kind=="mine"?1.12f:kind=="heal" ? .35f:.23f;
                 for(int i=0;i<25;i++){float a=i*Mathf.PI*2/24;line.SetPosition(i,Pos(x+Mathf.Cos(a)*radius,z+Mathf.Sin(a)*radius,.25f));}Destroy(line.gameObject,.28f);
-            }else Beam(Pos(x,z),Pos(tx,tz),color);
+            }else if(!MountedDischarge(x,z,tx,tz,kind,color))Beam(Pos(x,z),Pos(tx,tz),color);
             if(kind=="shot"||kind=="crit")Cue("pulse-shot",.45f);
             else if(kind=="rail")Cue("rail-shot",.6f);
             else if(kind=="tesla")Cue("tesla-arc",.45f);
@@ -371,6 +387,7 @@ namespace Overstack {
             if(m.sqrMagnitude>.01f){var facing=m.normalized;R.facingX=facing.x;R.facingZ=facing.y;}
             if(Input.GetKeyDown(KeyCode.Space))Dash();
             R.x=Mathf.Clamp(R.x+m.x*speed*dt,-3.35f,3.35f);R.z=Mathf.Clamp(R.z+m.y*speed*dt,-4.85f,4.85f);if(m.sqrMagnitude>.01f)ship.rotation=Quaternion.LookRotation(Pos(m.x,m.y));
+            if(ship)ship.position=Pos(R.x,R.z);
             Fight(dt);if(R.phase!="dead")AdvanceTrade(dt);SyncViews();
             if(Input.GetKeyDown(KeyCode.E)&&R.phase=="exit"&&!tradePending){if(Rules.Buyer(R.room)!=null&&R.trade==null&&Near(TraderPosition(),1.5f))OpenTrade();else OpenCrate();}
             if(screen=="world"&&Input.GetKeyDown(KeyCode.Escape)){screen="pause";ProfileStore.Write(profile);}
