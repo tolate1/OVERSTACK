@@ -4,7 +4,9 @@ import runpy, shutil, struct, json, math, sys
 ROOT=Path(__file__).resolve().parents[2]
 PROJECT=ROOT/'GodotProject'
 sys.path.insert(0,str(ROOT/'UnityProject/Tools'))
-runpy.run_path(str(ROOT/'UnityProject/Tools/export_models.py'),run_name='__main__')
+legacy=runpy.run_path(str(ROOT/'UnityProject/Tools/export_models.py'),run_name='__main__')
+from gadget_models import GADGETS
+for name,build in GADGETS.items():legacy['export'](name,build())
 source=ROOT/'UnityProject/Assets/Resources'
 dest=PROJECT/'Assets'
 for name in ('Audio','Icons'):
@@ -51,8 +53,9 @@ def convert(path):
     (models/(path.stem+'.glb')).write_bytes(out)
     return sum(len(x)//3 for x in groups.values())
 counts={p.stem:convert(p) for p in sorted((source/'Models').glob('*.obj'))}
-assert len(counts)==56 and all(counts.values())
+assert len(counts)==62 and all(counts.values())
 assert len(list((dest/'Icons').glob('*.png')))==11
 assert len(list((dest/'Audio').glob('*.wav')))==14
-shutil.copy2(source/'Models/export-report.json',models/'export-report.json')
+report=json.loads((source/'Models/export-report.json').read_text());report['godotMeshes']=counts
+(models/'export-report.json').write_text(json.dumps(report,indent=2))
 print('Godot GLB:',len(counts),'meshes,',sum(counts.values()),'triangles')
