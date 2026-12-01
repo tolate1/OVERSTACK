@@ -127,12 +127,15 @@ namespace Overstack {
             foreach(var p in selected)t.lines.Add(new QuoteLine{id=p.id,name=p.name,kind=p.kind,baseValue=p.value,value=Offer(p,b),rarity=p.rarity});
             t.amount=t.lines.Sum(p=>p.value);
             if(run.contract=="collector")t.required+=2;if(run.contract=="frontier")t.required+=4;
-            if(!run.contractPaid) {
-                if(run.contract=="courier"&&run.room>=3&&t.amount>=450)t.bonus=180;
-                if(run.contract=="collector"&&run.room>=4&&t.amount>=700&&selected.Count>=5)t.bonus=350;
-                if(run.contract=="frontier"&&run.room>=9&&t.amount>=1200)t.bonus=700;
-            }
+            t.bonus=Bonus(run,t.amount,selected.Count);
             return t;
+        }
+        static int Bonus(Expedition run,int amount,int count) {
+            if(run.contractPaid)return 0;
+            if(run.contract=="courier"&&run.room>=3&&amount>=450)return 180;
+            if(run.contract=="collector"&&run.room>=4&&amount>=700&&count>=5)return 350;
+            if(run.contract=="frontier"&&run.room>=9&&amount>=1200)return 700;
+            return 0;
         }
         public static bool Settle(Profile profile) {
             var r=profile.run;var t=r?.trade;
@@ -140,7 +143,7 @@ namespace Overstack {
             if(profile.receipts.Any(p=>p.id==t.id))return false;
             var b=Buyer(r.room);if(b==null||b.id!=t.buyer||t.lines.Count==0||t.amount!=t.lines.Sum(p=>p.value)||t.lines.Select(p=>p.id).Distinct().Count()!=t.lines.Count)return false;
             foreach(var l in t.lines){var p=r.cargo.items.Find(i=>i.id==l.id);if(p==null||p.value!=l.baseValue||Offer(p,b)!=l.value)return false;}
-            if(t.bonus>0&&r.contractPaid)return false;
+            if(t.bonus!=Bonus(r,t.amount,t.lines.Count))return false;
             int balance;try{balance=checked(profile.credits+t.amount+t.bonus);}catch(OverflowException){return false;}
             var receipt=new Receipt{id=t.id,amount=t.amount,bonus=t.bonus};
             profile.credits=balance;profile.receipts.Add(receipt);r.sales.Add(receipt);
