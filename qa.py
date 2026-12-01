@@ -575,10 +575,20 @@ def pickup_overflow_retry(page, ctx, size):
     assert page.evaluate('S.cargo465.pending.id==="retry" && S.cargo465.items.length===30')
     shot(page,f'overflow-full-{size[0]}')
     page.reload(wait_until='load')
-    page.wait_for_function('window.__test')
+    # Match the ordinary ready() asset preconditions after a hard reload.
+    page.wait_for_function('window.__test && dnaGrounds.every(i=>i.complete&&i.naturalWidth)&&Object.values(renderedActors).every(i=>i.complete&&i.naturalWidth)',timeout=30000)
+    page.evaluate('document.fonts.ready')
     page.evaluate('restore();openCargo()')
     assert page.evaluate('!debug && S.cargo465.pending.id==="retry" && S.cargo465.items.length===30')
-    page.locator('[data-id="full-0"]').click()
+    item=page.locator('[data-id="full-0"]')
+    item.wait_for()
+    geometry=item.evaluate("""e=>{const r=e.getBoundingClientRect(),h=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+      return {box:[r.x,r.y,r.width,r.height],hit:h?.tagName,hitOwn:!!h&&(h===e||e.contains(h)),items:document.querySelectorAll('#cargoGrid .cargoItem').length,
+      ready:document.readyState,visible:document.visibilityState,phase:S.phase,pending:S.cargo465.pending.id}}""")
+    (folder/f'overflow-reload-{size[0]}.json').write_text(json.dumps(geometry,indent=2),encoding='utf-8')
+    assert geometry['items']==30 and geometry['hitOwn'], geometry
+    item.click()
+    assert item.evaluate("e=>e.classList.contains('chosen')"), 'Real input did not select the restored item'
     page.click('#cargoDrop')
     page.click('#cargoAccept')
     assert page.evaluate('S.cargo465.items.length===30 && S.cargo465.pending===null')
@@ -1537,6 +1547,53 @@ def cargo_return_492(page, ctx, size):
     assert snapshot()==before
     shot(page,'cargo-return-settled-492')
 
+def physical_full_cargo_493(page, ctx, size):
+    page.emulate_media(reduced_motion='reduce')
+    # Deterministic stress fixture: ordinary world encounter with a full
+    # already-owned cargo grid. Does not represent a natural run economy.
+    page.evaluate("""()=>{__test.reset(47533);__test.clear();__test.debugOff();
+      take(S.offered[0]);S.cargo465={items:Array.from({length:30},(_,i)=>({id:'stress493-'+i,
+      x:i%6,y:Math.floor(i/6),w:1,h:1,art:'chip',kind467:'microchip',name:'Микросхема',rarity:0,value:45})),pending:null,opened:[]};
+      if(!save())throw Error('Full cargo fixture save failed')}""")
+    p=page.locator('.worldLoot474')
+    if not page.evaluate('__test.worldLoot474().near'):
+        p.click()
+        page.wait_for_function('__test.worldLoot474().near&&!__test.worldLoot474().flight')
+    p.click()
+    page.locator('#cargoAccept').wait_for()
+    assert page.evaluate("S.loot474.cursor===0&&S.cargo465.items.length===30&&validSave(read(STORE))")
+    initial=page.evaluate("JSON.stringify(read(STORE).state.cargo465)")
+    page.click('#cargoAccept')
+    assert page.evaluate("S.loot474.cursor===0&&S.cargo465.items.length===30")
+    assert page.evaluate("JSON.stringify(read(STORE).state.cargo465)")==initial
+    shot(page,'physical-full-cargo-493')
+    page.reload(wait_until='load')
+    page.wait_for_function('window.__test && dnaGrounds.every(i=>i.complete&&i.naturalWidth)&&Object.values(renderedActors).every(i=>i.complete&&i.naturalWidth)',timeout=30000)
+    page.evaluate('document.fonts.ready')
+    page.evaluate('restore();openCargo()')
+    assert page.evaluate("S.loot474.cursor===0&&S.cargo465.items.length===30&&validSave(read(STORE))")
+    item=page.locator('[data-id="stress493-0"]')
+    item.scroll_into_view_if_needed()
+    box=item.bounding_box()
+    grid=page.locator('#cargoGrid').bounding_box()
+    assert box and grid
+    page.mouse.move(box['x']+box['width']/2,box['y']+box['height']/2)
+    page.mouse.down()
+    assert item.evaluate("e=>e.classList.contains('held')")
+    page.mouse.move(grid['x']+2.5*grid['width']/6,grid['y']+1.5*grid['height']/5,steps=4)
+    page.evaluate("window.dispatchEvent(new Event('scroll'))")
+    page.mouse.up()
+    assert page.locator('.held,[data-drag-active481],.repackRoutes491,.cargoPreviewFeedback491,[data-preview]').count()==0
+    assert page.evaluate("JSON.stringify(read(STORE).state.cargo465)")==initial
+    assert page.evaluate("S.loot474.cursor===0&&S.cargo465.items.length===30")
+    item.click()
+    assert item.evaluate("e=>e.classList.contains('chosen')")
+    page.click('#cargoDrop')
+    assert page.evaluate("S.cargo465.items.length===29&&S.loot474.cursor===0")
+    page.click('#cargoAccept')
+    assert page.evaluate("S.loot474.cursor===1&&S.cargo465.items.length===30&&S.cargo465.items.some(p=>p.id===S.loot474.contents[0].id)&&validSave(read(STORE))")
+    shot(page,'physical-full-retry-493')
+
 def lab_meta(page, ctx, size):
     page.goto(url+'/Component_Lab_4.67.html',wait_until='load',timeout=45000)
     frame=page.frame_locator('#frame')
@@ -1552,7 +1609,7 @@ def check(browser, fn, size):
     options = {'viewport':{'width':size[0],'height':size[1]},'device_scale_factor':1}
     if fn.__name__ in ('trade_touch_tap','world_loot_touch_476'):
         options['has_touch']=True
-    recording = size == (390,844) and fn.__name__ in ('home','cargo','trade','garage','pickup_rearrange','pickup_fragmentation','trade_vfx_capture','natural_combat_capture','evacuation_471','world_loot_474','loot_motion_475','manifest_transfer_478','direct_pickup_479','rotate_pending_480','loaded_hinge_483','rarity_reveal_489','cargo_weight_490','cargo_return_492')
+    recording = size == (390,844) and fn.__name__ in ('home','cargo','trade','garage','pickup_rearrange','pickup_fragmentation','trade_vfx_capture','natural_combat_capture','evacuation_471','world_loot_474','loot_motion_475','manifest_transfer_478','direct_pickup_479','rotate_pending_480','loaded_hinge_483','rarity_reveal_489','cargo_weight_490','cargo_return_492','physical_full_cargo_493')
     if recording:
         options.update(record_video_dir=str(folder/'motion'),record_video_size={'width':390,'height':844})
     context = browser.new_context(**options)
@@ -1595,7 +1652,7 @@ try:
             for size in [(320,568),(390,844),(430,932)]:
                 for fn in (cargo,cargo_rarity,trade,garage,pickup_overflow_retry,cargo_stability_473,cargo_repeat_473,world_loot_474,world_loot_press_476,manifest_layout_477,valuable_discard_481):
                     report['cases'].append(check(browser,fn,size))
-            for fn in (lab_cargo,reduced_cargo,packing_stress,cargo_cancel,cargo_audio,trade_gestures,trade_touch_tap,catalog_identity,pickup_fragmentation,sale_navigation,pickup_rearrange,pickup_budget,sale_persistence,trade_scaling,trade_vfx_capture,natural_combat_capture,audio_live,performance_probe,trade_transfer_restore,lab_meta,evacuation_471,weapon_vfx_472,expedition_policy_472,trade_write_failure_473,multi_loot_475,loot_motion_475,world_loot_touch_476,loot_skip_476,manifest_transfer_478,direct_pickup_479,rotate_pending_480,physical_crate_contents_482,loaded_hinge_483,crate_scene_485,rarity_reveal_489,cargo_weight_490,cargo_return_492):
+            for fn in (lab_cargo,reduced_cargo,packing_stress,cargo_cancel,cargo_audio,trade_gestures,trade_touch_tap,catalog_identity,pickup_fragmentation,sale_navigation,pickup_rearrange,pickup_budget,sale_persistence,trade_scaling,trade_vfx_capture,natural_combat_capture,audio_live,performance_probe,trade_transfer_restore,lab_meta,evacuation_471,weapon_vfx_472,expedition_policy_472,trade_write_failure_473,multi_loot_475,loot_motion_475,world_loot_touch_476,loot_skip_476,manifest_transfer_478,direct_pickup_479,rotate_pending_480,physical_crate_contents_482,loaded_hinge_483,crate_scene_485,rarity_reveal_489,cargo_weight_490,cargo_return_492,physical_full_cargo_493):
                 report['cases'].append(check(browser,fn,(390,844)))
         finally:
             browser.close()

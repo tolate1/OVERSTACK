@@ -91,7 +91,7 @@
     ]
   },
   "cargo473.controller.js": {
-    "sha256": "c8dc7bcd2386ade7cb13b6029c4adccef68f4f5c0bc0b81c6d8ba03ef719d6c0",
+    "sha256": "c7a40af313dd1707790f6a2763e8cc5964e5779472aed42e9dbc4a86f375067b",
     "parts": [
       "source-parts/cargo473.controller.part"
     ]

@@ -226,7 +226,7 @@ function openCargo(back=renderPauseMenu,lab=false){let c=lab?window.cargoLab465?
  };
  grid.onpointerdown=e=>{if(!connected()||dragging||e.isPrimary===false||e.button!==0)return;const b=e.target.closest('.cargoItem[data-id]'),p=c.items.find(p=>p.id===b?.dataset.id);if(!p)return;const r=grid.getBoundingClientRect();if(!r.width||!r.height)return;e.preventDefault();e.stopPropagation();b.getAnimations().forEach(a=>a.cancel());select(p.id);
   try{grid.setPointerCapture(e.pointerId)}catch{status.textContent='Не удалось захватить предмет. Повтори.';return}
-  dragging={id:p.id,pointer:e.pointerId,rect:r,dx:e.clientX-r.left-p.x*r.width/6,dy:e.clientY-r.top-p.y*r.height/5,startX:e.clientX,startY:e.clientY,key:null,cache:new Map()};closeDiscard481();panel.dataset.dragActive481='true';b.classList.add('held');cue('grab')
+  dragging={id:p.id,items:c.items,pointer:e.pointerId,rect:r,dx:e.clientX-r.left-p.x*r.width/6,dy:e.clientY-r.top-p.y*r.height/5,startX:e.clientX,startY:e.clientY,key:null,cache:new Map()};closeDiscard481();panel.dataset.dragActive481='true';b.classList.add('held');cue('grab')
  };
  grid.onpointermove=e=>{const d=dragging;if(!d||e.pointerId!==d.pointer)return;e.preventDefault();e.stopPropagation();preview(e,d)};
  grid.onpointerup=e=>{const d=dragging;if(!d||e.pointerId!==d.pointer)return;e.preventDefault();e.stopPropagation();dragging=null;
@@ -250,7 +250,7 @@ function openCargo(back=renderPauseMenu,lab=false){let c=lab?window.cargoLab465?
    else {cue('blocked');return492()}
    return
   }
-  if(!connected()||!p||!moved||(x===p.x&&y===p.y)){announce();if(moved)return492();return}
+  if(!connected()||!p||c.items!==d.items||!moved||(x===p.x&&y===p.y)){announce();if(moved&&c.items===d.items)return492();return}
   const packed=plan(d,x,y);if(!packed){status.textContent='Недостаточно места';cue('blocked');announce();return492();return}
   if(commit(packed,c.pending)){cue('place');paint();if(panel.classList.contains('lootManifest477'))window.cargoLand490?.(nodes.get(d.id),c.items.find(p=>p.id===d.id))}
   else return492()
@@ -259,7 +259,7 @@ function openCargo(back=renderPauseMenu,lab=false){let c=lab?window.cargoLab465?
  grid.onlostpointercapture=e=>{if(dragging&&e.pointerId===dragging.pointer)cancel()};
  grid.onclick=e=>{const b=e.target.closest('.cargoItem[data-id]');if(b&&nodes.has(b.dataset.id)&&e.detail===0)select(b.dataset.id)};
  const abort=new AbortController();
- window.addEventListener('blur',()=>{closeDiscard481();cancel()},{signal:abort.signal});window.addEventListener('resize',cancel,{signal:abort.signal});window.addEventListener('scroll',()=>{if(dragging?.pending)cancel()},{capture:true,signal:abort.signal});window.addEventListener('pagehide',()=>{closeDiscard481();cancel()},{signal:abort.signal});window.addEventListener('keydown',e=>{
+ window.addEventListener('blur',()=>{closeDiscard481();cancel()},{signal:abort.signal});window.addEventListener('resize',cancel,{signal:abort.signal});window.addEventListener('scroll',()=>{if(dragging)cancel()},{capture:true,signal:abort.signal});window.addEventListener('pagehide',()=>{closeDiscard481();cancel()},{signal:abort.signal});window.addEventListener('keydown',e=>{
   if(!dragging){if(e.key==='Escape'&&discardTarget){e.preventDefault();e.stopImmediatePropagation();closeDiscard481();panel.querySelector('#cargoDrop')?.focus({preventScroll:true})}return;}
   if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();cancel()}
   else if(dragging.pending&&(e.code==='KeyR'||e.key.toLowerCase()==='r')){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)rotateHeld480()}
