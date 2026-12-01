@@ -1,0 +1,70 @@
+name: OVERSTACK native Windows player
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths: ['UnityProject/**', '.github/workflows/unity-windows.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: overstack-native-windows-${{ github.event.pull_request.head.ref || github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    # Never run credential-bearing builds for forks or arbitrary PR branches.
+    if: github.repository == 'tolate1/OVERSTACK' && ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/unity/6.3-migration') || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'unity/6.3-migration'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Check Unity activation configuration
+        id: activation
+        shell: bash
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          set +x
+          if [[ -z "$UNITY_EMAIL" || -z "$UNITY_PASSWORD" ]] || [[ -z "$UNITY_LICENSE" && -z "$UNITY_SERIAL" ]]; then
+            echo "::error::Unity activation is not configured. See UnityProject/README.md. No player was built."
+            exit 1
+          fi
+          echo "Unity activation inputs configured. Values are not printed."
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Export native game assets
+        run: python UnityProject/Tools/export_models.py
+      - name: Compile Unity scripts, import assets and build player
+        uses: game-ci/unity-builder@4423ee75828dff56037d1d1cfdac6b68e3a6ba00 # v4.8.2
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: UnityProject
+          unityVersion: auto
+          targetPlatform: StandaloneWindows64
+          buildMethod: ProjectBootstrap.BuildWindowsCI
+          buildsPath: build
+          buildName: OVERSTACK
+          allowDirtyBuild: true
+      - name: Verify native player layout
+        run: |
+          test -s build/StandaloneWindows64/OVERSTACK.exe
+          test -s build/StandaloneWindows64/UnityPlayer.dll
+          test -d build/StandaloneWindows64/OVERSTACK_Data
+          printf '%s\n' "$(git rev-parse HEAD)" > build/StandaloneWindows64/SOURCE-COMMIT.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OVERSTACK-Windows-x64
+          path: build/StandaloneWindows64/
+          if-no-files-found: error
+          retention-days: 30
