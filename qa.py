@@ -2176,6 +2176,166 @@ def paid_checkpoint_recovery_504(page, ctx, size):
         shot(page,f'weapon-funding-504-{size[0]}')
 
 
+
+def mount_sequence_505(page, ctx, size):
+    page.emulate_media(reduced_motion='no-preference')
+    page.evaluate("__test.reset(50501);debugMeta466={credits:15000,owned:[],receipts:{},equipped:'pulse'};garage466()")
+    bench=page.locator('.weaponBench467')
+    page.wait_for_function("document.querySelector('.weaponMount509')?.complete&&document.querySelector('.weaponBench467 .weaponRender470')?.complete")
+    assert bench.get_attribute('data-install505')=='ready'
+    assert bench.locator('.mountContacts505 path').count()==4
+    contacts=page.evaluate('__test.mountContacts505()')
+    assert len(contacts)==4 and len({tuple(p) for p in contacts})==4
+    assert all(0<u<1 and 0<v<1 for u,v in contacts),contacts
+    # Observe real moving image vs fixed stand; capture the minimum displacement
+    # on actual frames rather than asserting only that a CSS class exists.
+    page.evaluate("""()=>{
+      const b=document.querySelector('.weaponBench467'),img=b.querySelector('.weaponRender470'),mount=b.querySelector('.weaponMount509');
+      const log=window.qaMount505={phases:[],frames:[],done:false};
+      let started=false,raf=0;const start=performance.now();
+      const observer=new MutationObserver(()=>{
+        const state=b.dataset.install505;
+        if(log.phases.at(-1)!==state)log.phases.push(state);
+        if(state!=='ready')started=true
+      });
+      observer.observe(b,{attributes:true,attributeFilter:['data-install505']});
+      function frame(now){
+        const state=b.dataset.install505;
+        if(state!=='ready')started=true;
+        if(started){
+          const a=img.getBoundingClientRect(),m=mount.getBoundingClientRect();
+          log.frames.push({state,dy:a.y-m.y,dx:a.x-m.x,contacts:Number(getComputedStyle(b.querySelector('.mountContacts505')).opacity)});
+          if(state==='ready'){log.done=true;observer.disconnect();return}
+        }
+        if(now-start<4500)raf=requestAnimationFrame(frame);else{log.done=true;observer.disconnect()}
+      }
+      raf=requestAnimationFrame(frame)
+    }""")
+    page.locator('[data-weapon466="rail"]').click()
+    assert page.evaluate("meta466().equipped==='rail'&&meta466().credits===12500")
+    page.wait_for_function('window.qaMount505.done',timeout=5500)
+    capture=page.evaluate('window.qaMount505')
+    (folder/f'mount-sequence-505-{size[0]}.json').write_text(json.dumps(capture,indent=2),encoding='utf-8')
+    assert 'lowering' in capture['phases'] and 'ready' in capture['phases'],capture
+    assert any(f['dy']<-2 for f in capture['frames']),capture
+    assert any(f['state']=='locking' and f['contacts']>.5 for f in capture['frames']),capture
+    assert abs(capture['frames'][-1]['dy'])<1 and abs(capture['frames'][-1]['dx'])<1,capture
+    rail_src=bench.locator('.weaponRender470').get_attribute('src')
+    shot(page,f'mount-rail-settled-505-{size[0]}')
+    # Rapid replacement in one event turn: older animation may not win.
+    page.evaluate("""()=>{
+      document.querySelector('[data-weapon466="tesla"]').click();
+      document.querySelector('[data-weapon466="rail"]').click()
+    }""")
+    assert page.evaluate("meta466().equipped==='rail'&&meta466().credits===500")
+    page.wait_for_function("document.querySelector('.weaponBench467').dataset.install505==='ready'",timeout=3500)
+    assert bench.get_attribute('data-install-kind505')=='rail'
+    assert bench.locator('.weaponRender470').get_attribute('src')==rail_src
+    assert bench.locator('.weaponRender470').evaluate('e=>e.getAnimations().length===0')
+    assert bench.locator('.mountContacts505').evaluate('e=>Number(getComputedStyle(e).opacity)===0')
+    page.emulate_media(reduced_motion='reduce')
+    page.locator('[data-weapon466="tesla"]').click()
+    assert bench.get_attribute('data-install505')=='ready'
+    assert page.evaluate("meta466().equipped==='tesla'&&meta466().credits===500")
+    assert bench.locator('.weaponRender470').evaluate('e=>e.getAnimations().length===0')
+    assert bench.locator('.mountContacts505').evaluate('e=>Number(getComputedStyle(e).opacity)===0')
+    shot(page,f'mount-tesla-reduced-505-{size[0]}')
+
+def carriage_continuity_505(page, ctx, size):
+    page.emulate_media(reduced_motion='reduce')
+    page.evaluate("""()=>{
+      __test.reset(50502);__test.debugOff();S.phase='exit';
+      S.cargo465={items:[
+        {id:'pose505-a',x:0,y:0,w:1,h:1,art:'chip',kind467:'microchip',name:'Микросхема',rarity:0,value:45},
+        {id:'pose505-b',x:1,y:0,w:1,h:1,art:'servo',kind467:'bearing',name:'Подшипник',rarity:1,value:80},
+        {id:'pose505-c',x:2,y:0,w:1,h:4,art:'rod',kind467:'rod',name:'Энергостержень',rarity:3,value:1200}
+      ],pending:null,opened:[]};save();trade466()
+    }""")
+    page.locator('#tradeGo').click()
+    page.wait_for_function('S.sale466?.active')
+    rows=page.evaluate("""()=>{
+      const z=S.sale466.transfer470,items=S.cargo465.items;
+      const at=(f,reduce)=>__test.cargoPose505({...z,held:z.required*f,complete:f===1},items,reduce);
+      return {normal:[0,.15/3,.55/3,.92/3,.999/3,.35,1].map(f=>at(f,false)),
+              reduced:[.15/3,.55/3,.92/3,1].map(f=>at(f,true))}
+    }""")
+    a,b,c,d,e,f,g=rows['normal']
+    assert [p['phase'] for p in rows['normal']]==['scan','scan','carry','seat','seat','scan','ready'],rows
+    assert a['sy']>a['ey'] and a['y']==a['sy'] and c['ey']<c['y']<c['sy']
+    assert a['gap']>b['gap']>=c['gap'] and e['gap']>d['gap']>c['gap'],rows
+    assert d['y']==d['ey'] and e['cargoY']<d['cargoY']<d['ey']
+    assert f['loaded']==1 and f['id']=='pose505-b'
+    assert g['complete'] and g['loaded']==3 and g['id'] is None
+    ra,rb,rc,rd=rows['reduced']
+    assert ra['y']==ra['sy'] and abs(rb['y']-(rb['sy']+rb['ey'])/2)<.01 and rc['y']==rc['ey'] and rd['loaded']==3
+    # Controlled drawing evidence, captured in the same synchronous task,
+    # including the finished socket. Restore the authoritative clock before
+    # returning control to the actual game loop.
+    frames=page.evaluate("""()=>{
+      const z=S.sale466.transfer470,held=z.held,complete=z.complete;
+      const before=JSON.stringify({cargo:S.cargo465,credits:meta466().credits,rng:[spawnState,combatState,lootState]});
+      const captures=[];
+      try{
+        for(const [name,f] of [['scan',.05],['carry',.20],['seat',.31],['ready',1]]){
+          z.held=z.required*f;z.complete=f===1;draw();
+          captures.push({name,png:cv.toDataURL('image/png'),pose:__test.cargoPose505(z,S.cargo465.items,true)})
+        }
+      }finally{z.held=held;z.complete=complete;draw()}
+      const unchanged=before===JSON.stringify({cargo:S.cargo465,credits:meta466().credits,rng:[spawnState,combatState,lootState]});
+      return {captures,unchanged}
+    }""")
+    assert frames['unchanged']
+    for frame in frames['captures']:
+        png=frame.pop('png')
+        (folder/f"carriage-{frame['name']}-505-{size[0]}.png").write_bytes(base64.b64decode(png.split(',',1)[1]))
+    rows['frames']=frames['captures']
+    hold=page.evaluate("""()=>{
+      S.x=12;S.y=12;keys.clear();const z=S.sale466.transfer470;
+      const before=__test.cargoPose505(z,S.cargo465.items,false),outside=!__test.transfer470().inside;
+      __test.tick(60);
+      return {outside,stillOutside:!__test.transfer470().inside,before,after:__test.cargoPose505(z,S.cargo465.items,false)}
+    }""")
+    assert hold['outside'] and hold['stillOutside'] and hold['before']==hold['after'],hold
+    rows['paused']=hold
+    (folder/f'carriage-continuity-505-{size[0]}.json').write_text(json.dumps(rows,indent=2),encoding='utf-8')
+    assert page.evaluate("S.cargo465.items.length===3&&meta466().credits===0&&!S.sale466.done")
+
+def loot_object_motion_505(page, ctx, size):
+    page.emulate_media(reduced_motion='no-preference')
+    def encounter(seed_value):
+        page.evaluate("seed=>{__test.reset(seed);__test.clear();__test.debugOff();take(S.offered[0])}",seed_value)
+        p=page.locator('.worldLoot474')
+        if not page.evaluate('__test.worldLoot474().near'):
+            p.click()
+            page.wait_for_function('__test.worldLoot474().near&&!__test.worldLoot474().flight')
+        p.click()
+        page.locator('.lootTray475').wait_for()
+        page.wait_for_function("!document.querySelector('#cargoAccept').disabled")
+        return page.evaluate("""()=>[...document.querySelectorAll('.lootSlot475')].map(e=>{
+          const svg=e.querySelector(':scope > svg'),s=getComputedStyle(svg);
+          return {tier:Number(e.dataset.tier489),name:s.animationName,duration:parseFloat(s.animationDuration),
+            geometry:{w:svg.clientWidth,h:svg.clientHeight},id:S.loot474.contents[Number(e.dataset.index)].id}
+        })""")
+    first=encounter(47533)
+    assert [p['tier'] for p in first]==[0,1,3],first
+    expected=['identifyObjectI505','identifyObjectII505','identifyObjectIII505','identifyObjectIV505']
+    assert all(p['name']==expected[p['tier']] for p in first),first
+    shot(page,f'loot-object-legendary-505-{size[0]}')
+    before=page.evaluate("JSON.stringify({contents:S.loot474.contents,cursor:S.loot474.cursor,cargo:S.cargo465,rng:[spawnState,combatState,lootState],credits:meta466().credits})")
+    page.emulate_media(reduced_motion='reduce')
+    assert page.evaluate("""()=>[...document.querySelectorAll('.lootSlot475>svg')].every(e=>getComputedStyle(e).animationName==='none'&&getComputedStyle(e).transform==='none')""")
+    assert page.evaluate("JSON.stringify({contents:S.loot474.contents,cursor:S.loot474.cursor,cargo:S.cargo465,rng:[spawnState,combatState,lootState],credits:meta466().credits})")==before
+    assert page.locator('#cargoAccept').is_enabled()
+    page.emulate_media(reduced_motion='no-preference')
+    rare_seed=page.evaluate("()=>{for(let i=1;i<=10000;i++)if(Cargo465.roll(i,1).rarity===2)return i;throw Error('No rare seed')}")
+    rare=encounter(rare_seed)
+    assert any(p['tier']==2 and p['name']==expected[2] for p in rare),rare
+    assert all(p['geometry']['w']>0 and p['geometry']['h']>0 for p in first+rare)
+    assert all(abs(p['duration']-[.18,.25,.34,.44][p['tier']])<.001 for p in first+rare)
+    (folder/f'loot-object-motion-505-{size[0]}.json').write_text(json.dumps(first+rare,indent=2),encoding='utf-8')
+    shot(page,f'loot-object-rare-505-{size[0]}')
+
+
 def lab_meta(page, ctx, size):
     page.goto(url+'/Component_Lab_4.67.html',wait_until='load',timeout=45000)
     frame=page.frame_locator('#frame')
@@ -2191,7 +2351,7 @@ def check(browser, fn, size):
     options = {'viewport':{'width':size[0],'height':size[1]},'device_scale_factor':1}
     if fn.__name__ in ('trade_touch_tap','world_loot_touch_476'):
         options['has_touch']=True
-    recording = size == (390,844) and fn.__name__ in ('home','cargo','trade','garage','pickup_rearrange','pickup_fragmentation','trade_vfx_capture','natural_combat_capture','evacuation_471','world_loot_474','loot_motion_475','manifest_transfer_478','direct_pickup_479','rotate_pending_480','loaded_hinge_483','rarity_reveal_489','loot_identification_508','mounted_arsenal_509','cargo_selection_509','weapon_complete_504','extraction_receipt_504','paid_checkpoint_recovery_504','cargo_weight_490','cargo_return_492','physical_full_cargo_493','world_trader_494','trade_cargo_projection_495','settlement_presentation_496')
+    recording = size == (390,844) and fn.__name__ in ('home','cargo','trade','garage','pickup_rearrange','pickup_fragmentation','trade_vfx_capture','natural_combat_capture','evacuation_471','world_loot_474','loot_motion_475','manifest_transfer_478','direct_pickup_479','rotate_pending_480','loaded_hinge_483','rarity_reveal_489','loot_identification_508','mounted_arsenal_509','cargo_selection_509','weapon_complete_504','extraction_receipt_504','paid_checkpoint_recovery_504','mount_sequence_505','carriage_continuity_505','loot_object_motion_505','cargo_weight_490','cargo_return_492','physical_full_cargo_493','world_trader_494','trade_cargo_projection_495','settlement_presentation_496')
     if recording:
         options.update(record_video_dir=str(folder/'motion'),record_video_size={'width':390,'height':844})
     context = browser.new_context(**options)
@@ -2243,6 +2403,8 @@ suite.extend((fn,size) for size in [(320,568),(390,844),(430,932),(1100,820)] fo
 suite.extend((fn,(390,844)) for fn in (lab_cargo,reduced_cargo,packing_stress,cargo_cancel,cargo_audio,trade_gestures,trade_touch_tap,catalog_identity,pickup_fragmentation,sale_navigation,pickup_rearrange,pickup_budget,sale_persistence,trade_scaling,trade_vfx_capture,natural_combat_capture,audio_live,performance_probe,trade_transfer_restore,lab_meta,evacuation_471,weapon_vfx_472,expedition_policy_472,trade_write_failure_473,multi_loot_475,loot_motion_475,world_loot_touch_476,loot_skip_476,manifest_transfer_478,direct_pickup_479,rotate_pending_480,physical_crate_contents_482,loaded_hinge_483,crate_scene_485,rarity_reveal_489,cargo_weight_490,cargo_return_492,physical_full_cargo_493,world_trader_494,trade_cargo_projection_495,settlement_presentation_496))
 # Add 16 independent viewport cases; preserve all existing 102 cases.
 suite.extend((fn,size) for size in [(320,568),(390,844),(430,932),(1100,820)] for fn in (weapon_complete_504,weapon_stale_frame_504,extraction_receipt_504,paid_checkpoint_recovery_504))
+# 12 additional 5.05 physical interactions; no prior cases removed.
+suite.extend((fn,size) for size in [(320,568),(390,844),(430,932),(1100,820)] for fn in (mount_sequence_505,carriage_continuity_505,loot_object_motion_505))
 priority={'trade_preview_507':-3,'loot_identification_508':-2,'mounted_arsenal_509':-1,'cargo_selection_509':-1,'world_trader_494':0,'trade_cargo_projection_495':1,'settlement_presentation_496':2,'manifest_layout_477':3,'world_loot_474':4,'trade':5}
 suite.sort(key=lambda pair:priority.get(pair[0].__name__,6))
 known={f'{fn.__name__}-{size[0]}' for fn,size in suite}
