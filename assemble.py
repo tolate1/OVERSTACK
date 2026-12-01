@@ -4,6 +4,7 @@ from art.hauler470 import render
 from prototypes.bench510 import bake as bake_bench509, anchors as bench_anchors510, layers as bench_layers510
 from patches.physical505 import apply_505, bind_contacts_505
 from patches.expeditions506 import apply_506
+from gameplay.salvage507_art import bake507
 from art.salvage471 import bake, alpha_bounds
 from art.bake_cache488 import cached_bake
 root = Path(__file__).resolve().parent
@@ -77,6 +78,7 @@ patch_hook504("const paid=receipt(run),sold=run.sale466?.done;\n if(sold)return"
 patch_hook504("Премия выплачивается вместе с первой успешной сделкой, если условия выполнены.", "Премия выплачивается один раз за экспедицию при первой сделке, удовлетворяющей условиям.")
 patch_hook504("Три типа контейнеров · обычная торговля", "Физические контейнеры · обычная торговля")
 patch_hook504("const run=S,d=definition(run),paid=receipt(run),lost=cargoValue(run.cargo465?.items||[]),sold=run.sale466?.done?run.sale466.amount:0;", "const run=S,d=definition(run),paid=receipt(run)+(window.salvage507?.previousBonus(run)||0),lost=cargoValue(run.cargo465?.items||[]),sold=(run.sale466?.done?run.sale466.amount:0)+(run.salvage507?.tradeHistory||[]).reduce((n,s)=>n+s.amount,0);")
+patch_hook504("window.expedition506={startFields,validRun,crateProfile,chooseCrate,enrich,drawCrateMark,saleBonus,extraTime:", "window.expedition506={startFields,validRun,crateProfile,chooseCrate,enrich,drawCrateMark,saleBonus,contractRows,extraTime:")
 patch += b'<style id="salvage507-style">\n' + (root/'gameplay/salvage507.css').read_bytes() + b'\n</style>\n<script id="salvage507-script">\n' + (root/'gameplay/salvage507.js').read_bytes() + b'\n</script>\n'
 
 # Bake authored meshes offline; mobile devices only draw the cached raster assets.
@@ -112,6 +114,11 @@ assets471['settlement'] = base64.b64encode(settlement).decode('ascii')
 if patch.count(b'__SALVAGE_ASSETS471__') != 1:
     raise SystemExit('Missing salvage asset token')
 patch=patch.replace(b'__SALVAGE_ASSETS471__',json.dumps(assets471,separators=(',',':')).encode())
+# Separate world crate body/lid and new component art; shared projection.
+art507=bake507()
+assert len(art507['crates'])==4 and len(art507['items'])==4
+if patch.count(b'__SALVAGE507_ART__')!=1: raise SystemExit('Missing 5.07 art token')
+patch=patch.replace(b'__SALVAGE507_ART__',json.dumps(art507,separators=(',',':')).encode('utf-8'))
 # Route the original synth effects through the same mixer as recorded samples.
 for original,replacement in [(b'g.connect(audio.destination);o.start(t);',b'g.connect(window.audioBusEnsure468?.()?.ui||audio.destination);o.start(t);'),(b'master.connect(audio.destination);let o=',b'master.connect(window.audioBusEnsure468?.()?.combat||audio.destination);let o=')]:
     if game.count(original)!=1: raise SystemExit('Legacy audio output hook mismatch')
