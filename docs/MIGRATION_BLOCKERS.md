@@ -6,3 +6,5 @@
 
 - R6 compilation failed in runs 46666592788 and 46666577906 with CS0136 local y collision. R6.1 scopes switch case and repairs arena scale/HUD/capture fixtures. New CI pending.
 - R5 evidence downloaded and visually reviewed against original Firefox artifact 15497110900: incorrect arena aspect, blank lower HUD, overlapping player/crate capture and simplified cargo/trade. See qa/Godot-G1-R6-visual-audit-devlog.md. Formal visual acceptance still open.
+
+- R7 source implementation pending native compile, actual transfer captures and risky trade/relay/save acceptance. Exact original trade lighting/typography, motion comparison remain open.

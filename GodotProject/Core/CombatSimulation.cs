@@ -15,7 +15,7 @@ namespace Overstack {
             r.projectiles.Add(new ProjectileState{x=e.x,z=e.z,vx=(float)Math.Cos(angle)*speed,vz=(float)Math.Sin(angle)*speed,damage=damage,life=3.5f,radius=radius});
         }
         static void Attack(Expedition r,EnemyState e,CombatRules.Effect fx){
-            var d=CombatRules.Enemies[e.kind];float damage=d.damage*(float)Math.Pow(CombatRules.Difficulty(r),.65)*(e.bossIndex>=10?.69f:1);
+            var d=CombatRules.Enemies[e.kind];float damage=d.damage*(float)Math.Pow(CombatRules.Difficulty(r),.65)*(e.bossIndex>=10?.69f:1)*e.damageScale;
             float dx=e.aimX-e.x,dz=e.aimZ-e.z,angle=(float)Math.Atan2(dz,dx),length=Math.Max(.001f,CombatRules.Distance(e.x,e.z,e.aimX,e.aimZ));
             if(e.kind=="mite"||e.kind=="interceptor"||e.kind=="chameleon"){
                 if(Dist(r,e)<.72f)CombatRules.Hurt(r,damage,fx);

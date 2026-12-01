@@ -11,9 +11,7 @@ namespace Overstack {
         readonly Dictionary<MineState,Node3D> mineArt=new();
         readonly Dictionary<string,string> itemLayout=new();
         Node3D outpostArt,escortArt,orbitArt;
-        MeshInstance3D dockArt;
-        Node3D dockBeacon;
-        readonly List<AudioStreamPlayer> voices=new();
+         readonly List<AudioStreamPlayer> voices=new();
         int voiceCursor;
         Button crateAction,traderAction,dashAction;
         Label crateMarker,traderMarker,objectiveMarker;
@@ -23,7 +21,7 @@ namespace Overstack {
         static readonly Color Threat=new("#f2a05d");
         void ResetPresentation(){
             warnings.Clear();warningKeys.Clear();mineArt.Clear();itemLayout.Clear();
-            outpostArt=escortArt=orbitArt=dockBeacon=null;dockArt=null;lastHp=-1;
+            outpostArt=escortArt=orbitArt=null;lastHp=-1;
         }
         // Build a single immediate mesh for each warning, rather than one node per segment.
         MeshInstance3D Overlay(Node3D parent,Color color){
@@ -202,12 +200,6 @@ namespace Overstack {
             if(GodotObject.IsInstanceValid(crateMarker)){crateMarker.Visible=screen=="world"&&exit&&near&&R.crate.hold.items.Count>0;MarkerAt(crateMarker,CratePos(),R.crate.opened?"КОНТЕЙНЕР":"СИГНАЛ ГРУЗА");}
             if(GodotObject.IsInstanceValid(traderMarker)){traderMarker.Visible=available&&Near(TraderPos(),1.5f);MarkerAt(traderMarker,TraderPos(),"ТОРГОВЕЦ");}
             if(GodotObject.IsInstanceValid(objectiveMarker)){objectiveMarker.Visible=Pending; if(Pending)MarkerAt(objectiveMarker,R.trade.Blocked?RelayPos(R.trade.relayDone):DockPos(),R.trade.Blocked?"РЕЛЕ СВЯЗИ":"ПОГРУЗКА");}
-            if(Pending&&!GodotObject.IsInstanceValid(dockArt)){
-                dockBeacon=Model("gadget_beacon",world,DockPos(),.22f);
-                dockArt=Overlay(world,new Color(Accent,.9f));dockArt.Mesh=ZoneMesh(new[]{new AttackZone{kind="disk",x=DockPos().X,z=DockPos().Z,outer=1.12f}},true);
-            }
-            if(GodotObject.IsInstanceValid(dockArt))dockArt.Visible=Pending&&!R.trade.Blocked;
-            if(GodotObject.IsInstanceValid(dockBeacon))dockBeacon.Visible=Pending&&!R.trade.Blocked;
         }
         Label WorldMarker(string text){
             var l=Text(page,text,0,0,144,28,12,Ink);l.HorizontalAlignment=HorizontalAlignment.Center;

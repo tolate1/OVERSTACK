@@ -6,3 +6,5 @@ Last technically verified commit dbba28385bb87b7b8f53b8ca5b81cd83cfe2e51a. Nativ
 Next: validate R6 and repair failures, then original trade choreography (R7), UI/menus (R8), remaining combat/FX gaps and full run/platform parity (R9). No G2 until all mandatory gates clear.
 
 R6 first CI failed CS0136; fixed in R6.1 candidate. First actual screenshot review performed (native 15496602219 and web Firefox 15497110900, report 131 passed). Visual gate remains open. See qa/Godot-G1-R6-visual-audit-devlog.md.
+
+R7 code candidate added; no change to 43% weighted estimate. Source evidence now includes sealed browser input archive 15495234480. R6.1 exact CI still in progress at inspection, R7 checks pending.

@@ -78,7 +78,8 @@ save('crate_shadow.png',ellipse_shadow())
 save('hull_shadow.png',hull_shadow())
 # Original merchantArt470.top comes from render('top') at default size.
 save('merchant_top.png',render('top'))
+save('merchant_iso.png',render('isometric'))
 save('merchant_shadow.png',ellipse_shadow((5,9,8,128)))
-assert len(report['assets'])==22
+assert len(report['assets'])==23
 (OUT/'crate_projection.json').write_text(json.dumps(report,indent=2)+'\n',encoding='utf-8')
 print('Restored original projected crate layers and salvage icons:',len(report['assets']))

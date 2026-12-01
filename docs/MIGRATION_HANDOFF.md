@@ -6,3 +6,5 @@ Working branch godot/4.7-migration, do not modify main or historical web/Unity b
 4. Save every coherent batch with tests, devlog, roadmap, parity score, blockers and next action; no new content/final tag before all functional/visual gates.
 
 R6.1: check exact CI after CS0136 fix and arena/HUD restoration. Review new physical crate standoff screenshots; source browser QA Firefox artifact 15497110900 available. Old screenshots revealed major HUD and arena composition gaps. Keep 43% until new evidence changes matrix.
+
+R7 candidate: original trade choreography, risk roles, immutable quote shape and source negotiation/receipt UI. Check G1_R_TRADE_POSE_OK plus negotiation/scan/carry/seat screenshots. Add actual risky trade relay/abort/resume regression, compare original motion; then R8 and R9. No parity increase until evidence.

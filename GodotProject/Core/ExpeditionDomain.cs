@@ -40,12 +40,13 @@ namespace Overstack {
         public bool opened; public Hold hold=new Hold();
         public List<string> revealed=new List<string>();
     }
-    [Serializable] public sealed class QuoteLine { public string id,name,kind; public int baseValue,value,rarity; }
+    [Serializable] public sealed class QuoteLine { public string id,name,kind; public int baseValue,value,rarity,w,h; }
     [Serializable] public sealed class Receipt { public string id; public int amount,bonus; }
     [Serializable] public sealed class Trade {
         public string id,buyer;
         public List<QuoteLine> lines=new List<QuoteLine>();
-        public int amount,bonus,relays,relayDone;
+        public int amount,bonus,relays,relayDone,quoteSchema;
+        public float hpScale=1,damageScale=1;
         public float required,held,relayHeld;
         public bool wave,done,aborted;
         public bool Blocked => wave&&relayDone<relays;
@@ -53,7 +54,7 @@ namespace Overstack {
     [Serializable] public sealed class EnemyState {
         public string kind,attackPattern; public int id,bossIndex,charges=3,sequence;
         public bool phase2,attackPhase2;
-        public float windTotal;
+        public float windTotal,damageScale=1;
         public float x,z,hp,maxHp,attack,slow,wind,aimX,aimZ;
     }
     [Serializable] public sealed class ProjectileState { public float x,z,vx,vz,damage,life,radius=.13f; }
@@ -146,8 +147,8 @@ namespace Overstack {
             var b=Buyer(run.room);if(b==null||run.trade!=null)return null;
             var chosen=new HashSet<string>(ids);var selected=run.cargo.items.Where(p=>chosen.Contains(p.id)).ToList();
             if(selected.Count==0||selected.Count!=chosen.Count)return null;
-            var t=new Trade{id=run.id+"-"+run.room,buyer=b.id,relays=b.relays,required=b.time+Math.Min(3,selected.Count*.25f)};
-            foreach(var p in selected)t.lines.Add(new QuoteLine{id=p.id,name=p.name,kind=p.kind,baseValue=p.value,value=Offer(p,b),rarity=p.rarity});
+            var t=new Trade{id=run.id+"-"+run.room,buyer=b.id,relays=b.relays,quoteSchema=1,required=b.time+Math.Min(3,selected.Count*.25f)};
+            foreach(var p in selected)t.lines.Add(new QuoteLine{id=p.id,name=p.name,kind=p.kind,baseValue=p.value,value=Offer(p,b),rarity=p.rarity,w=p.w,h=p.h});
             t.amount=t.lines.Sum(p=>p.value);
             if(run.contract=="collector")t.required+=2;if(run.contract=="frontier")t.required+=4;
             t.bonus=Bonus(run,t.amount,selected.Count);
@@ -165,7 +166,7 @@ namespace Overstack {
             if(t==null||t.done||t.aborted||t.held<t.required||t.relayDone<t.relays||r.enemies.Count!=0)return false;
             if(profile.receipts.Any(p=>p.id==t.id))return false;
             var b=Buyer(r.room);if(b==null||b.id!=t.buyer||t.lines.Count==0||t.amount!=t.lines.Sum(p=>p.value)||t.lines.Select(p=>p.id).Distinct().Count()!=t.lines.Count)return false;
-            foreach(var l in t.lines){var p=r.cargo.items.Find(i=>i.id==l.id);if(p==null||p.value!=l.baseValue||Offer(p,b)!=l.value)return false;}
+            foreach(var l in t.lines){var p=r.cargo.items.Find(i=>i.id==l.id);if(p==null||p.value!=l.baseValue||Offer(p,b)!=l.value||t.quoteSchema>=1&&(p.kind!=l.kind||p.name!=l.name||p.rarity!=l.rarity||p.w!=l.w||p.h!=l.h))return false;}
             if(t.bonus!=Bonus(r,t.amount,t.lines.Count))return false;
             int balance;try{balance=checked(profile.credits+t.amount+t.bonus);}catch(OverflowException){return false;}
             var receipt=new Receipt{id=t.id,amount=t.amount,bonus=t.bonus};
