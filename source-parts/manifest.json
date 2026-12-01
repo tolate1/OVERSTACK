@@ -61,13 +61,13 @@
     ]
   },
   "extraction468.polish.html": {
-    "sha256": "2b49220a70b99fccb494e326c85a1e87fcd6eb20f9708dfc41d92d173172ee17",
+    "sha256": "aa9e972f1684e6c0df71cc549b49f2957c6d7522f31d1f1c4fb57c2a041b4905",
     "parts": [
       "source-parts/extraction468.polish.part"
     ]
   },
   "extraction469.redesign.html": {
-    "sha256": "23c3fd675d9a51c58b2aaec79660640b70db665945706924570fc14e4267ec92",
+    "sha256": "dfcae6225a4418d78937ecf639b23a67bac3b8cabe467484b51602cb8ac028a7",
     "parts": [
       "source-parts/extraction469.redesign.part"
     ]

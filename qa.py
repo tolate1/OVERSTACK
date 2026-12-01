@@ -237,7 +237,7 @@ def trade(page, ctx, size):
     page.locator('#tradeGo').wait_for()
     assert page.locator('.meta-trade .encounterTag').count()==1
     assert page.locator('.meta-trade .tradeSummary').count()==1
-    page.locator('.tradeArt466[data-ready="true"]').wait_for()
+    page.locator('.tradeArt466[data-ready="true"][data-motion468="ready"]').wait_for()
     shot(page, f'trade-{size[0]}')
     motion_hold(page,size,'trade-before')
     # Exercise the actual horizontal swipe gesture, not only the click fallback.
@@ -1650,6 +1650,9 @@ def world_trader_494(page, ctx, size):
     marker.click()
     page.locator('#tradeGo').wait_for()
     assert page.evaluate("!S.sale466&&JSON.stringify(S.cargo465.items)===JSON.stringify(read(STORE).state.cargo465.items)")
+    page.wait_for_function("document.querySelector('.tradeArt466')?.dataset.previewMode507==='reduced'")
+    assert page.locator('.tradeMotion468').is_visible()
+    assert page.locator('.tradeArt466').get_attribute('data-preview-actors507')=='3'
     shot(page,'trader-world-contract-494')
     page.click('#tradeGo')
     page.wait_for_function('S.sale466?.active')
@@ -1690,6 +1693,49 @@ def trade_cargo_projection_495(page, ctx, size):
     finally:
         page.evaluate('window.restoreDraw495();pause()')
     assert page.evaluate('S.cargo465.items.length===3&&meta466().credits===0')
+
+def trade_preview_507(page, ctx, size):
+    # Reduced motion is a complete static scene, not a missing preview.
+    page.emulate_media(reduced_motion='reduce')
+    page.evaluate("""()=>{__test.reset(50701);__test.debugOff();S.phase='exit';
+      S.cargo465={items:[{...Cargo465.roll(465,1),id:'contract507',value:3000,x:0,y:0}],pending:null,opened:[]};
+      save();trade466()}""")
+    scene=page.locator('.tradeArt466')
+    canvas=scene.locator('.tradeMotion468')
+    page.wait_for_function("document.querySelector('.tradeArt466')?.dataset.previewMode507==='reduced'")
+    assert canvas.is_visible()
+    assert scene.get_attribute('data-preview-actors507')=='3'
+    assert scene.locator('canvas:not(.tradeMotion468)').first.is_hidden()
+    assert canvas.evaluate("""e=>{const d=e.getContext('2d').getImageData(0,0,e.width,e.height).data;
+      const colors=new Set();for(let i=0;i<d.length;i+=64)if(d[i+3])colors.add(d[i]+','+d[i+1]+','+d[i+2]);return colors.size>50}""")
+    count=scene.get_attribute('data-preview-frames507')
+    before=page.evaluate("JSON.stringify({cargo:S.cargo465,sale:S.sale466,credits:meta466().credits,rng:[spawnState,combatState,lootState]})")
+    page.wait_for_timeout(300)
+    assert scene.get_attribute('data-preview-frames507')==count
+    shot(page,f'trade-static-507-{size[0]}')
+    page.emulate_media(reduced_motion='no-preference')
+    page.wait_for_function("document.querySelector('.tradeArt466')?.dataset.previewMode507==='settled'")
+    page.evaluate("window.__oldTrade507=document.querySelector('.tradeArt466');trade466()")
+    page.wait_for_function("document.querySelector('.tradeArt466')?.dataset.motion468==='ready'")
+    assert page.evaluate("!__oldTrade507.isConnected")
+    old_count=page.evaluate("__oldTrade507.dataset.previewFrames507")
+    page.wait_for_function("document.querySelector('.tradeArt466')?.dataset.previewMode507==='settled'",timeout=5000)
+    count=scene.get_attribute('data-preview-frames507')
+    page.wait_for_timeout(300)
+    assert scene.get_attribute('data-preview-frames507')==count
+    assert page.evaluate("__oldTrade507.dataset.previewFrames507")==old_count
+    assert page.evaluate("JSON.stringify({cargo:S.cargo465,sale:S.sale466,credits:meta466().credits,rng:[spawnState,combatState,lootState]})")==before
+    shot(page,f'trade-settled-507-{size[0]}')
+    # Resizing the still must repaint once rather than restart the timeline.
+    page.set_viewport_size({'width':size[0]+16,'height':size[1]})
+    page.wait_for_function(f"Number(document.querySelector('.tradeArt466').dataset.previewFrames507)>{count}")
+    assert scene.get_attribute('data-preview-mode507')=='settled'
+    page.emulate_media(reduced_motion='reduce')
+    page.wait_for_function("document.querySelector('.tradeArt466')?.dataset.previewMode507==='reduced'")
+    assert canvas.is_visible()
+    assert page.locator('#tradeGo').is_enabled()
+    assert page.evaluate("!S.sale466&&meta466().credits===0")
+
 
 def settlement_presentation_496(page, ctx, size):
     page.emulate_media(reduced_motion='no-preference')
@@ -1792,8 +1838,9 @@ for size in [(320,568),(390,844),(430,932),(1100,820)]:
     suite.extend((fn,size) for fn in (home,combat,home_hulls))
 for size in [(320,568),(390,844),(430,932)]:
     suite.extend((fn,size) for fn in (cargo,cargo_rarity,trade,garage,pickup_overflow_retry,cargo_stability_473,cargo_repeat_473,world_loot_474,world_loot_press_476,manifest_layout_477,valuable_discard_481))
+suite.extend((trade_preview_507,size) for size in [(320,568),(390,844),(430,932),(1100,820)])
 suite.extend((fn,(390,844)) for fn in (lab_cargo,reduced_cargo,packing_stress,cargo_cancel,cargo_audio,trade_gestures,trade_touch_tap,catalog_identity,pickup_fragmentation,sale_navigation,pickup_rearrange,pickup_budget,sale_persistence,trade_scaling,trade_vfx_capture,natural_combat_capture,audio_live,performance_probe,trade_transfer_restore,lab_meta,evacuation_471,weapon_vfx_472,expedition_policy_472,trade_write_failure_473,multi_loot_475,loot_motion_475,world_loot_touch_476,loot_skip_476,manifest_transfer_478,direct_pickup_479,rotate_pending_480,physical_crate_contents_482,loaded_hinge_483,crate_scene_485,rarity_reveal_489,cargo_weight_490,cargo_return_492,physical_full_cargo_493,world_trader_494,trade_cargo_projection_495,settlement_presentation_496))
-priority={'world_trader_494':0,'trade_cargo_projection_495':1,'settlement_presentation_496':2,'manifest_layout_477':3,'world_loot_474':4,'trade':5}
+priority={'trade_preview_507':-1,'world_trader_494':0,'trade_cargo_projection_495':1,'settlement_presentation_496':2,'manifest_layout_477':3,'world_loot_474':4,'trade':5}
 suite.sort(key=lambda pair:priority.get(pair[0].__name__,6))
 known={f'{fn.__name__}-{size[0]}' for fn,size in suite}
 assert len(known)==len(suite), 'Duplicate QA case identity'
