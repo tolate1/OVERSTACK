@@ -21,3 +21,5 @@
 - R9.2 source cryo chassis/atmosphere and quote persistence candidate; inspect native logs. R8.2 art visible, not visual acceptance. Natural combat through 16 sectors still open.
 
 - R9.1 native both runs passed. R9.2.1 backup fixture now uses separate file to avoid expecting a trade profile backup to contain expedition statistics; production write protects good backup from corrupt primary. Repeated recovery gate pending.
+
+- Separate campaign probe candidate uses production Core; all losses remain visible. If no evacuation, workflow fails independently of native build. No claim of full combat passage until results; policy reads exact tactical state, no trading, no visual input.

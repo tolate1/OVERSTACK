@@ -29,3 +29,5 @@ R9.1 candidate: [expedition route and real disk restore](qa/Godot-G1-R9.1-expedi
 R9.2 candidate: [cryo and trade restore](qa/Godot-G1-R9.2-cryo-and-trade-restore-devlog.md). Verify real native evidence before increasing score.
 
 R9.1 verified in two native runs; R9.2.1 recovery rewrite and cryo edge padding candidate. Keep visual gates open.
+
+R9.3 candidate: [behavioral campaign probe](qa/Godot-G1-R9.3-campaign-probe-devlog.md) using shared production flow, not controlled enemy clears. Keep all native/visual gates.

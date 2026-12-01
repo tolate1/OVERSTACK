@@ -7,26 +7,16 @@ namespace Overstack {
     public partial class ExpeditionGame {
         void VisitSupply(){
             if(R.phase!="exit"||Pending||R.room==16||!Rules.ShopRoom(R.room+1))return;
-            if(Commit(()=>{
-                R.room++;R.phase="supply";R.trade=null;R.crate=null;
-                R.enemies.Clear();R.reserve.Clear();R.projectiles.Clear();R.mines.Clear();R.outpost=null;
-                R.supplyVisited=false;R.repaired=false;R.supply.Clear();
-                CombatRules.PrepareSupply(R);
-            }))Switch("supply");
+            if(Commit(()=>ExpeditionFlow.VisitSupply(R)))Switch("supply");
         }
-        void FinishExpedition(bool success){
-            R.phase=success?"complete":"dead";
-            if(R.recordsCommitted)return;
-            profile.runs++;if(success)profile.wins++;profile.best=Math.Max(profile.best,R.room);
-            profile.kills+=R.kills;R.recordsCommitted=true;
-        }
+        void FinishExpedition(bool success)=>ExpeditionFlow.Finish(profile,success);
         void Evacuate(){
             if(R.phase!="evac")return;
             if(Commit(()=>FinishExpedition(true))){Cue("ui-confirm");Switch("debrief");}
         }
         void ContinueCycle(){
             if(R.phase!="evac")return;
-            if(Commit(()=>Enter(R.room+1))){Switch("world");Rebuild();}
+            if(Commit(()=>ExpeditionFlow.Continue(R))){Switch("world");Rebuild();}
         }
         void StatTile(float x,float y,float width,string value,string label){
             Text(page,value,x,y,width,54,32,Ink);Text(page,label,x,y+54,width,28,13,Muted);

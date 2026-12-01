@@ -110,10 +110,7 @@ namespace Overstack {
         }
         string flightTarget="";
         void Switch(string next){if(screen!=next){ClearCargoInteraction();tradeAbortConfirm=false;if(next=="reward"){rewardChoice=null;rewardDetails=false;}}screen=next;touch=-1;flightTarget="";engineMoving=false;mousePilot=false;dirty=true;if(next=="receipt")receiptAt=0;SetCamera();SyncAudioLoops();}
-        void Enter(int room){
-            R.room=room;R.trade=null;R.x=0;R.z=-3.4f;R.crate=Rules.Generate(R.seed,room);
-            R.bonusUsed=false;R.supplyVisited=false;R.repaired=false;R.rerolled=false;R.supply.Clear();R.offered.Clear();R.shotClock=.12f;CombatRules.Begin(R,false);
-        }
+        void Enter(int room)=>ExpeditionFlow.EnterBattle(R,room);
         void StartRun(){
             if(R!=null)return;
             if(Commit(()=>{profile.run=new Expedition{id=Guid.NewGuid().ToString("N"),seed=smoke?12345:System.Environment.TickCount,hull=profile.hull,weapon=profile.weapon,contract=Contracts[contract],hp=Rules.Hull(profile.hull).hp};Enter(1); })){Switch("world");Rebuild();}
@@ -125,7 +122,7 @@ namespace Overstack {
         }
         void Next(){
             if(R.phase!="exit"&&R.phase!="supply"||Pending)return;
-            if(Commit(()=>{int next=Rules.NextRoom(R.room);if(next==0)R.phase="evac";else Enter(next);})){
+            if(Commit(()=>ExpeditionFlow.Advance(R))){
                 Switch(R.phase=="evac"?"evac":"world");if(R.phase!="evac")Rebuild();
             }
         }
@@ -388,7 +385,7 @@ namespace Overstack {
             if(engineMoving){var facing=move.Normalized();R.facingX=facing.X;R.facingZ=facing.Y;}
             R.dashClock=Math.Max(0,R.dashClock-dt);
             bool dash=Input.IsPhysicalKeyPressed(Key.Space);if(dash&&!dashWas)Dash();dashWas=dash;
-            R.x=Math.Clamp(R.x+move.X*CombatRules.Speed(R)*dt,-3.35f,3.35f);R.z=Math.Clamp(R.z+move.Y*CombatRules.Speed(R)*dt,-4.85f,4.85f);
+            ExpeditionFlow.Move(R,move.X,move.Y,dt);
             if(GodotObject.IsInstanceValid(ship)){ship.Position=P(R.x,R.z);ship.Rotation=new Vector3(0,Mathf.Atan2(R.facingX,R.facingZ),0);}
             if(R.phase=="combat"||Pending){
                 CombatSimulation.Tick(R,dt,FX);

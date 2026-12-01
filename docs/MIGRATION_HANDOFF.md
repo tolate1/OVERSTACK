@@ -20,3 +20,5 @@ R9.1 candidate: check G1_R_EXPEDITION_ROUTE_OK and G1_R_DISK_RESTORE_OK and scre
 R9.2: inspect exact CI and new G1_R_CRYO_ART_OK/G1_R_TRADE_DISK_OK. Compare cryo captures; verify no source regression. Natural full expedition policy and actual pointer/mobile tests next. R8.2 screenshot review: home platform now visible, UI composition remains approximate.
 
 R9.2.1 candidate: R9.1 native confirmed successful; current branch contains cryo/quote tests and correction for backup test isolation, recovery rewrite safety. Check exact CI and capture cryo art. Next natural full expedition, actual touch, hangar/animation. 46% remains.
+
+R9.3 candidate: inspect OVERSTACK campaign behavioral QA artifact/log (15 deterministic attempts, all 5 hulls, 3 seeds). Diagnose actual losses or timeouts rather than granting artificial resources or disabling test. Also check native exact commit and R9.2.1 recovery/cryo gates. Natural human/pointer/visual run remains open.

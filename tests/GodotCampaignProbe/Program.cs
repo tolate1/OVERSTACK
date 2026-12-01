@@ -1,0 +1,172 @@
+using System.Numerics;
+using System.Text.Json;
+using Overstack;
+
+// This is a deterministic automated player, NOT a proof of human balance or
+// visual parity. It uses only bounded movement, dash, normal combat ticks,
+// earned rewards and earned supply purchases. No damage/HP/enemy overrides.
+// The policy reads exact tactical state and is more informed than a human.
+record SectorResult(int Sector,string Encounter,int InitialEnemies,int Kills,float Hp,float MaxHp,float Threat,int Shards,string Reward,bool Cleared);
+record Attempt(string Hull,int Seed,bool Evacuated,string Reason,int LastSector,int Kills,float Hp,float Threat,int Repairs,List<SectorResult> Sectors);
+static class Probe {
+    const float Dt=1f/60;
+    static Vector2 Pos(Expedition r)=>new(r.x,r.z);
+    static Vector2 Pos(EnemyState e)=>new(e.x,e.z);
+    static Vector2 Bounds(Vector2 p)=>new(Math.Clamp(p.X,-3.35f,3.35f),Math.Clamp(p.Y,-4.85f,4.85f));
+    static Vector2 Unit(Vector2 v)=>v.LengthSquared()>.00001f?Vector2.Normalize(v):Vector2.Zero;
+    static readonly Vector2[] Directions=Enumerable.Range(0,16).Select(i=>new Vector2(MathF.Cos(i*MathF.Tau/16),MathF.Sin(i*MathF.Tau/16))).Append(Vector2.Zero).ToArray();
+    static AttackZone[] Zones(Expedition r,EnemyState e){
+        if(e.kind=="boss")return e.attackPattern=="volley"?Array.Empty<AttackZone>():BossTactics.Zones(r,e);
+        if(e.cryo)return new[]{CombatSimulation.CryoZone(e)};
+        var angle=MathF.Atan2(e.aimZ-e.z,e.aimX-e.x);
+        return e.kind switch {
+            "ram"=>new[]{new AttackZone{kind="lane",x=e.x,z=e.z,angle=angle,length=2.35f,half=.44f}},
+            "mortar"=>new[]{new AttackZone{kind="disk",x=e.aimX,z=e.aimZ,outer=.82f}},
+            "sniper" or "turret"=>new[]{new AttackZone{kind="lane",x=e.x,z=e.z,angle=angle,length=9,half=.25f}},
+            "mite" or "interceptor" or "chameleon"=>new[]{new AttackZone{kind="disk",x=e.x,z=e.z,outer=.72f}},
+            _=>Array.Empty<AttackZone>()
+        };
+    }
+    static float ProjectileRisk(Expedition r,Vector2 start,Vector2 end,float seconds){
+        float risk=0;
+        foreach(var b in r.projectiles){
+            if(b.life<=0)continue;
+            var p=new Vector2(b.x,b.z);var velocity=new Vector2(b.vx,b.vz);
+            var rel=start-p;var relative=(end-start)/seconds-velocity;
+            float time=Math.Clamp(-Vector2.Dot(rel,relative)/Math.Max(.00001f,relative.LengthSquared()),0,Math.Min(seconds,b.life));
+            float dist=(rel+relative*time).Length();
+            float limit=.28f+b.radius+.07f;
+            if(dist<limit)risk+=18+(limit-dist)*25;
+            else if(dist<limit+.25f)risk+=(limit+.25f-dist)*8;
+        }
+        return risk;
+    }
+    static float Threat(Expedition r,Vector2 start,Vector2 end,float seconds){
+        float risk=ProjectileRisk(r,start,end,seconds);
+        foreach(var e in r.enemies){
+            if(e.hp<=0)continue;
+            float d=Vector2.Distance(end,Pos(e));
+            float safe=e.kind=="boss"?1.5f:e.kind=="ram"?1.2f:e.kind=="mite"?.95f:.85f;
+            if(d<safe)risk+=(safe-d)*5;
+            if(e.wind>0&&e.wind<=seconds+.15f){
+                var at=Vector2.Lerp(start,end,Math.Clamp(e.wind/seconds,0,1));
+                if(Zones(r,e).Any(zone=>zone.Hits(at.X,at.Y,.20f)))risk+=20;
+            }
+        }
+        return risk;
+    }
+    static (Vector2 dir,bool dash) ChooseMotion(Expedition r){
+        var start=Pos(r);float speed=CombatRules.Speed(r);
+        var target=r.enemies.Where(e=>e.hp>0).OrderBy(e=>Vector2.Distance(start,Pos(e))).FirstOrDefault();
+        if(target==null)return (Unit(-start),false);
+        Vector2 toward=Unit(Pos(target)-start);
+        float ideal=r.hull=="frontier"?2.9f:2.55f;
+        Vector2 tangent=new(-toward.Y,toward.X);
+        Vector2 desired=Unit(toward*Math.Clamp((Vector2.Distance(start,Pos(target))-ideal)*1.6f,-1,1)+tangent*.65f);
+        float best=float.NegativeInfinity;Vector2 choice=Vector2.Zero;
+        foreach(var dir in Directions){
+            var mid=Bounds(start+dir*speed*.27f);var end=Bounds(start+dir*speed*.54f);
+            float distance=Vector2.Distance(end,Pos(target));
+            float value=-MathF.Abs(distance-ideal)*2.1f-Math.Max(0,distance-3.3f)*6;
+            value+=Vector2.Dot(dir,desired)*.65f;
+            value-=Threat(r,start,mid,.27f)+Threat(r,start,end,.54f)*.7f;
+            value-=Math.Max(0,Math.Abs(end.X)-2.9f)*1.4f+Math.Max(0,Math.Abs(end.Y)-4.3f)*1.4f;
+            if(value>best){best=value;choice=dir;}
+        }
+        var normal=Bounds(start+choice*speed*.25f);
+        if(r.dashClock>0||r.invulnerability>0||Threat(r,start,normal,.25f)<13)return (choice,false);
+        // Legal dash: one direction, 1.76 units, production cooldown/damage.
+        float dashBest=float.NegativeInfinity;Vector2 dashChoice=choice;
+        foreach(var dir in Directions.Where(v=>v.LengthSquared()>.5f)){
+            var end=Bounds(start+dir*1.76f);
+            float d=Vector2.Distance(end,Pos(target));
+            float score=-Threat(r,end,end,.4f)-MathF.Abs(d-ideal)*2-Math.Max(0,d-3.3f)*6;
+            if(score>dashBest){dashBest=score;dashChoice=dir;}
+        }
+        return dashBest>-18?(dashChoice,true):(choice,false);
+    }
+    static double RewardScore(Expedition r,string id){
+        float health=r.hp/CombatRules.MaxHp(r);
+        return id switch {
+            "core"=>6+(1-health)*10,
+            "medic"=>7+(1-health)*11,
+            "patch"=>6+(1-health)*12,
+            "shell"=>6+(1-health)*6,
+            "edge"=>8,
+            "spring"=>7.8,
+            "lance"=>7.3,
+            "rocket"=>7.2,
+            "escort"=>6.7,
+            "lens"=>5.2,
+            "reflect"=>5.4,
+            "stride"=>5.3,
+            "cooler"=>5,
+            "hunger"=>health>.8f?4:-6,
+            "orbit"=>4.5,
+            "blast"=>4.8,
+            "focus"=>5.1,
+            "fracture"=>3.1,
+            "damper"=>4.6,
+            _=>3
+        };
+    }
+    static Attempt Run(string hull,int seed){
+        var p=new Profile{hull=hull,run=new Expedition{id="campaign-"+seed+"-"+hull,seed=seed,hull=hull,hp=Rules.Hull(hull).hp}};
+        var r=p.run;
+        ExpeditionFlow.EnterBattle(r,1);
+        var sectors=new List<SectorResult>();int repairs=0;
+        for(int count=0;count<12;count++){
+            int room=r.room,initial=r.enemies.Count+r.reserve.Count,kills=r.kills;
+            string encounter=r.encounter;Vector2 input=Vector2.Zero;int tick=0;
+            // Keep simulation bounded. No reset or healing after a failed room.
+            for(;tick<10800&&r.hp>0&&(r.enemies.Count+r.reserve.Count>0);tick++){
+                r.dashClock=Math.Max(0,r.dashClock-Dt);
+                if(tick%4==0){
+                    var action=ChooseMotion(r);input=action.dir;
+                    if(action.dash&&r.dashClock<=0){r.facingX=input.X;r.facingZ=input.Y;CombatSimulation.Dash(r,null);}
+                }
+                ExpeditionFlow.Move(r,input.X,input.Y,Dt);
+                CombatSimulation.Tick(r,Dt,null);
+            }
+            bool cleared=r.hp>0&&r.enemies.Count+r.reserve.Count==0;
+            if(!cleared){
+                sectors.Add(new(room,encounter,initial,r.kills-kills,r.hp,CombatRules.MaxHp(r),r.elapsed,r.shards,null,false));
+                return new(hull,seed,false,r.hp<=0?"destroyed":"encounter timeout",room,r.kills,r.hp,r.elapsed,repairs,sectors);
+            }
+            CombatRules.Clear(r);
+            var reward=r.offered.OrderByDescending(id=>RewardScore(r,id)).First();
+            if(!CombatRules.TakeReward(r,reward))throw new InvalidOperationException("Production reward failed");
+            sectors.Add(new(room,encounter,initial,r.kills-kills,r.hp,CombatRules.MaxHp(r),r.elapsed,r.shards,reward,true));
+            Console.WriteLine($"CAMPAIGN sector={room} hull={hull} seed={seed} kills={r.kills} hp={r.hp:F1}/{CombatRules.MaxHp(r):F1} threat={r.elapsed:F1} reward={reward}");
+            // Optional legal supply visit. Spend only actually earned shards.
+            if(Rules.ShopRoom(r.room+1)&&r.room!=16){
+                if(!ExpeditionFlow.VisitSupply(r))throw new InvalidOperationException("Supply route");
+                if(r.hp<CombatRules.MaxHp(r)*.85f&&CombatRules.Repair(r))repairs++;
+                foreach(var offer in r.supply.OrderByDescending(o=>RewardScore(r,o.id)).ToArray())
+                    if(RewardScore(r,offer.id)>=5&&r.shards>=offer.price)CombatRules.BuySupply(r,offer.id);
+            }
+            if(!ExpeditionFlow.Advance(r))throw new InvalidOperationException("Advance route");
+            if(r.phase=="evac"){
+                ExpeditionFlow.Finish(p,true);
+                return new(hull,seed,true,"evacuated",room,r.kills,r.hp,r.elapsed,repairs,sectors);
+            }
+        }
+        return new(hull,seed,false,"route did not reach evacuation",r.room,r.kills,r.hp,r.elapsed,repairs,sectors);
+    }
+    static int Main(string[] args){
+        var attempts=new List<Attempt>();
+        foreach(int seed in new[]{12345,20261201,777})
+            foreach(string hull in new[]{"scout","tank","striker","vector","frontier"}){
+                var a=Run(hull,seed);attempts.Add(a);
+                Console.WriteLine($"CAMPAIGN RESULT hull={hull} seed={seed} success={a.Evacuated} sector={a.LastSector} hp={a.Hp:F1} reason={a.Reason}");
+            }
+        int wins=attempts.Count(a=>a.Evacuated);
+        var result=new { schema=1, mode="domain-only informed automated pilot; no state shortcuts, no trading", attempts=attempts.Count,wins,results=attempts };
+        string path=args.Length>0?args[0]:"campaign-probe.json";
+        File.WriteAllText(path,JsonSerializer.Serialize(result,new JsonSerializerOptions{WriteIndented=true}));
+        Console.WriteLine($"GODOT_CAMPAIGN_PROBE wins={wins}/{attempts.Count}");
+        // This is a separate workflow. Failure stays visible without masking
+        // earlier native compile/smoke or mislabeling a bot loss as a crash.
+        return wins>0?0:1;
+    }
+}
