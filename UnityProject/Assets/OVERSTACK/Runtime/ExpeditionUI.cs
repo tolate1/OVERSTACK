@@ -11,7 +11,10 @@ namespace Overstack {
         // U1.3: retained-mode native uGUI. The domain remains the single owner
         // of items, reveal state, equipped gear, quotes and wallet settlement.
         Canvas uiCanvas;
-        RectTransform uiRoot,uiPage,uiGhost,uiDrop,uiMarker;
+        RectTransform uiRoot,uiPage,uiGhost,uiDrop,uiMarker,uiMerchantMarker,uiDragSource;
+        Text uiMerchantMarkerText;
+        string uiGhostShape;
+        Color uiSourceColor;
         Font uiFont;
         string uiScreen="";
         bool uiDirty=true;
@@ -121,6 +124,7 @@ namespace Overstack {
         }
         void LateUpdate(){
             if(cam==null)return;if(!uiRoot)InitNativeUI();
+            if(uiSafe!=Screen.safeArea&&uiDragItem!=null){NativeCancelDrag();uiDirty=true;}
             LayoutNativeUI();
             if(uiScreen!=screen){NativeCancelDrag();uiDirty=true;uiScreen=screen;if(screen=="receipt")receiptStarted=Time.unscaledTime;}
             if(uiDirty&&uiDragItem==null){uiDirty=false;BuildNativePage();}
@@ -132,8 +136,10 @@ namespace Overstack {
                 uiReceiptTotal.text="+"+(p>=1?total:Mathf.RoundToInt(total*Mathf.SmoothStep(0,1,p)))+" кр.";
             }
             if(uiDragItem!=null&&Input.GetKeyDown(KeyCode.R)){uiDragRotate=!uiDragRotate;UpdateNativeDrag(uiPointer);}
-            if(uiDragItem!=null&&Input.GetKeyDown(KeyCode.Escape))NativeCancelDrag();
-            if(Input.GetKeyDown(KeyCode.Escape)&&uiDragItem==null&&(screen=="cargo"||screen=="cargoOnly"||screen=="trade")){screen=screen=="cargoOnly"?"pause":"world";uiDirty=true;}
+            if(Input.GetKeyDown(KeyCode.Escape)){
+                if(uiDragItem!=null){NativeCancelDrag();uiDirty=true;}
+                else if(screen=="cargo"||screen=="cargoOnly"||screen=="trade"){screen=screen=="cargoOnly"?"pause":"world";uiDirty=true;}
+            }
         }
         void BuildNativePage(){
             if(uiPage){uiPage.gameObject.SetActive(false);Destroy(uiPage.gameObject);}
@@ -188,6 +194,7 @@ namespace Overstack {
             ButtonAt(top,"Ⅱ",288,8,46,44,()=>{screen="pause";ProfileStore.Write(profile);},false,true,18);
             uiStatus=Label(uiPage,"",12,84,336,38,12,Ink,TextAnchor.UpperCenter,true);
             uiMarker=Block(uiPage,"World marker",0,0,116,24,Fade(PanelColor,.87f));uiMarkerText=Label(uiMarker,"",4,0,108,24,11,Ink,TextAnchor.MiddleCenter,true);
+            uiMerchantMarker=Block(uiPage,"Merchant marker",0,0,116,24,Fade(PanelColor,.87f));uiMerchantMarkerText=Label(uiMerchantMarker,"",4,0,108,24,11,Gold,TextAnchor.MiddleCenter,true);
             uiTransferBar=Block(uiPage,"Transfer panel",8,560,344,62,Fade(PanelColor,.94f)).gameObject;
             uiTransferFill=Bar(uiTransferBar.transform,10,42,324,8,Accent,0);
             Label(uiTransferBar.transform,"ПЕРЕДАЧА ГРУЗА",10,7,324,24,12,Ink,TextAnchor.MiddleCenter,true);
@@ -200,13 +207,14 @@ namespace Overstack {
             uiDashButton=uiDashControl.gameObject;uiDashText=uiDashControl.GetComponentInChildren<Text>();
             UpdateWorldUI();
         }
-        void Marker(Vector3 point,string title){
+        void Marker(Vector3 point,string title,bool merchantMarker=false){
+            var marker=merchantMarker?uiMerchantMarker:uiMarker;var label=merchantMarker?uiMerchantMarkerText:uiMarkerText;
             Vector3 pixel=cam.WorldToScreenPoint(point);
-            if(pixel.z<0){uiMarker.gameObject.SetActive(false);return;}
+            if(pixel.z<0){marker.gameObject.SetActive(false);return;}
             Vector2 local;
-            if(!RectTransformUtility.ScreenPointToLocalPointInRectangle(uiPage,pixel,null,out local)){uiMarker.gameObject.SetActive(false);return;}
-            uiMarker.gameObject.SetActive(true);
-            uiMarker.anchoredPosition=new Vector2(Mathf.Clamp(local.x-58,8,236),Mathf.Clamp(local.y+34,-475,-130));uiMarkerText.text=title;
+            if(!RectTransformUtility.ScreenPointToLocalPointInRectangle(uiPage,pixel,null,out local)){marker.gameObject.SetActive(false);return;}
+            marker.gameObject.SetActive(true);
+            marker.anchoredPosition=new Vector2(Mathf.Clamp(local.x-58,8,236),Mathf.Clamp(local.y+34,-450,-130));label.text=title;
         }
         void UpdateWorldUI(){
             if(R==null||!uiHp)return;
@@ -219,14 +227,15 @@ namespace Overstack {
             uiNextButton.SetActive(exit);uiBonusButton.SetActive(exit&&!R.bonusUsed&&R.room!=16);
             uiSupplyButton.SetActive(exit&&R.room%4==2);uiDashButton.SetActive(combat);
             uiDashControl.interactable=R.dashClock<=0;uiDashText.text=R.dashClock<=0?"Рывок":R.dashClock.ToString("0.0")+" с";
-            uiTransferBar.SetActive(pending);uiMarker.gameObject.SetActive(false);
+            uiTransferBar.SetActive(pending);uiMarker.gameObject.SetActive(false);uiMerchantMarker.gameObject.SetActive(false);
             if(pending){
                 var t=R.trade;uiStatus.text=t.Blocked?"Связь потеряна · реле "+(t.relayDone+1)+"/"+t.relays:"Погрузка "+Mathf.RoundToInt(t.held/t.required*100)+"%";
                 BarValue(uiTransferFill,324,t.Blocked?t.relayHeld/1.2f:t.held/t.required);
                 Marker(t.Blocked?RelayPosition(t.relayDone):DockPosition(),t.Blocked?"РЕЛЕ СВЯЗИ":"ПОГРУЗКА");
             }else if(exit){
                 uiStatus.text=trader?"Торговец в секторе · проверь предложения":"Сектор зачищен · исследуй контейнер";
-                if(trader&&!crate)Marker(TraderPosition(),"ТОРГОВЕЦ");else if(R.crate.hold.items.Count>0)Marker(CratePosition(),R.crate.opened?"КОНТЕЙНЕР":"СИГНАЛ ГРУЗА");
+                if(trader)Marker(TraderPosition(),"ТОРГОВЕЦ",true);
+                if(R.crate.hold.items.Count>0)Marker(CratePosition(),R.crate.opened?"КОНТЕЙНЕР":"СИГНАЛ ГРУЗА");
             }else{
                 uiStatus.text="Враги "+R.enemies.Count+(R.reserve.Count>0?" · подкрепление "+R.reserve.Count:"");
             }
@@ -315,6 +324,7 @@ namespace Overstack {
             if(uiDragItem!=null||tradePending||e.button!=PointerEventData.InputButton.Left)return;
             if(from=="crate"&&!R.crate.revealed.Contains(p.id))return;
             selectedId=p.id;selectedHold=from;uiDragItem=p.Copy();uiDragFrom=from;uiDragPointer=e.pointerId;uiDragRotate=false;
+            uiDragSource=source;var sourceImage=source.GetComponent<Image>();uiSourceColor=sourceImage.color;sourceImage.color=Fade(uiSourceColor,.38f);
             RectTransformUtility.ScreenPointToLocalPointInRectangle(source,e.pressPosition,null,out var point);
             uiGrab=new Vector2(Mathf.Clamp01(point.x/source.rect.width),Mathf.Clamp01(-point.y/source.rect.height));
             UpdateNativeDrag(e.position);
@@ -348,7 +358,8 @@ namespace Overstack {
             float gx=local.x-uiGrab.x*w*38,gy=-local.y-uiGrab.y*h*38;
             DropVisual(ref uiGhost,uiPage,"Carried item",gx,gy,w*38,h*38,new Color(.30f,.44f,.30f,.93f));
             // No per-frame object creation: update the ghost content only on shape changes.
-            if(uiGhost.childCount==0||uiGhost.GetChild(0).name!=(uiDragRotate?"Rotated":"Original")){
+            string shape=uiDragRotate?"Rotated":"Original";
+            if(uiGhostShape!=shape){uiGhostShape=shape;
                 foreach(Transform child in uiGhost){child.gameObject.SetActive(false);Destroy(child.gameObject);}
                 var icon=Place(uiGhost,uiDragRotate?"Rotated":"Original",0,0,w*38,h*38);
                 Picture(icon,"item_"+uiDragItem.kind,3,3,w*38-6,h*38-6,IconTurn(uiDragItem)^uiDragRotate);
@@ -364,7 +375,8 @@ namespace Overstack {
         }
         void NativeCancelDrag(){
             if(uiGhost){uiGhost.gameObject.SetActive(false);Destroy(uiGhost.gameObject);}if(uiDrop){uiDrop.gameObject.SetActive(false);Destroy(uiDrop.gameObject);}
-            uiGhost=null;uiDrop=null;uiDragItem=null;uiDragFrom=null;uiDragPointer=int.MinValue;uiDragRotate=false;
+            if(uiDragSource){var img=uiDragSource.GetComponent<Image>();if(img)img.color=uiSourceColor;}
+            uiDragSource=null;uiGhostShape=null;uiGhost=null;uiDrop=null;uiDragItem=null;uiDragFrom=null;uiDragPointer=int.MinValue;uiDragRotate=false;
         }
         void BuildTrade(){
             Panel();var b=Rules.Buyer(R.room);Header(b.name,"Покупатель · сектор "+R.room.ToString("00"),()=>screen="world");
@@ -413,8 +425,8 @@ namespace Overstack {
                 Block(t,"Rarity",0,0,3,106,a.weight<=.20?Gold:Accent);
                 Label(t,a.name,12,8,216,28,19,Ink,TextAnchor.MiddleLeft,true);
                 Label(t,"×"+(R.Stacks(id)+1),240,8,76,28,18,Accent,TextAnchor.MiddleRight,true);
-                Label(t,a.description,12,38,304,30,13,Muted);
-                ButtonAt(t,"Выбрать",12,72,304,30,()=>ChooseReward(choice),true,true,13);
+                Label(t,a.description,12,35,304,30,13,Muted);
+                ButtonAt(t,"Выбрать",12,66,304,38,()=>ChooseReward(choice),true,true,13);
             }
             Label(uiPage,"Текущие артефакты",16,471,328,23,12,Muted,TextAnchor.MiddleLeft,true);
             var list=string.Join(" · ",R.artifacts.Select(a=>CombatRules.Artifact(a.id)?.name+" ×"+a.count));
