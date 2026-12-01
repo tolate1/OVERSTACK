@@ -37,18 +37,10 @@ namespace Overstack {
                 else Fire(r,e,angle,3.6f,damage);
             }else if(e.kind=="engineer"&&e.charges>1&&r.enemies.Count(o=>o.kind=="turret"&&o.hp>0)<4){
                 e.charges--;CombatRules.Spawn(r,"turret",Clamp(e.x+.55f,-3.3f,3.3f),e.z);
-            }else if(e.kind=="boss"){
-                // Distinct pattern families derived from existing boss indices.
-                // Exact 12 bespoke boss sequences remain to be ported.
-                int style=e.bossIndex%4;
-                if(style==0){for(int i=0;i<9;i++)Fire(r,e,angle+i*(float)(Math.PI*2/9),2.65f,damage*.65f);}
-                else if(style==1){for(int i=-2;i<=2;i++)Fire(r,e,angle+i*.20f,3.8f,damage*.72f);}
-                else if(style==2){fx?.Invoke(e.aimX,e.aimZ,e.aimX,e.aimZ,"mortar");if(CombatRules.Distance(r.x,r.z,e.aimX,e.aimZ)<1.12f)CombatRules.Hurt(r,damage,fx);for(int i=-1;i<=1;i++)Fire(r,e,angle+i*.35f,3.2f,damage*.65f);}
-                else{for(int i=0;i<12;i++)Fire(r,e,angle+i*(float)(Math.PI*2/12),3.0f,damage*.60f);}
             }else Fire(r,e,angle,3.6f,damage);
         }
         static void EnemyTick(Expedition r,EnemyState e,float dt,CombatRules.Effect fx){
-            if(e.hp<=0)return;var def=CombatRules.Enemies[e.kind];
+            if(e.hp<=0)return;if(e.kind=="boss"){BossTactics.Tick(r,e,dt,fx);return;}var def=CombatRules.Enemies[e.kind];
             e.slow=Math.Max(0,e.slow-dt);
             if(e.wind>0){e.wind-=dt;if(e.wind<=0){e.wind=0;Attack(r,e,fx);e.attack=e.kind=="boss"?1.5f:e.kind=="sniper"?2.4f:e.kind=="mortar"?2.1f:e.kind=="ram"?1.65f:1.15f;}return;}
             float dist=Dist(r,e),dx=r.x-e.x,dz=r.z-e.z;
@@ -66,6 +58,7 @@ namespace Overstack {
         static bool Precise(Expedition r,float ox,float oz){
             if(r.invulnerability>0||CombatRules.Distance(ox,oz,r.x,r.z)<.7f)return false;
             if(r.projectiles.Any(p=>p.life>0&&Closest(ox,oz,p,.2f)<.28f+p.radius&&Closest(r.x,r.z,p,.4f)>.38f+p.radius))return true;
+            if(r.enemies.Any(e=>e.hp>0&&e.kind=="boss"&&e.wind>0&&e.wind<=.30f&&e.attackPattern!="volley"&&BossTactics.Zones(r,e).Any(zone=>zone.Hits(ox,oz,.16f))&&!BossTactics.Zones(r,e).Any(zone=>zone.Hits(r.x,r.z,.26f))))return true;
             return r.enemies.Any(e=>e.hp>0&&e.wind>0&&e.wind<=.30f&&e.kind=="mortar"&&CombatRules.Distance(ox,oz,e.aimX,e.aimZ)<.98f&&CombatRules.Distance(r.x,r.z,e.aimX,e.aimZ)>1.08f);
         }
         public static void Dash(Expedition r,CombatRules.Effect fx){
@@ -91,7 +84,7 @@ namespace Overstack {
             r.orbitClock-=dt;r.medicClock-=dt;r.lanceClock-=dt;r.rocketClock-=dt;r.reflectClock-=dt;r.inverterClock-=dt;r.escortClock-=dt;r.outpostClock-=dt;r.counterClock=Math.Max(0,r.counterClock-dt);
             float damage=CombatRules.Damage(r);var target=Target(r,3.44f);
             if(target!=null&&r.shotClock<=0){
-                bool critical=CombatRules.RandomCombat(r)<Math.Min(1,.05+.07*N(r,"lens"));float amount=damage*(critical?2:1)*(r.counterClock>0?1.75f:1);r.counterClock=0;
+                bool critical=CombatRules.RandomCombat(r)<Math.Min(1,.05+.07*N(r,"lens"));float amount=damage*(critical?2:1)*(r.counterClock>0?1.75f:1)*(r.hull=="frontier"&&Dist(r,target)>=2.4f?1.4f:1);r.counterClock=0;
                 if(N(r,"focus")>0){if(r.focusId!=target.id){r.focusId=target.id;r.focusHits=0;}if(++r.focusHits>=3){r.focusHits=0;amount*=1+.6f*N(r,"focus");if(CombatRules.Pair(r,"focus","spark")){var o=CombatRules.Targets(r,target.x,target.z,2.2f,1,target).FirstOrDefault();if(o!=null){Beam(fx,target.x,target.z,o,"spark");CombatRules.Hit(r,o,.45f*damage,"spark",fx,1);}}}}
                 Beam(fx,r.x,r.z,target,critical?"crit":"shot");CombatRules.Hit(r,target,amount,"shot",fx);
                 r.shotClock=1/CombatRules.Rate(r);
