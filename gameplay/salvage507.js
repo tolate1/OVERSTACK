@@ -13,7 +13,7 @@ const FAMILY={
 const CATALOG=[
  {name:'Микросхема',w:1,h:1,value:45,rarity:0,art:'chip',kind467:'microchip'},
  {name:'Подшипник',w:1,h:1,value:80,rarity:1,art:'servo',kind467:'bearing'},
- {name:'Сервопривод',w:2,h:1,value:140,rarity:1,art:'servo',kind467:'servo'},
+ {name:'Сервопривод',w:2,h:1,value:140,rarity:1,art:'servo',kind467:'drive'},
  {name:'Блок питания',w:2,h:2,value:95,rarity:0,art:'chip',kind467:'power'},
  {name:'Оптический блок',w:2,h:2,value:620,rarity:2,art:'optic',kind467:'optic'},
  {name:'Энергостержень',w:1,h:4,value:1600,rarity:3,art:'rod',kind467:'rod'}
@@ -65,7 +65,7 @@ function validGrid(items,w,h){
  if(!Array.isArray(items)||items.length>w*h)return false;
  const ids=new Set();
  for(const p of items){
-  if(!validCargo473([],p,[])||ids.has(p.id)||!fits(items,p,w,h))return false;
+  if(!p||!validCargo473([],p,[])||ids.has(p.id)||!fits(items,p,w,h))return false;
   ids.add(p.id)
  }
  return Number.isSafeInteger(total(items))
@@ -74,6 +74,7 @@ function validRun(run){
  if(run.salvage507===undefined)return true;
  const v=run.salvage507;if(!v||v.version!==1||!Array.isArray(v.tradeHistory)||v.tradeHistory.length>10000||!v.tradeHistory.every(p=>p&&typeof p.id==='string'&&Number.isInteger(p.room)&&p.room>0&&p.room<=run.room&&Number.isSafeInteger(p.amount)&&p.amount>0))return false;
  if(new Set(v.tradeHistory.map(p=>p.id)).size!==v.tradeHistory.length)return false;
+ if(run.loot474||run.cargo465?.pending)return false;
  const z=v.crate;if(z===null)return true;
  if(!z||!own(FAMILY,z.family)||z.w!==FAMILY[z.family].w||z.h!==FAMILY[z.family].h||!Number.isInteger(z.room)||z.room<1||z.room>run.room||z.id!=='sector-'+z.room+'-cache'||!Number.isFinite(z.x)||!Number.isFinite(z.y)||z.x<0||z.x>W||z.y<0||z.y>H||typeof z.opened!=='boolean'||!validGrid(z.items,z.w,z.h)||!Array.isArray(z.revealed)||z.revealed.some(x=>typeof x!=='string')||new Set(z.revealed).size!==z.revealed.length||!Number.isInteger(z.identified)||z.identified<0||z.identified>z.revealed.length)return false;
  const c=run.cargo465;if(c?.pending||run.loot474)return false;
@@ -86,14 +87,11 @@ function enter(run,s){
  if(!mode(run))return;
  if(run.sale466?.done&&!run.sale466.active){
   const sale=run.sale466;
-  if(!run.salvage507.tradeHistory.some(p=>p.id===sale.id))run.salvage507.tradeHistory.push({id:sale.id,room:Math.max(1,run.room-1),amount:sale.amount});
+  if(!run.salvage507.tradeHistory.some(p=>p.id===sale.id))run.salvage507.tradeHistory.push({id:sale.id,room:run.salvage507.crate?.room||Math.max(1,run.room-1),amount:sale.amount});
   delete run.sale466
  }
  run.salvage507.crate=type(run.room)==='shop'?null:generate(s,run.room,type(run.room)==='boss');
  delete run.loot474;release();opening=null
-}
-function tradeStop(run){
- return mode(run)&&[3,7,11,15].includes(run.room%16||16)
 }
 // The actual battle route skips shops 3/7/11/15, so the guaranteed
 // encounter is the preceding cleared fight, not an inaccessible shop.
@@ -142,6 +140,7 @@ function approach(z,kind){
 }
 function interact(kind){
  if(!clearView())return;
+ if(opening&&kind==='merchant')return;
  if(kind==='merchant'){
   const t=trader(S);if(t&&closeTo(t,75)){release();trade466()}else if(t)approach(t,kind);return
  }
@@ -232,6 +231,11 @@ function paint(g,run){
 }
 const draw0=draw;draw=function(...a){const result=draw0.apply(this,a);updateButtons();return result};
 const oldStart=window.startLoot474;window.startLoot474=()=>{if(!mode(S))return oldStart?.();updateButtons()};
+const trade0=trade466;trade466=function(...a){
+ const result=trade0.apply(this,a);
+ if(mode(S)){const root=document.querySelector('.meta-trade');if(root){for(const node of root.querySelectorAll('small,.encounterTag'))if(/ОДНА ПОПЫТКА|ОДНА СДЕЛКА|1 СДЕЛКА/i.test(node.textContent))node.textContent='ТОРГОВАЯ ТОЧКА · ОДНА СДЕЛКА НА ОСТАНОВКУ'}}
+ return result
+};
 const oldTrader=window.showTrader494;window.showTrader494=()=>{if(!mode(S))return oldTrader?.();if(!trader(S))return false;modal(false);hud();updateButtons();return true};
 function transferPlan(from,to,id,w,h,x=null,y=null,turn=false){
  const p=from.find(q=>q.id===id);if(!p)return null;
