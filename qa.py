@@ -214,8 +214,17 @@ def finish_trade_fixture(page):
     # Controlled mechanics fixture: not evidence of a natural expedition.
     page.evaluate('__test.damageAll()')
     assert page.evaluate('S.sale466.active&&!S.sale466.done&&meta466().credits===0&&S.cargo465.items.length===1')
-    page.evaluate("S.x=12;S.y=12;__test.tick(60)")
-    assert page.evaluate('__test.transfer470().held===0')
+    # A real RAF can advance transfer between clicking Trade and entering this
+    # fixture. Preserve the existing clock, assert NO additional progress outside
+    # the zone, in one synchronous evaluation rather than assuming a zero clock.
+    hold=page.evaluate("""()=>{S.x=12;S.y=12;keys.clear();
+      const z=S.sale466.transfer470,before=z.held,wave=z.wave,credits=meta466().credits;
+      const outside=!__test.transfer470().inside;
+      __test.tick(60);
+      return {before,after:z.held,outside,stillOutside:!__test.transfer470().inside,
+        waveUnchanged:z.wave===wave,creditsUnchanged:meta466().credits===credits}
+    }""")
+    assert hold['outside'] and hold['stillOutside'] and hold['before']==hold['after'] and hold['waveUnchanged'] and hold['creditsUnchanged'], hold
     page.evaluate("const z=S.sale466.transfer470;S.x=z.x;S.y=z.y;S.inv=99;__test.tick(Math.ceil(z.required*30)+2)")
     assert page.evaluate('S.sale466.active&&S.sale466.transfer470.wave&&S.enemies.length>0&&meta466().credits===0')
     page.evaluate('__test.damageAll()')
@@ -1694,9 +1703,17 @@ def settlement_presentation_496(page, ctx, size):
     assert page.evaluate("S.sale466.done&&!S.sale466.active&&S.cargo465.items.length===0&&meta466().receipts[S.sale466.id]===3000&&meta466().credits===3000&&!cash466()")
     assert page.locator('.saleLedger strong').inner_text().strip()=='3000'
     page.locator('.salePhase496').wait_for()
+    # Record and skip in the same browser task, without waiting on screenshot
+    # I/O. If a slow renderer has already finished, fail rather than crediting
+    # a hidden button click as a successful interruption.
+    interrupted=page.evaluate("""()=>{const skip=document.querySelector('.saleSkip496'),
+      amount=document.querySelector('.saleAmount'),stage=document.querySelector('.saleStage');
+      const before={visible:!!skip&&!skip.hidden,settled:amount.dataset.settled,
+        phase:stage.dataset.settlement496,display:amount.textContent};
+      if(before.visible)skip.click();
+      return before}""")
+    assert interrupted['visible'] and interrupted['settled']=='false' and interrupted['phase'] in ('verify','release','credit'), interrupted
     shot(page,'settlement-confirmed-496')
-    # Immediate skip cannot repeat the financial transaction or leave effects.
-    page.evaluate("document.querySelector('.saleSkip496').click()")
     assert page.locator('.saleAmount').inner_text()=='+3000'
     assert page.locator('.saleStage').get_attribute('data-settlement496')=='done'
     assert page.locator('.saleSkip496').is_hidden()
