@@ -1,11 +1,16 @@
 using System;
 using System.IO;
 using UnityEngine;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Serialization;
 
 namespace Overstack {
     public static class ProfileStore {
         public static string PathName=>Path.Combine(Application.persistentDataPath,"overstack-unity-v1.json");
         public static string Error { get; private set; }
+        static readonly JsonSerializerSettings Settings=new JsonSerializerSettings{TypeNameHandling=TypeNameHandling.None,ObjectCreationHandling=ObjectCreationHandling.Replace,ContractResolver=new DefaultContractResolver{IgnoreSerializableAttribute=true}};
+        static string Encode(Profile p)=>JsonConvert.SerializeObject(p,Formatting.None,Settings);
+        public static Profile Decode(string json)=>JsonConvert.DeserializeObject<Profile>(json,Settings);
         static bool Valid(Profile p) {
             if(p==null||p.version!=1||p.credits<0||p.owned==null||p.receipts==null||!p.owned.Contains("pulse")||!p.owned.Contains(p.weapon)||!Array.Exists(Rules.Hulls,h=>h.id==p.hull))return false;
             if(p.receipts.Exists(x=>x==null||string.IsNullOrEmpty(x.id)||x.amount<=0||x.bonus<0))return false;
@@ -19,7 +24,7 @@ namespace Overstack {
             foreach(string path in new[]{PathName,PathName+".bak"}) {
                 if(!File.Exists(path))continue;
                 try {
-                    var p=JsonUtility.FromJson<Profile>(File.ReadAllText(path));
+                    var p=Decode(File.ReadAllText(path));
                     if(Valid(p))return p;
                 }catch(Exception e){Error=e.Message;}
             }
@@ -29,7 +34,7 @@ namespace Overstack {
             }
             return new Profile();
         }
-        public static Profile Copy(Profile p)=>JsonUtility.FromJson<Profile>(JsonUtility.ToJson(p));
+        public static Profile Copy(Profile p)=>Decode(Encode(p));
         public static bool Write(Profile p) {
             Error=null;
             try {
@@ -38,7 +43,7 @@ namespace Overstack {
                 string temp=PathName+".tmp";
                 using(var stream=new FileStream(temp,FileMode.Create,FileAccess.Write,FileShare.None))
                 using(var writer=new StreamWriter(stream)) {
-                    writer.Write(JsonUtility.ToJson(p));writer.Flush();stream.Flush(true);
+                    writer.Write(Encode(p));writer.Flush();stream.Flush(true);
                 }
                 // Wallet, receipts, run and cargo share one committed envelope.
                 // Never delete the old save to work around an unsupported replace.
