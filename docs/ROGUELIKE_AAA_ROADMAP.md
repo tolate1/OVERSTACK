@@ -1,4 +1,7 @@
 # OVERSTACK — PRIORITY 1: roguelike extraction experience
+
+> **Active product direction (2026-12-01):** [MASTER ROADMAP 5.07–5.12](OVERSTACK_MASTER_ROADMAP_5.07-5.12.md) supersedes conflicting implementation plans below after the owner's actual 5.06 playtest. In particular, single-item ordinary containers, single-sale expedition limits, duplicated manifest/pending screens and weapon-store-first hangar are rejected. The following history is preserved for recovery and engineering context, not as a requirement to keep these mechanics. Begin 5.07 gameplay implementation from the master specification; QA is supporting work.
+
 Owner directive 2026-11-30. All unrelated feature expansion is deferred. Single-agent development / self-review / fixes / verification in large batches. Target 9–10/10; mandatory 8 minimum on every applicable domain. N/A blocks acceptance. Preserve approved combat HUD, original biome art, existing hulls, progression and stable saves. Do not rewrite unrelated combat balance or add weapons simply to inflate content.
 
 ## Dependency gate P0 — stability and continuity
