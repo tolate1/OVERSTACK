@@ -433,11 +433,10 @@ saleResult466=function(...args){
  const result=originalSale.apply(this,args),button=document.querySelector('#saleContinue');if(!button)return result;
  const panel=button.closest('.trade466');metaSurface467(panel,'sale');
  const small=panel.querySelector(':scope > small'),token=panel.querySelector('.saleToken466'),amount=panel.querySelector('h1'),copy=panel.querySelector('p'),stage=document.createElement('div');stage.className='saleStage';token.before(stage);stage.append(token);
- const transfer=document.createElement('div');transfer.className='saleTransfer467';transfer.setAttribute('aria-hidden','true');transfer.innerHTML='<i></i><i></i><i></i><i></i><i></i>';stage.append(transfer);
+
  small.textContent='ПЕРЕДАЧА ЗАВЕРШЕНА';amount.className='saleAmount';copy.className='saleConfirm';copy.textContent='Груз продан. Кредиты сохранены.';
  const ledger=document.createElement('div');ledger.className='saleLedger';ledger.innerHTML='<span>Баланс гаража</span><strong>'+meta466().credits+' '+credit466()+'</strong>';button.before(ledger);
- const total=S.sale466.amount;amount.dataset.settled='true';
- if(!matchMedia('(prefers-reduced-motion: reduce)').matches){amount.dataset.settled='false';amount.textContent='+0';const start=performance.now();function count(now){if(!amount.isConnected)return;const t=Math.min(1,(now-start)/650);amount.textContent='+'+Math.round(total*(1-Math.pow(1-t,3)));if(t<1)requestAnimationFrame(count);else amount.dataset.settled='true'}requestAnimationFrame(count)}
+ const total=S.sale466.amount;amount.dataset.settled='true';amount.textContent='+'+total;
  return result;
 };
 __test.garage466=garage466;

@@ -25,6 +25,17 @@
 .receiptLines471 div{display:flex;justify-content:space-between;gap:8px;padding:3px 0}
 .receiptLines471 b{font-variant-numeric:tabular-nums;font-weight:500;color:#e3c99a}
 @media(max-height:650px){.saleReceipt471 summary{padding:5px;font-size:10px}.receiptLines471{max-height:54px}.meta467 .saleStage{min-height:135px}}
+
+/* 4.96: one receipt-owned settlement sequence; keep final balance visible. */
+.meta467 .saleStage[data-settlement496]{isolation:isolate}
+.meta467 .settlementMachine467 .saleToken466{animation:none!important;transform:none;opacity:1;filter:drop-shadow(0 6px 5px #000b)}
+.meta467 .settlementMachine467 .settlementFx468{pointer-events:none;z-index:3;mix-blend-mode:normal}
+.meta467 .salePhase496{position:absolute;left:8px;top:8px;z-index:4;font:600 10px/1.3 system-ui;letter-spacing:.075em;color:#d0dfcf;padding:5px 7px;background:#13201eeb;border:1px solid #6c817566;pointer-events:none}
+.meta467 .saleStage[data-settlement496="credit"] .salePhase496,.meta467 .saleStage[data-settlement496="done"] .salePhase496{color:#e5cea1;border-color:#a78d5a77}
+.meta467 .saleAmount{font-variant-numeric:tabular-nums}
+.meta467 .saleSkip496{font:600 11px/1.3 system-ui;position:absolute;z-index:5;right:8px;top:8px;min-height:32px;padding:4px 8px;border:1px solid #74877a77;background:#18231fee;color:#e3e8dd}
+.meta467 .saleSkip496[hidden]{display:none!important}
+@media(max-height:650px){.meta467 .salePhase496{font-size:9px;top:5px;left:5px}.meta467 .saleSkip496{top:5px;right:5px;min-height:28px}}
 </style>
 <script id="salvage471-script">
 (()=>{
@@ -84,6 +95,80 @@ window.crateMotionOverride467=function(el,initialOpen){
   raf=requestAnimationFrame(step);
  };
 };
+// Presentation owns no storage and never calls cash466. Remember only bounded
+// session-local presentation IDs; reload displays a verified receipt again.
+const presented496=new Set();
+let settlement496=null;
+function finishSettlement496(t){
+ if(!t||settlement496!==t)return;
+ settlement496=null;cancelAnimationFrame(t.raf);t.abort.abort();t.observer?.disconnect();
+ if(t.token){t.token.style.removeProperty('transform');t.token.style.removeProperty('opacity')}
+ if(t.canvas)t.canvas.getContext('2d')?.clearRect(0,0,t.canvas.width,t.canvas.height);
+ t.amount.textContent='+'+t.total;t.amount.dataset.settled='true';t.stage.dataset.settlement496='done';
+ t.label.textContent='КРЕДИТЫ СОХРАНЕНЫ';t.skip.hidden=true;
+}
+function presentSettlement496(panel,sale){
+ if(settlement496)finishSettlement496(settlement496);
+ const stage=panel?.querySelector('.saleStage'),amount=panel?.querySelector('.saleAmount'),machine=stage?.querySelector('.settlementMachine467');
+ const token=machine?.querySelector('.saleToken466'),canvas=machine?.querySelector('.settlementFx468'),next=panel?.querySelector('#saleContinue');
+ if(!stage||!amount||!machine||!token||!canvas||!next)return;
+ const meta=meta466(),total=sale?.amount,receipt=meta?.receipts?.[sale?.id];
+ // Debug/lab and old saved presentations without a verified receipt stay static.
+ if(!sale?.done||sale.active||!Number.isSafeInteger(total)||total<=0||receipt!==total)return;
+ const label=document.createElement('span');label.className='salePhase496';label.textContent='КРЕДИТЫ СОХРАНЕНЫ';
+ const skip=document.createElement('button');skip.className='saleSkip496';skip.type='button';skip.textContent='Пропустить';skip.hidden=true;
+ stage.append(label,skip);stage.dataset.settlement496='done';amount.textContent='+'+total;amount.dataset.settled='true';
+ const key=String(sale.id),reduce=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+ if(presented496.has(key)||reduce()||document.hidden){presented496.add(key);while(presented496.size>32)presented496.delete(presented496.values().next().value);return}
+ presented496.add(key);while(presented496.size>32)presented496.delete(presented496.values().next().value);
+ const abort=new AbortController(),t={stage,amount,machine,token,canvas,label,skip,total,abort,raf:0,observer:null,phase:'',run:S,sale};
+ settlement496=t;skip.hidden=false;amount.dataset.settled='false';amount.textContent='+0';
+ // Actual garage balance is already final, throughout the visual count.
+ const ctx=canvas.getContext('2d'),start=performance.now(),ratio=Math.min(2,devicePixelRatio||1);
+ const stop=()=>finishSettlement496(t);
+ skip.onclick=stop;next.addEventListener('click',stop,{capture:true,signal:abort.signal});
+ for(const type of ['blur','pagehide','resize'])window.addEventListener(type,stop,{signal:abort.signal});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()},{signal:abort.signal});
+ t.observer=new MutationObserver(()=>{if(!stage.isConnected)stop()});t.observer.observe($('#panel'),{childList:true,subtree:true});
+ function frame(now){
+  if(settlement496!==t)return;
+  if(!stage.isConnected||S!==t.run||S.sale466!==sale||document.hidden||reduce()){stop();return}
+  const elapsed=Math.max(0,now-start);
+  if(elapsed>=1050){stop();return}
+  const phase=elapsed<250?'verify':elapsed<550?'release':'credit';
+  if(phase!==t.phase){
+   t.phase=phase;stage.dataset.settlement496=phase;
+   label.textContent=phase==='verify'?'СДЕЛКА ПОДТВЕРЖДЕНА':phase==='release'?'ВЫДАЧА КРЕДИТОВ':'КРЕДИТЫ СОХРАНЕНЫ';
+   if(!debug)window.playGameAudio468?.(phase==='verify'?'ui-confirm':phase==='release'?'sale-transfer':'ui-confirm','ui',phase==='credit'?.8:.55)
+  }
+  const u=Math.max(0,Math.min(1,(elapsed-250)/300)),ease=u*u*(3-2*u);
+  token.style.transform='translateY('+(-12+12*ease)+'px) scale('+(.9+.1*ease)+')';
+  token.style.opacity=String(Math.max(.28,Math.min(1,elapsed/240)));
+  const count=Math.max(0,Math.min(1,(elapsed-550)/500));
+  amount.textContent='+'+Math.round(total*(1-(1-count)**3));
+  if(ctx){
+   const w=machine.clientWidth,h=machine.clientHeight;
+   const cw=Math.max(1,Math.round(w*ratio)),ch=Math.max(1,Math.round(h*ratio));
+   if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch}
+   ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,w,h);
+   const y=h*.51,half=w*.14,opening=half+ease*w*.075;
+   if(phase!=='credit'){
+    for(const sign of [-1,1]){
+     const x=w*.5+sign*opening;
+     ctx.fillStyle='#283631';ctx.fillRect(x-4,y-8,8,16);
+     ctx.strokeStyle='#a5b4a2';ctx.strokeRect(x-4,y-8,8,16);
+     ctx.fillStyle='#d2c59b';ctx.fillRect(x-1,y-3,2,6)
+    }
+   }
+   if(phase==='verify'){
+    const scan=y-8+16*(elapsed/250);
+    ctx.strokeStyle='#cbdcb2bb';ctx.beginPath();ctx.moveTo(w*.37,scan);ctx.lineTo(w*.63,scan);ctx.stroke()
+   }
+  }
+  t.raf=requestAnimationFrame(frame)
+ }
+ frame(start)
+}
 const sale0=saleResult466;saleResult466=function(...a){
  const r=sale0.apply(this,a),machine=document.querySelector('.settlementMachine467'),panel=document.querySelector('.meta-sale');if(machine){const img=document.createElement('img');img.className='machineRender471';img.alt='';img.src=src(baked.settlement);machine.prepend(img)}
  const sale=S?.sale466,lines=sale?.manifest471;
@@ -92,6 +177,7 @@ const sale0=saleResult466;saleResult466=function(...a){
   count.textContent='Передано · '+lines.length+' шт.';amount.textContent=String(sale.amount)+' кредитов';head.append(count,amount);receipt.append(head);
   const list=document.createElement('div');list.className='receiptLines471';for(const p of lines){const row=document.createElement('div'),name=document.createElement('span'),value=document.createElement('b');name.textContent=p.name;value.textContent=String(p.value);row.append(name,value);list.append(row)}receipt.append(list);panel.querySelector('.saleLedger')?.before(receipt)
  }
+ if(panel)presentSettlement496(panel,sale);
  return r
 };
 const evac0=renderEvac;renderEvac=function(...a){

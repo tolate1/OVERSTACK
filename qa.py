@@ -1675,6 +1675,36 @@ def trade_cargo_projection_495(page, ctx, size):
         page.evaluate('window.restoreDraw495();pause()')
     assert page.evaluate('S.cargo465.items.length===3&&meta466().credits===0')
 
+def settlement_presentation_496(page, ctx, size):
+    page.emulate_media(reduced_motion='no-preference')
+    page.evaluate("""()=>{__test.reset(49601);__test.debugOff();S.phase='exit';
+      S.cargo465={items:[{...Cargo465.roll(465,1),id:'pay496',value:3000,x:0,y:0}],pending:null,opened:[]};
+      save();trade466()}""")
+    page.click('#tradeGo')
+    page.wait_for_function('S.sale466?.active')
+    finish_trade_fixture(page)
+    page.locator('#saleContinue').wait_for()
+    assert page.evaluate("S.sale466.done&&!S.sale466.active&&S.cargo465.items.length===0&&meta466().receipts[S.sale466.id]===3000&&meta466().credits===3000&&!cash466()")
+    assert page.locator('.saleLedger strong').inner_text().strip()=='3000'
+    page.locator('.salePhase496').wait_for()
+    shot(page,'settlement-confirmed-496')
+    # Immediate skip cannot repeat the financial transaction or leave effects.
+    page.evaluate("document.querySelector('.saleSkip496').click()")
+    assert page.locator('.saleAmount').inner_text()=='+3000'
+    assert page.locator('.saleStage').get_attribute('data-settlement496')=='done'
+    assert page.locator('.saleSkip496').is_hidden()
+    assert page.evaluate("meta466().credits===3000&&!cash466()")
+    page.evaluate('saleResult466()')
+    assert page.locator('.saleAmount').get_attribute('data-settled')=='true'
+    assert page.locator('.saleSkip496').is_hidden()
+    assert page.locator('.saleAmount').inner_text()=='+3000'
+    shot(page,'settlement-complete-496')
+    page.click('#saleContinue')
+    page.reload(wait_until='load')
+    page.wait_for_function('window.__test')
+    page.evaluate('restore()')
+    assert page.evaluate("meta466().credits===3000&&S.sale466.done&&S.cargo465.items.length===0&&!cash466()")
+
 def lab_meta(page, ctx, size):
     page.goto(url+'/Component_Lab_4.67.html',wait_until='load',timeout=45000)
     frame=page.frame_locator('#frame')
@@ -1690,7 +1720,7 @@ def check(browser, fn, size):
     options = {'viewport':{'width':size[0],'height':size[1]},'device_scale_factor':1}
     if fn.__name__ in ('trade_touch_tap','world_loot_touch_476'):
         options['has_touch']=True
-    recording = size == (390,844) and fn.__name__ in ('home','cargo','trade','garage','pickup_rearrange','pickup_fragmentation','trade_vfx_capture','natural_combat_capture','evacuation_471','world_loot_474','loot_motion_475','manifest_transfer_478','direct_pickup_479','rotate_pending_480','loaded_hinge_483','rarity_reveal_489','cargo_weight_490','cargo_return_492','physical_full_cargo_493','world_trader_494','trade_cargo_projection_495')
+    recording = size == (390,844) and fn.__name__ in ('home','cargo','trade','garage','pickup_rearrange','pickup_fragmentation','trade_vfx_capture','natural_combat_capture','evacuation_471','world_loot_474','loot_motion_475','manifest_transfer_478','direct_pickup_479','rotate_pending_480','loaded_hinge_483','rarity_reveal_489','cargo_weight_490','cargo_return_492','physical_full_cargo_493','world_trader_494','trade_cargo_projection_495','settlement_presentation_496')
     if recording:
         options.update(record_video_dir=str(folder/'motion'),record_video_size={'width':390,'height':844})
     context = browser.new_context(**options)
@@ -1733,7 +1763,7 @@ try:
             for size in [(320,568),(390,844),(430,932)]:
                 for fn in (cargo,cargo_rarity,trade,garage,pickup_overflow_retry,cargo_stability_473,cargo_repeat_473,world_loot_474,world_loot_press_476,manifest_layout_477,valuable_discard_481):
                     report['cases'].append(check(browser,fn,size))
-            for fn in (lab_cargo,reduced_cargo,packing_stress,cargo_cancel,cargo_audio,trade_gestures,trade_touch_tap,catalog_identity,pickup_fragmentation,sale_navigation,pickup_rearrange,pickup_budget,sale_persistence,trade_scaling,trade_vfx_capture,natural_combat_capture,audio_live,performance_probe,trade_transfer_restore,lab_meta,evacuation_471,weapon_vfx_472,expedition_policy_472,trade_write_failure_473,multi_loot_475,loot_motion_475,world_loot_touch_476,loot_skip_476,manifest_transfer_478,direct_pickup_479,rotate_pending_480,physical_crate_contents_482,loaded_hinge_483,crate_scene_485,rarity_reveal_489,cargo_weight_490,cargo_return_492,physical_full_cargo_493,world_trader_494,trade_cargo_projection_495):
+            for fn in (lab_cargo,reduced_cargo,packing_stress,cargo_cancel,cargo_audio,trade_gestures,trade_touch_tap,catalog_identity,pickup_fragmentation,sale_navigation,pickup_rearrange,pickup_budget,sale_persistence,trade_scaling,trade_vfx_capture,natural_combat_capture,audio_live,performance_probe,trade_transfer_restore,lab_meta,evacuation_471,weapon_vfx_472,expedition_policy_472,trade_write_failure_473,multi_loot_475,loot_motion_475,world_loot_touch_476,loot_skip_476,manifest_transfer_478,direct_pickup_479,rotate_pending_480,physical_crate_contents_482,loaded_hinge_483,crate_scene_485,rarity_reveal_489,cargo_weight_490,cargo_return_492,physical_full_cargo_493,world_trader_494,trade_cargo_projection_495,settlement_presentation_496):
                 report['cases'].append(check(browser,fn,(390,844)))
         finally:
             browser.close()
