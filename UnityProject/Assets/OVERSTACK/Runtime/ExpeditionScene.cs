@@ -10,7 +10,11 @@ namespace Overstack {
         Profile profile;
         Expedition R=>profile?.run;
         Camera cam;
-        Transform world,ship,crateBody,crateLid,merchant,dock,previewRoot,previewShip,relayMarker;
+        Transform world,ship,crateBody,crateLid,merchant,dock,previewRoot,previewShip,relayMarker,arenaDeck;
+        int activeBiome=-1;
+        static readonly string[] BiomeKeys={"transit","thermal","bio","signal","cryo"};
+        static readonly string[] BiomeNames={"Транзит","Термоблок","Биохранилище","Ретранслятор","Криокомплекс"};
+        Light keyLight;
         readonly Dictionary<string,AudioClip> clips=new Dictionary<string,AudioClip>();
         AudioSource audioSource;
         readonly Dictionary<EnemyState,Transform> enemyViews=new Dictionary<EnemyState,Transform>();
@@ -41,7 +45,8 @@ namespace Overstack {
             Application.targetFrameRate=60;
             profile=ProfileStore.Load();if(profile==null){message=ProfileStore.Error;screen="error";}else if(R!=null)CombatRules.Initialize(R);
             var cameraObject=new GameObject("Expedition Camera");cam=cameraObject.AddComponent<Camera>();cam.orthographic=true;cam.orthographicSize=5.75f;cam.clearFlags=CameraClearFlags.SolidColor;cam.backgroundColor=new Color(.055f,.07f,.065f);cam.transform.SetPositionAndRotation(new Vector3(0,16,0),Quaternion.Euler(90,0,0));
-            var l=new GameObject("Key light").AddComponent<Light>();l.type=LightType.Directional;l.intensity=1.35f;l.transform.rotation=Quaternion.Euler(50,-28,0);
+            keyLight=new GameObject("Key light").AddComponent<Light>();keyLight.type=LightType.Directional;keyLight.intensity=1.25f;keyLight.shadows=LightShadows.Soft;keyLight.shadowStrength=.70f;keyLight.transform.rotation=Quaternion.Euler(50,-28,0);
+            QualitySettings.shadows=ShadowQuality.All;QualitySettings.shadowDistance=30;
             RenderSettings.ambientLight=new Color(.43f,.47f,.44f);
             metal=Mat(new Color(.35f,.43f,.40f));trim=Mat(new Color(.67f,.66f,.49f));glass=Mat(new Color(.18f,.42f,.47f));red=Mat(new Color(.65f,.29f,.19f));floor=Mat(new Color(.16f,.20f,.19f));
             audioSource=gameObject.AddComponent<AudioSource>();audioSource.playOnAwake=false;
@@ -59,25 +64,48 @@ namespace Overstack {
             return Box("TEMP "+key,parent,position,fallback,metal);
         }
         void BuildArena(){
-            world=Group("Sector",transform,Vector3.zero);
-            Box("Deck",world,Pos(0,0,-.17f),new Vector3(7.5f,.3f,10.8f),floor);
-            for(int i=0;i<11;i++)Box("Deck seam",world,Pos(0,i-5,-.008f),new Vector3(7.38f,.018f,.024f),metal);
-            for(int side=-1;side<=1;side+=2){Box("Bulkhead",world,Pos(side*3.68f,0,.18f),new Vector3(.20f,.4f,10.6f),metal);for(int i=0;i<6;i++)Box("Wall light",world,Pos(side*3.52f,i*1.8f-4.5f,.06f),new Vector3(.07f,.07f,.27f),trim);}
-            world.gameObject.SetActive(false);
+            world=Group("Sector",transform,Vector3.zero);SetBiome(0);world.gameObject.SetActive(false);
+        }
+        void SetBiome(int index){
+            index=Mathf.Clamp(index,0,BiomeKeys.Length-1);if(activeBiome==index&&arenaDeck)return;
+            if(arenaDeck){arenaDeck.gameObject.SetActive(false);Destroy(arenaDeck.gameObject);}
+            activeBiome=index;
+            arenaDeck=MeshAsset("deck_"+BiomeKeys[index],world,Vector3.zero,1,new Vector3(7.5f,.12f,10.8f));
+            if(arenaDeck.name.StartsWith("TEMP"))arenaDeck.position=Vector3.down*.10f;
+        }
+        static Vector3 Mount(string hull){
+            // Exact source-authored mount positions; hull model scale .23.
+            float y=hull=="tank"? .97f:hull=="striker"? .72f:hull=="vector"? .73f:hull=="frontier"? .84f:.81f;
+            float z=hull=="tank"?-.10f:hull=="striker"?-.16f:hull=="vector"?-.20f:hull=="frontier"?-.48f:-.35f;
+            return new Vector3(0,y,z)*.23f;
         }
         Transform CreateShip(Transform parent,string hull,string weapon){
-            // Player hull mesh is explicitly a temporary native blockout until
-            // the original hull silhouettes are rebuilt as real 3D hardpoints.
             var t=Group("Player "+hull,parent,Vector3.zero);
-            float width=hull=="tank"? .66f:hull=="striker"? .42f:.53f;
-            Box("Hull",t,Pos(0,0,.20f),new Vector3(width,.29f,.78f),metal);
-            Box("Cockpit",t,Pos(0,.15f,.39f),new Vector3(.25f,.13f,.29f),glass);
-            for(int side=-1;side<=1;side+=2){
-                Box("Thruster",t,Pos(side*width*.66f,-.13f,.17f),new Vector3(.19f,.22f,.53f),trim);
-                Box("Engine",t,Pos(side*width*.66f,-.42f,.17f),new Vector3(.13f,.16f,.10f),glass);
-            }
-            var gun=MeshAsset("weapon_"+weapon,t,Pos(0,-.04f,.46f),.14f,new Vector3(.16f,.12f,.42f));gun.localRotation=Quaternion.Euler(0,-90,0);
+            var body=MeshAsset("hull_"+hull,t,Vector3.zero,.23f,new Vector3(.66f,.29f,.78f));
+            if(body.name.StartsWith("TEMP"))body.localPosition=Vector3.up*.16f;
+            var mount=Group("Weapon mount",t,Mount(hull));
+            var gun=MeshAsset("weapon_"+weapon,mount,Vector3.zero,.115f,new Vector3(.16f,.12f,.42f));
+            gun.localRotation=Quaternion.Euler(0,-90,0);
+            // Weapon-local source coordinates: +X is the barrel direction;
+            // original Y maps to -Z in OBJ, then mount rotates -90 around Y.
+            var points=weapon=="pulse"?new[]{new Vector3(1.82f,.77f,.33f),new Vector3(1.82f,.77f,-.33f)}:
+                weapon=="tesla"?new[]{new Vector3(2.32f,.9f,.40f),new Vector3(2.32f,.9f,-.40f)}:
+                new[]{new Vector3(2.63f,.90f,0)};
+            for(int i=0;i<points.Length;i++)Group("Muzzle"+i,gun,points[i]);
             return t;
+        }
+        Transform[] Muzzles(Transform craft)=>craft==null?Array.Empty<Transform>():craft.GetComponentsInChildren<Transform>().Where(t=>t.name.StartsWith("Muzzle",StringComparison.Ordinal)).ToArray();
+        void SetCamera(){
+            if(screen=="hangar"){
+                float scale=Math.Min(Screen.width/360f,Screen.height/640f);
+                float left=(Screen.width-360*scale)/2,top=(Screen.height-640*scale)/2;
+                cam.rect=new Rect((left+8*scale)/Screen.width,(Screen.height-top-365*scale)/Screen.height,344*scale/Screen.width,305*scale/Screen.height);
+                cam.orthographicSize=2.15f;var center=Pos(0,1.3f,.42f);
+                cam.transform.position=center+new Vector3(3.6f,4.2f,-4.8f);cam.transform.rotation=Quaternion.LookRotation(center-cam.transform.position);
+            }else{
+                float target=360f/520f,aspect=Screen.width/(float)Math.Max(1,Screen.height),w=Mathf.Min(1,target/aspect);
+                cam.rect=new Rect((1-w)/2,0,w,1);cam.orthographicSize=5.75f;cam.transform.SetPositionAndRotation(new Vector3(0,16,0),Quaternion.Euler(90,0,0));
+            }
         }
         Vector3 CratePosition()=>R?.crate==null?Vector3.zero:Pos(Spots[R.crate.spot].x,Spots[R.crate.spot].y);
         Vector3 TraderPosition()=>Pos(CratePosition().x<0?1.8f:-1.8f,2.08f);
@@ -99,8 +127,8 @@ namespace Overstack {
             if(turretView)Destroy(turretView.gameObject);if(escortView)Destroy(escortView.gameObject);turretView=null;escortView=null;
             if(ship)Destroy(ship.gameObject);if(crateBody)Destroy(crateBody.gameObject);if(crateLid)Destroy(crateLid.gameObject);if(merchant)Destroy(merchant.gameObject);if(dock)Destroy(dock.gameObject);
             if(R==null){world.gameObject.SetActive(false);return;}
-            world.gameObject.SetActive(true);
-            ship=CreateShip(world,R.hull,R.weapon);ship.position=Pos(R.x,R.z);
+            world.gameObject.SetActive(true);SetBiome((R.room-1)/4);
+            ship=CreateShip(world,R.hull,R.weapon);ship.position=Pos(R.x,R.z);var facing=Pos(R.facingX,R.facingZ);if(facing.sqrMagnitude>.001f)ship.rotation=Quaternion.LookRotation(facing);
             var p=CratePosition();
             crateBody=MeshAsset("crate_"+R.crate.family+"_body",world,p,.28f,new Vector3(.9f,.3f,.7f));
             crateLid=MeshAsset("crate_"+R.crate.family+"_lid",world,p,.28f,new Vector3(.9f,.12f,.7f));if(crateLid.name.StartsWith("TEMP"))crateLid.position+=Vector3.up*.27f;
@@ -116,11 +144,10 @@ namespace Overstack {
             foreach(var old in enemyViews.Keys.Where(k=>!R.enemies.Contains(k)).ToArray()){if(enemyViews[old])Destroy(enemyViews[old].gameObject);enemyViews.Remove(old);}
             foreach(var e in R.enemies){
                 if(!enemyViews.TryGetValue(e,out var t)||!t){
-                    t=Group("Enemy "+e.kind,world,Pos(e.x,e.z));float s=CombatRules.Enemies[e.kind].radius/25;
-                    float length=e.kind=="ram"?s*1.6f:e.kind=="dart"||e.kind=="sniper"?s*1.35f:s;
-                    Box("Body",t,Pos(0,0,.2f),new Vector3(s,.30f,length),red);
-                    Box("Core",t,Pos(0,0,.4f),new Vector3(s*.43f,.10f,s*.43f),e.kind=="repair"?glass:trim);
-                    if(e.kind=="boss"||e.kind=="engineer"||e.kind=="mortar")for(int side=-1;side<=1;side+=2)Box("Arm",t,Pos(side*s*.55f,0,.2f),new Vector3(s*.28f,.22f,length*.7f),metal);
+                    t=Group("Enemy "+e.kind,world,Pos(e.x,e.z));
+                    float s=CombatRules.Enemies[e.kind].radius/25;
+                    string key=e.kind=="boss"?"boss_"+Mathf.Clamp(e.bossIndex,0,11):"enemy_"+e.kind;
+                    MeshAsset(key,t,Vector3.zero,e.kind=="boss"? .32f:s*.25f,new Vector3(s,.30f,s));
                     enemyViews[e]=t;
                 }
                 t.position=Pos(e.x,e.z);var direction=Pos(R.x-e.x,R.z-e.z);if(direction.sqrMagnitude>.001f)t.rotation=Quaternion.LookRotation(direction);
@@ -295,9 +322,9 @@ namespace Overstack {
             if(Commit(()=>R.crate.revealed.AddRange((all?unknown:unknown.Take(1)).Select(p=>p.id)))){revealClock=all?0:new[]{.21f,.28f,.39f,.54f}[unknown[0].rarity];Cue("loot-reveal",.5f);}else revealClock=2;
         }
         void Update(){
-            if(cam==null)return;float target=360f/520f,aspect=Screen.width/(float)Math.Max(1,Screen.height),w=Mathf.Min(1,target/aspect);cam.rect=new Rect((1-w)/2,0,w,1);
+            if(cam==null)return;SetCamera();
             if(screen=="cargo"&&R!=null){revealClock-=Time.unscaledDeltaTime;if(revealClock<=0){revealClock=.25f;Reveal(false);}SyncViews();return;}
-            if(screen=="hangar"&&previewShip){previewAngle+=Time.deltaTime*20;previewShip.rotation=Quaternion.Euler(0,previewAngle,0);return;}
+            if(screen=="hangar"&&previewShip){previewAngle+=Time.deltaTime*15;previewShip.rotation=Quaternion.Euler(0,previewAngle,0);return;}
             if(screen!="world"||R==null)return;
             float dt=Math.Min(Time.deltaTime,.05f);R.dashClock=Math.Max(0,R.dashClock-dt);
             var m=Movement();float speed=CombatRules.Speed(R);
@@ -317,8 +344,8 @@ namespace Overstack {
         void AbortTrade(){if(!tradePending)return;if(Commit(()=>{R.trade.aborted=true;R.trade.done=true;R.enemies.Clear();R.projectiles.Clear();R.mines.Clear();R.outpost=null;R.phase="exit";})){screen="world";SyncViews();}}
         void Hangar(){
             screen="hangar";world.gameObject.SetActive(false);
-            if(!previewRoot){previewRoot=Group("Hangar",transform,Vector3.zero);Box("Showroom floor",previewRoot,Pos(0,0,-.17f),new Vector3(7.5f,.3f,10.8f),floor);Box("Mount platform",previewRoot,Pos(0,1.3f,.03f),new Vector3(4,.10f,4),metal);}
-            previewRoot.gameObject.SetActive(true);if(previewShip)Destroy(previewShip.gameObject);previewShip=CreateShip(previewRoot,Rules.Hulls[viewHull].id,Rules.Weapons[viewWeapon]);previewShip.position=Pos(0,1.3f,.12f);previewShip.localScale=Vector3.one*3;
+            if(!previewRoot){previewRoot=Group("Hangar",transform,Vector3.zero);MeshAsset("hangar",previewRoot,Vector3.zero,1,new Vector3(7.5f,.12f,10.8f));}
+            previewRoot.gameObject.SetActive(true);if(previewShip)Destroy(previewShip.gameObject);previewShip=CreateShip(previewRoot,Rules.Hulls[viewHull].id,Rules.Weapons[viewWeapon]);previewShip.position=Pos(0,1.3f,.25f);previewShip.localScale=Vector3.one*2.7f;previewShip.rotation=Quaternion.Euler(0,previewAngle,0);SetCamera();
         }
         void OnGUI(){
             if(cam==null)return;
@@ -361,7 +388,7 @@ namespace Overstack {
             }
         }
         void WorldGUI(){
-            GUI.Box(new Rect(8,8,344,50),"");GUI.Label(new Rect(16,14,220,24),"Сектор "+R.room+"/16 · HP "+Mathf.CeilToInt(R.hp)+"/"+CombatRules.MaxHp(R));GUI.Label(new Rect(16,34,220,22),"Груз "+R.cargo.Value+" кр. · Осколки "+R.shards);
+            GUI.Box(new Rect(8,8,344,50),"");GUI.Label(new Rect(16,14,220,24),BiomeNames[Mathf.Clamp((R.room-1)/4,0,4)]+" · "+R.room+"/16 · HP "+Mathf.CeilToInt(R.hp)+"/"+CombatRules.MaxHp(R));GUI.Label(new Rect(16,34,220,22),"Груз "+R.cargo.Value+" кр. · Осколки "+R.shards);
             if(GUI.Button(new Rect(300,14,44,36),"II"))screen="pause";
             if(R.phase=="combat"||tradePending){GUI.enabled=R.dashClock<=0;if(GUI.Button(new Rect(268,535,84,40),R.dashClock<=0?"Рывок":R.dashClock.ToString("0.0")+" с"))Dash();GUI.enabled=true;}
             if(R.phase=="combat")GUI.Label(new Rect(12,65,330,24),"Враги: "+R.enemies.Count+(R.reserve.Count>0?" · Подкрепление: "+R.reserve.Count:""));
@@ -472,6 +499,17 @@ namespace Overstack {
             var q=Rules.Quote(R,saleSelection);GUILayout.Label(q==null?"Выбери предметы":"К получению "+(q.amount+q.bonus)+" кр. · Реле: "+q.relays+"\nПогрузка: "+q.required.ToString("0.0")+" с");
             GUI.enabled=q!=null;if(GUILayout.Button("Начать передачу",GUILayout.Height(44)))StartTrade();GUI.enabled=true;
         }
+        void PreviewFire(string weapon){
+            var muzzles=Muzzles(previewShip);
+            foreach(var muzzle in muzzles){
+                var a=muzzle.position;var b=a+previewShip.forward*(weapon=="rail"?3.0f:2.1f);
+                var color=weapon=="tesla"?new Color(.43f,.85f,1):new Color(.90f,.94f,.66f);
+                var line=Line("Preview discharge",previewRoot,color,weapon=="rail"? .10f:.055f);
+                if(weapon=="tesla"){line.positionCount=7;for(int i=0;i<7;i++)line.SetPosition(i,Vector3.Lerp(a,b,i/6f)+(i==0||i==6?Vector3.zero:previewShip.right*(i%2==0? .09f:-.09f)));}
+                else{line.positionCount=2;line.SetPositions(new[]{a,b});}Destroy(line.gameObject,weapon=="tesla"? .45f:.20f);
+            }
+            Cue(weapon=="tesla"?"tesla-arc":weapon=="rail"?"rail-shot":"pulse-shot");
+        }
         void HangarGUI(){
             GUI.Box(new Rect(8,8,344,46),"АНГАР · "+profile.credits+" кр.");if(GUI.Button(new Rect(14,14,42,32),"‹")){screen="home";previewRoot.gameObject.SetActive(false);return;}
             GUILayout.BeginArea(new Rect(15,370,330,260));
@@ -481,7 +519,7 @@ namespace Overstack {
             if(selected!=viewWeapon){viewWeapon=selected;Hangar();}
             string key=Rules.Weapons[viewWeapon];int cost=Rules.Prices[viewWeapon];bool owned=profile.owned.Contains(key);
             GUILayout.Label((owned?"В собственности":"Цена "+cost+" кр.")+" · "+(key=="rail"?"Пробой / 5 с":key=="tesla"?"Цепь / 6 с":"Штатное оружие"));
-            if(GUILayout.Button("Испытать")){Beam(previewShip.position,previewShip.position+previewShip.forward*3,key=="tesla"?Color.cyan:new Color(.85f,.91f,.65f));Cue(key=="tesla"?"tesla-arc":key=="rail"?"rail-shot":"pulse-shot");}
+            if(GUILayout.Button("Испытать")){PreviewFire(key);}
             GUI.enabled=owned||profile.credits>=cost;
             if(GUILayout.Button(owned?"Установить сборку":"Купить и установить",GUILayout.Height(40)))Commit(()=>{if(!owned){profile.credits-=cost;profile.owned.Add(key);}profile.hull=hull.id;profile.weapon=key;},false);
             GUI.enabled=true;GUILayout.EndArea();
