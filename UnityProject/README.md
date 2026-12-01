@@ -12,9 +12,12 @@ Controls: WASD/arrows or touch displacement, Space dash, E near crate or trader.
 
 ## Data and assets
 - Original branch `dev/5.08-trade-rework` is unchanged. Its exact source commit is 838342490bbaffc9f954369a7e127081cc0262d9.
-- New standalone profile at Application.persistentDataPath/overstack-unity-v1.json, with backup. Wallet, receipts, run and cargo in one serialized file. No web localStorage modification or automatic active-run import. Legacy banked-profile migration is documented separately.
+- New standalone profile at Application.persistentDataPath/overstack-unity-v1.json, with backup. Wallet, receipts, run and cargo in one serialized file. No web localStorage modification or automatic active-run import. For banked-profile import see below.
 - Source 3D geometry is exported directly from the Python mesh models (22 mesh objects: hauler, 3 weapons, 8 crate layers, 10 salvage components). No raster-to-mesh conversion. Original WAV files copied at export. Player hulls/enemy silhouettes/arena are temporary native geometry; original biomes and enemy patterns remain to port.
 - The prototype uses built-in renderer and temporary IMGUI for minimal Editor dependency. Final mobile UI, input system, materials, lighting, prefab hierarchy and high-quality scene art must be migrated and reviewed before production release. The mesh exporter is reproducible and no new asset purchases are required.
 
 ## Verification
 Source package workflow checks model/asset generation, not Unity Editor compilation. Unity Editor is unavailable in the authoring environment. No claim of a native executable, successful Editor import, device performance, or AAA acceptance. See docs/UNITY_MIGRATION_ROADMAP.md in the repository for migration gates.
+
+## Import your old banked credits (optional, before first Unity launch)
+In the original browser game open DevTools Console and read only your local wallet data with `copy(localStorage.getItem('overstack.meta466'))` in Chromium browsers. Paste into a local file such as `overstack-web-profile.json`. Keep the original file offline; do not commit personal save data. In Unity choose OVERSTACK → Import banked web profile, select that JSON and confirm the displayed credit balance and ownership. The importer refuses to overwrite an existing Unity save or backup. No active run, combat state or unsold cargo is imported yet. Source browser data stays unchanged.
