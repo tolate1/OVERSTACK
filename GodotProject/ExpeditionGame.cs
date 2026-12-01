@@ -155,8 +155,8 @@ namespace Overstack {
             }
             if(GodotObject.IsInstanceValid(merchant))merchant.Visible=R.phase=="exit"&&R.trade==null||Pending;
             if(Pending&&R.trade.Blocked){
-                if(!GodotObject.IsInstanceValid(relay))relay=Primitive(world,RelayPos(R.trade.relayDone)+Vector3.Up*.22f,new Vector3(.34f,.44f,.34f),Accent);
-                relay.Position=RelayPos(R.trade.relayDone)+Vector3.Up*.22f;relay.Visible=true;
+                if(!GodotObject.IsInstanceValid(relay))relay=Model("gadget_relay",world,RelayPos(R.trade.relayDone),.26f);
+                relay.Position=RelayPos(R.trade.relayDone);relay.Visible=true;
             }else if(GodotObject.IsInstanceValid(relay))relay.Visible=false;
             if(Pending){
                 var t=R.trade;float progress=Mathf.Clamp(t.held/t.required,0,1)*t.lines.Count;
