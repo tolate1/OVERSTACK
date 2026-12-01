@@ -17,6 +17,13 @@ namespace Overstack {
             var ids=new System.Collections.Generic.HashSet<string>();foreach(var x in p.receipts)if(!ids.Add(x.id))return false;
             var r=p.run;
             return r==null || (r.cargo!=null&&r.cargo.Valid()&&r.enemies!=null&&r.sales!=null&&r.crate!=null&&r.crate.hold!=null&&r.crate.hold.Valid()&&r.crate.spot>=0&&r.crate.spot<5&&r.crate.room==r.room&&r.crate.revealed!=null&&Array.Exists(Rules.Hulls,h=>h.id==r.hull)&&Array.Exists(Rules.Weapons,w=>w==r.weapon)
+                && r.room>=1&&r.room<=16&&r.artifacts!=null&&r.projectiles!=null&&r.mines!=null&&r.reserve!=null&&r.offered!=null&&r.supply!=null
+                && Array.Exists(new[]{"combat","reward","exit","dead","complete"},phase=>phase==r.phase)
+                && !float.IsNaN(r.hp)&&!float.IsInfinity(r.hp)&&r.hp>=0
+                && !r.artifacts.Exists(v=>v==null||v.count<=0||CombatRules.Artifact(v.id)==null)
+                && !r.enemies.Exists(e=>e==null||!CombatRules.Enemies.ContainsKey(e.kind))
+                && !r.reserve.Exists(id=>!CombatRules.Enemies.ContainsKey(id))
+                && !r.offered.Exists(id=>CombatRules.Artifact(id)==null)
                 && !r.cargo.items.Exists(i=>r.crate.hold.items.Exists(q=>q.id==i.id)));
         }
         public static Profile Load() {
