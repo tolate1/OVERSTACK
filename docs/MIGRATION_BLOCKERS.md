@@ -11,3 +11,5 @@
 
 - R6.1 native gate passed 46667593183; visual review of 15499551358 still shows HUD health meter overlapping text and low cargo cell contrast. R7.1 fixes fixed-height meter and border colors; verify actual captures.
 - R7 compile failed CS0136 price; R7.1 renamed linePrice. New exact CI must pass all prior and risk gates before declaring stable.
+
+- R7.1 compiled, smoke failed line 584 (HUD not built); fix explicit synchronous test build in R7.2/R8.1, verify CI. WebKit failed in 46669525103; Firefox passed. Exact native audio/visual/input acceptance open.

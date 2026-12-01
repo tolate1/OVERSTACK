@@ -198,7 +198,7 @@ namespace Overstack {
             if(r.invulnerability>0||r.hp<=0)return;
             amount*=100f/(100+8*N(r,"shell"));
             if(r.damperArmed&&N(r,"damper")>0){r.damperArmed=false;amount*=1-Math.Min(.70f,Math.Min(.60f,.35f+.10f*(N(r,"damper")-1))+(Pair(r,"damper","shell")?.10f:0));}
-            r.hp=Math.Max(0,r.hp-amount);r.invulnerability=.38f;
+            r.hp=Math.Max(0,r.hp-amount);r.invulnerability=.38f;fx?.Invoke(r.x,r.z,r.x,r.z,"player-hit");
             if(r.hp>0&&r.hp<=MaxHp(r)*.4f&&N(r,"inverter")>0&&r.inverterClock<=0){
                 var targets=Targets(r,r.x,r.z,1.4f,5).ToArray();if(targets.Length>0){r.inverterClock=12;foreach(var e in targets){fx?.Invoke(r.x,r.z,e.x,e.z,"storm");Hit(r,e,Damage(r)*N(r,"inverter"),"inverter",fx,1,31);}}
             }

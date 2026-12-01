@@ -10,3 +10,5 @@ R6.1: check exact CI after CS0136 fix and arena/HUD restoration. Review new phys
 R7 candidate: original trade choreography, risk roles, immutable quote shape and source negotiation/receipt UI. Check G1_R_TRADE_POSE_OK plus negotiation/scan/carry/seat screenshots. Add actual risky trade relay/abort/resume regression, compare original motion; then R8 and R9. No parity increase until evidence.
 
 R7.1: exact last successful native SHA is R6.1 5321893f5817397be084b73a395b855aaf23d674. Inspect R7.1 CI compile, G1_R_TRADE_POSE_OK and G1_R_TRADE_RISK_OK; download captures and compare. Risk test deliberately uses controlled fixtures, not a full natural expedition. Then R8 interface/audio/input. Do not mark visual gate accepted.
+
+R7.2/R8.1: fix HUD test lifecycle (ProcessFrame before _Process), verify new markers G1_R_AUDIO_ROUTING_OK/G1_R_ORIGINAL_MENU_ART_OK and previous trade gates. Inspect home/settings captures, listen to original and native audio, test pointer on actual UI. Source 5.08 unchanged. Last passed exact native R6.1 5321893f5817397be084b73a395b855aaf23d674.

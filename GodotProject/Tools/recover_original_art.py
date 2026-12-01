@@ -26,5 +26,15 @@ pairs=re.findall(rb'"([a-zA-Z0-9]+)":"data:image/png;base64,([A-Za-z0-9+/=]+)"',
 assert len(pairs)==12
 assert {'scout','tank','striker','vector','frontier'} <= {k.decode() for k,_ in pairs}, 'Missing original player artwork'
 for key,data in pairs:save('actor_'+key.decode()+'.png',data,b'\x89PNG\r\n\x1a\n')
+# Exact source landscape and all original home/hangar thumbnails.
+sky=re.search(rb'const os29Landscape="data:image/jpeg;base64,([A-Za-z0-9+/=]+)"',raw)
+assert sky, 'Missing sealed home landscape'
+save('home_landscape.jpg',sky.group(1),b'\xff\xd8')
+bay,_=json.JSONDecoder().raw_decode(raw.split(b'const bayArt=',1)[1].decode('utf-8'))
+for hull in ('scout','tank','striker','vector','frontier'):
+    for pose in ('hangar','thumb'):
+        prefix,payload=bay[hull][pose].split(',',1)
+        ext,sig={'data:image/webp;base64':('webp',b'RIFF'),'data:image/png;base64':('png',b'\x89PNG\r\n\x1a\n'),'data:image/jpeg;base64':('jpg',b'\xff\xd8')}[prefix]
+        save('bay_'+hull+'_'+pose+'.'+ext,payload,sig)
 (out/'provenance.json').write_text(json.dumps(report,indent=2)+'\n')
 print('Restored',len(report['assets']),'byte-identical original visual assets')

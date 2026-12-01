@@ -61,3 +61,4 @@ report=json.loads((source/'Models/export-report.json').read_text());report['godo
 print('Godot GLB:',len(counts),'meshes,',sum(counts.values()),'triangles')
 runpy.run_path(str(PROJECT/'Tools/recover_original_art.py'),run_name='__main__')
 runpy.run_path(str(PROJECT/'Tools/recover_original_salvage.py'),run_name='__main__')
+runpy.run_path(str(PROJECT/'Tools/bake_cargo_audio.py'),run_name='__main__')

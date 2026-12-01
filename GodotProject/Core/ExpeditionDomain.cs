@@ -86,6 +86,9 @@ namespace Overstack {
     }
     [Serializable] public sealed class Profile {
         public int version=1,credits;
+        public bool sound=true;
+        public int master=82,ui=84,combat=88,music=18,ambience=14;
+        public int runs,wins,best,kills;
         public string hull="scout",weapon="pulse";
         public List<string> owned=new List<string>{"pulse"};
         public List<Receipt> receipts=new List<Receipt>();

@@ -85,12 +85,12 @@ namespace Overstack {
             ghostFrame=new Panel{Size=ghost.Size,MouseFilter=MouseFilterEnum.Ignore};ghostFrame.AddThemeStyleboxOverride("panel",Border(new Color("#314638b0"),new Color("#d9e8ba")));
             preview.AddChild(ghostFrame);ghostFrame.AddChild(ghost);UpdateGhost();
             tiles[p.id].Modulate=new Color(1,1,1,.30f);
-            Game.BeginGridDrag(this);SetDragPreview(preview);return data;
+            Game.BeginGridDrag(this);Game.CargoCue("grab");SetDragPreview(preview);return data;
         }
         internal bool DragRotated=>rotate;
         internal void RotateGhost(){
             if(dragSource==null||dragSource.w==dragSource.h||!GodotObject.IsInstanceValid(ghost))return;
-            rotate=!rotate;UpdateGhost();
+            rotate=!rotate;UpdateGhost();Game.CargoCue("rotate");
         }
         void UpdateGhost(){
             if(!GodotObject.IsInstanceValid(ghostFrame)||dragSource==null)return;
@@ -117,7 +117,9 @@ namespace Overstack {
         public override bool _CanDropData(Vector2 atPosition,Variant data){
             if(!Plan(atPosition,data,out var from,out var id,out int x,out int y,out int w,out int h,out bool rotated))return false;
             previewRect=new Rect2(x*Cell+1,y*Cell+1,w*Cell-2,h*Cell-2);
-            previewVisible=true;previewValid=Game.CanMove(from,id,Location,x,y,rotated);QueueRedraw();return previewValid;
+            bool valid=Game.CanMove(from,id,Location,x,y,rotated);
+            bool changed=!previewVisible||previewValid!=valid;previewVisible=true;previewValid=valid;
+            if(changed)Game.CargoCue(valid?"slot":"blocked");QueueRedraw();return valid;
         }
         public override void _Draw(){
             // Child tiles render over parent's _Draw. A separate topmost overlay
