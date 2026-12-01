@@ -43,6 +43,11 @@ jobs:
           "$engine" --version
       - name: Bake original 3D assets, icons and sounds
         run: python GodotProject/Tools/bake_assets.py
+      - name: Bake sealed original enemy and boss pose atlases
+        run: |
+          python -m pip install playwright==1.51.0
+          python -m playwright install chromium --with-deps
+          python GodotProject/Tools/bake_original_combat.py
       - name: Compile native Godot C# project
         run: dotnet build GodotProject/Overstack.csproj --configuration Debug
       - name: Import assets in actual engine
@@ -66,7 +71,8 @@ jobs:
           grep -q OVERSTACK_GODOT_SMOKE_OK godot-render.log
           grep -q G1_R_ORIGINAL_ART_OK godot-render.log
           grep -q G1_R_ENGINE_AND_MERCHANT_OK godot-render.log
-          for image in cargo receipt hangar arena_original arena_moving_exhaust merchant_original crate_closed crate_open_mid crate_open_full; do test -s "captures/$image.png"; done
+          grep -q G1_R_ORIGINAL_COMBAT_OK godot-render.log
+          for image in cargo receipt hangar arena_original arena_moving_exhaust merchant_original crate_closed crate_open_mid crate_open_full enemy_windup boss_warning boss_armor_damaged; do test -s "captures/$image.png"; done
       - name: Install official export templates
         run: |
           base="https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable"

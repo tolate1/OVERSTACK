@@ -109,7 +109,7 @@ namespace Overstack {
         }
         void Rebuild(){
             foreach(var n in world.GetChildren())Remove(n);
-            ResetPresentation();enemies.Clear();bullets.Clear();crateItems.Clear();transfer=null;transferId="";relay=null;merchant=null;currentDeck="";
+            ResetPresentation();enemies.Clear();originalEnemyVisuals.Clear();bullets.Clear();crateItems.Clear();transfer=null;transferId="";relay=null;merchant=null;currentDeck="";
             if(GodotObject.IsInstanceValid(showroom))showroom.Visible=false;
             if(R==null)return;
             world.Visible=true;currentDeck=Biomes[Math.Clamp((R.room-1)/4,0,4)];
@@ -142,10 +142,10 @@ namespace Overstack {
         void SyncArt(float dt){
             if(R==null||!GodotObject.IsInstanceValid(ship))return;
             ship.Position=P(R.x,R.z);ship.Rotation=new Vector3(0,Mathf.Atan2(R.facingX,R.facingZ),0);SyncOriginalHullShadow();
-            foreach(var id in enemies.Keys.Where(id=>!R.enemies.Any(e=>e.id==id)).ToArray()){Remove(enemies[id]);enemies.Remove(id);}
+            foreach(var id in enemies.Keys.Where(id=>!R.enemies.Any(e=>e.id==id)).ToArray()){Remove(enemies[id]);enemies.Remove(id);originalEnemyVisuals.Remove(id);}
             foreach(var e in R.enemies){
-                if(!enemies.TryGetValue(e.id,out var n)){n=Model(e.kind=="boss"?"boss_"+Math.Clamp(e.bossIndex,0,11):"enemy_"+e.kind,world,P(e.x,e.z),e.kind=="boss"?.32f:CombatRules.Enemies[e.kind].radius/100f);enemies[e.id]=n;}
-                n.Position=P(e.x,e.z);n.Rotation=new Vector3(0,Mathf.Atan2(R.x-e.x,R.z-e.z),0);
+                if(!enemies.TryGetValue(e.id,out var n)){n=BuildOriginalEnemy(e);enemies[e.id]=n;}
+                SyncOriginalEnemy(e,n);
             }
             foreach(var p in bullets.Keys.Where(p=>!R.projectiles.Contains(p)).ToArray()){Remove(bullets[p]);bullets.Remove(p);}
             foreach(var p in R.projectiles){if(!bullets.TryGetValue(p,out var n)){n=Primitive(world,P(p.x,p.z,.28f),new Vector3(.10f,.10f,.22f),new Color("#f28a53"));bullets[p]=n;}n.Position=P(p.x,p.z,.28f);n.Rotation=new Vector3(0,Mathf.Atan2(p.vx,p.vz),0);}
@@ -269,7 +269,7 @@ namespace Overstack {
             else if(flightTarget!=""&&R.phase=="exit"&&!Pending){
                 bool toMerchant=flightTarget=="merchant";
                 var target=toMerchant?TraderPos():CratePos();
-                if(Near(target,toMerchant?1.4f:1.08f)){flightTarget="";Save();}
+                if(Near(target,toMerchant?1.4f:1.08f)){flightTarget="";engineMoving=false;Save();if(toMerchant)OpenTrade();else OpenCrate();return;}
                 else move=new Vector2(target.X-R.x,target.Z-R.z).Normalized();
             }
             engineMoving=move.LengthSquared()>.01f;
@@ -425,6 +425,8 @@ namespace Overstack {
                 if(ship.GetNodeOrNull<MeshInstance3D>("OriginalHull")==null||!GodotObject.IsInstanceValid(originalHullShadow))throw new Exception("G1-R original hull not in world");
                 if(crateBody.GetNodeOrNull<MeshInstance3D>("Body")==null||lid.GetNodeOrNull<MeshInstance3D>("Lid")==null)throw new Exception("G1-R original crate art missing");
                 GD.Print("G1_R_ORIGINAL_ART_OK");
+                VerifyOriginalCombatArt();
+                if(originalEnemyVisuals.Count!=R.enemies.Count)throw new Exception("Original enemy scene not wired");
                 if(!originalEngineIdle.Visible||originalEngineMoving.Visible)throw new Exception("G1-R idle exhaust");
                 var center=cam.UnprojectPosition(Vector3.Zero);
                 var right=ScreenMove(1,0);var up=ScreenMove(0,1);
@@ -435,6 +437,11 @@ namespace Overstack {
                 engineMoving=true;SyncOriginalEngine();
                 if(originalEngineIdle.Visible||!originalEngineMoving.Visible)throw new Exception("G1-R moving exhaust");
                 await Capture("arena_moving_exhaust");engineMoving=false;SyncOriginalEngine();
+                var testEnemy=R.enemies.First();float oldWind=testEnemy.wind,oldTotal=testEnemy.windTotal;
+                testEnemy.windTotal=1;testEnemy.wind=.5f;SyncArt(0);
+                if(originalEnemyVisuals[testEnemy.id].pose!=3)throw new Exception("Original enemy windup frame");
+                await Capture("enemy_windup");
+                testEnemy.wind=oldWind;testEnemy.windTotal=oldTotal;SyncArt(0);
                 float firstHp=R.hp;
                 for(int tick=0;tick<3600&&R.enemies.Count+R.reserve.Count>0&&R.hp>0;tick++){
                     const float dt=1f/60;
@@ -500,6 +507,10 @@ namespace Overstack {
                 var boss=R.enemies.First(e=>e.kind=="boss");boss.attackPattern="prism";boss.aimX=R.x;boss.aimZ=R.z;boss.wind=boss.windTotal=1.2f;SyncArt(0);
                 if(!warnings.ContainsKey(boss.id)||warnings[boss.id].Mesh==null)throw new Exception("boss warning mesh");
                 await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);await Capture("boss_warning");
+                boss.hp=boss.maxHp*.19f;SyncArt(0);
+                if(originalEnemyVisuals[boss.id].armor!=3)throw new Exception("Original boss armor not updated");
+                await Capture("boss_armor_damaged");
+                GD.Print("G1_R_ORIGINAL_COMBAT_OK");
                 GD.Print("OVERSTACK_GODOT_SMOKE_OK");GetTree().Quit();
             }catch(Exception e){GD.PushError(e.ToString());GetTree().Quit(1);}
         }

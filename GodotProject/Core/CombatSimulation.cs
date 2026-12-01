@@ -49,7 +49,7 @@ namespace Overstack {
             if(dist>range&&dist>.001f){e.x=Clamp(e.x+dx/dist*speed*dt,-3.3f,3.3f);e.z=Clamp(e.z+dz/dist*speed*dt,-4.8f,4.8f);}
             else if(dist<range*.60f&&e.kind!="ram"&&e.kind!="mite"&&e.kind!="interceptor"&&e.kind!="chameleon"&&dist>.001f){e.x=Clamp(e.x-dx/dist*speed*.45f*dt,-3.3f,3.3f);e.z=Clamp(e.z-dz/dist*speed*.45f*dt,-4.8f,4.8f);}
             e.attack-=dt;
-            if(e.attack<=0&&dist<=range+.22f){e.aimX=r.x;e.aimZ=r.z;e.wind=e.kind=="boss"?.85f:e.kind=="mortar"?.78f:e.kind=="sniper"?.65f:e.kind=="ram"?.48f:.28f;}
+            if(e.attack<=0&&dist<=range+.22f){e.aimX=r.x;e.aimZ=r.z;e.wind=e.kind=="boss"?.85f:e.kind=="mortar"?.78f:e.kind=="sniper"?.65f:e.kind=="ram"?.48f:.28f;e.windTotal=e.wind;}
         }
         static float Closest(float x,float z,ProjectileState p,float window){
             float vv=p.vx*p.vx+p.vz*p.vz,t=vv<=.0001f?0:Clamp(((x-p.x)*p.vx+(z-p.z)*p.vz)/vv,0,Math.Min(window,p.life));
