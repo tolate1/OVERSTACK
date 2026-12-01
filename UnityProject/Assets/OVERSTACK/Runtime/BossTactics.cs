@@ -48,8 +48,8 @@ namespace Overstack {
                         .Select(v=>vertical?Lane(v,-5.2f,Pi/2,10.4f,p?.22f:.26f):Lane(-3.6f,v,0,7.2f,p?.22f:.26f)).ToArray();
                 }
                 case "parasite":{
-                    int n=p?5:2;float rad=p?.54f:.60f,dist=p?1.22f:1.08f;
-                    return Enumerable.Range(0,n).Select(i=>{float t=-e.sequence*Pi/6+i*Tau/n;return Disk(Clamp(x+(float)Math.Cos(t)*dist,-3.24f,3.24f),Clamp(z+(float)Math.Sin(t)*dist,-4.84f,4.84f),rad);}).Concat(new[]{Disk(x,z,.44f)}).ToArray();
+                    int n=p?5:2;float petalRadius=p?.54f:.60f,dist=p?1.22f:1.08f;
+                    return Enumerable.Range(0,n).Select(i=>{float t=-e.sequence*Pi/6+i*Tau/n;return Disk(Clamp(x+(float)Math.Cos(t)*dist,-3.24f,3.24f),Clamp(z+(float)Math.Sin(t)*dist,-4.84f,4.84f),petalRadius);}).Concat(new[]{Disk(x,z,.44f)}).ToArray();
                 }
                 case "ambush":return new[]{Disk(x,z,.64f)};
                 default:return Array.Empty<AttackZone>();
