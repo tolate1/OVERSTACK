@@ -13,6 +13,9 @@ namespace Overstack {
         Canvas uiCanvas;
         RectTransform uiRoot,uiPage,uiGhost,uiDrop,uiMarker,uiMerchantMarker,uiDragSource;
         Text uiMerchantMarkerText;
+        RectTransform uiStickBase,uiStickKnob;
+        Sprite stickRing,stickDot;
+        Texture2D ringTexture,dotTexture;
         string uiGhostShape;
         Color uiSourceColor;
         Font uiFont;
@@ -184,6 +187,18 @@ namespace Overstack {
             }
             ButtonAt(uiPage,"Ангар",20,542,320,48,Hangar);Notice();
         }
+        Sprite StickSprite(bool ring){
+            var tex=new Texture2D(64,64,TextureFormat.RGBA32,false);
+            var pixels=new Color32[64*64];
+            for(int y=0;y<64;y++)for(int x=0;x<64;x++){
+                float d=Vector2.Distance(new Vector2(x,y),new Vector2(31.5f,31.5f));
+                float a=ring?Mathf.Clamp01(30-d)*Mathf.Clamp01(d-26):Mathf.Clamp01(29-d);
+                pixels[y*64+x]=new Color32(220,239,210,(byte)Mathf.RoundToInt(a*255));
+            }
+            tex.SetPixels32(pixels);tex.Apply();tex.wrapMode=TextureWrapMode.Clamp;
+            if(ring)ringTexture=tex;else dotTexture=tex;
+            return Sprite.Create(tex,new Rect(0,0,64,64),new Vector2(.5f,.5f));
+        }
         void BuildWorldUI(){
             var top=Block(uiPage,"HUD",8,8,344,72,Fade(PanelColor,.94f));
             Label(top,"СЕКТОР "+R.room.ToString("00")+" / 16",10,4,126,18,11,Muted);
@@ -205,6 +220,9 @@ namespace Overstack {
             uiSupplyButton=ButtonAt(uiPage,"Снабжение",184,476,168,44,OpenSupply).gameObject;
             uiDashControl=ButtonAt(uiPage,"Рывок",260,498,92,52,Dash,true);
             uiDashButton=uiDashControl.gameObject;uiDashText=uiDashControl.GetComponentInChildren<Text>();
+            if(!stickRing)stickRing=StickSprite(true);if(!stickDot)stickDot=StickSprite(false);
+            uiStickBase=Place(uiPage,"Floating movement ring",0,0,76,76);var ring=Fill(uiStickBase,new Color(1,1,1,.28f));ring.sprite=stickRing;
+            uiStickKnob=Place(uiStickBase,"Movement thumb",24,24,28,28);var dot=Fill(uiStickKnob,new Color(1,1,1,.55f));dot.sprite=stickDot;
             UpdateWorldUI();
         }
         void Marker(Vector3 point,string title,bool merchantMarker=false){
@@ -218,6 +236,13 @@ namespace Overstack {
         }
         void UpdateWorldUI(){
             if(R==null||!uiHp)return;
+            bool stick=touchId>=0&&Input.touchCount>0;
+            uiStickBase.gameObject.SetActive(stick);
+            if(stick){
+                RectTransformUtility.ScreenPointToLocalPointInRectangle(uiPage,moveTouch,null,out var origin);
+                var delta=Vector2.ClampMagnitude((touchPosition-moveTouch)/Mathf.Max(28,Screen.height*.07f),1)*24;
+                uiStickBase.anchoredPosition=origin-new Vector2(38,-38);uiStickKnob.anchoredPosition=new Vector2(24,-24)+delta;
+            }
             uiHp.text=Mathf.CeilToInt(R.hp)+" / "+CombatRules.MaxHp(R)+" HP";
             uiHpDisplayed=Mathf.MoveTowards(uiHpDisplayed,R.hp/CombatRules.MaxHp(R),Time.unscaledDeltaTime*2.7f);BarValue(uiHpFill,263,uiHpDisplayed);
             uiCargo.text="Груз "+R.cargo.Value+" кр.  ·  Осколки "+R.shards;
@@ -466,6 +491,7 @@ namespace Overstack {
             Label(uiPage,"Уничтожено противников: "+R.kills,16,339,328,30,15,Muted);
             ButtonAt(uiPage,"В главное меню",16,554,328,48,()=>{if(Commit(()=>profile.run=null,false)){screen="home";world.gameObject.SetActive(false);}},true);Notice();
         }
+        void OnDestroy(){if(stickRing)Destroy(stickRing);if(stickDot)Destroy(stickDot);if(ringTexture)Destroy(ringTexture);if(dotTexture)Destroy(dotTexture);}
         void BuildHangarUI(){
             // The camera renders directly into the upper display window; no
             // screenshot or UI image stands in for the actual rotating craft.
