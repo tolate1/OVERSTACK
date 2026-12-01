@@ -114,12 +114,15 @@ namespace Overstack {
                 int stacksBefore=R.artifacts.Sum(a=>a.count),credits=profile.credits,healthBefore=Mathf.CeilToInt(R.hp);
                 ContinueCycle();
                 if(R.room!=17||Rules.Biome(R.room)!=4||R.phase!="combat"||!R.enemies.Any(e=>e.cryo)||R.artifacts.Sum(a=>a.count)!=stacksBefore||profile.credits!=credits||Mathf.CeilToInt(R.hp)!=healthBefore)throw new Exception("Cryo continuation");
+                VerifyCryoAtmosphere();
                 dirty=false;BuildPage();await Capture("cryo_sector");
                 var cryo=R.enemies.First(e=>e.cryo);
                 cryo.aimX=0;cryo.aimZ=0;
                 var zone=CombatSimulation.CryoZone(cryo);
                 if(zone.Hits(0,0,.16f)||!zone.Hits(.70f,0,.16f)||zone.Hits(1.5f,0,.16f))throw new Exception("Cryo annulus hit geometry");
-                cryo.wind=cryo.windTotal=1.35f;SyncArt(0);await Capture("cryo_warning");
+                cryo.windTotal=1.35f;cryo.wind=.135f;SyncArt(0);
+                if(originalEnemyVisuals[cryo.id].pose!=5||!EnemyAtlas(cryo,0).EndsWith("enemy_cryo"))throw new Exception("Cryo charge art");
+                await Capture("cryo_warning");GD.Print("G1_R_CRYO_ART_OK");
                 for(int room=17;room<=80;room++){
                     if(Rules.FightRoom(room)||room%4==0){
                         var plan=CombatRules.Plan(R.seed,room);
@@ -132,6 +135,22 @@ namespace Overstack {
                 profile=RoundTripFixture(profile,path);FinishExpedition(true);
                 if(profile.runs!=1||profile.wins!=1)throw new Exception("Duplicate expedition record");
                 Resume();dirty=false;BuildPage();await Capture("debrief_success");
+                // Active and settled quotes round-trip through the same file store.
+                profile=new Profile();StartRun();Enter(6);
+                R.enemies.Clear();R.reserve.Clear();CombatRules.Clear(R);CombatRules.TakeReward(R,R.offered[0]);
+                var item=R.crate.hold.items[0].Copy();R.crate.hold.items.RemoveAt(0);
+                R.cargo.items.Add(R.cargo.Place(item));R.trade=Rules.Quote(R,new[]{item.id});
+                R.trade.wave=true;R.trade.held=R.trade.required*.4f;R.trade.relayHeld=.55f;
+                profile=RoundTripFixture(profile,path);Resume();
+                if(!Pending||!R.trade.Blocked||Math.Abs(R.trade.relayHeld-.55f)>.001f||R.cargo.items.Count!=1)throw new Exception("Active trade resume");
+                var corrupt=ProfileStoreGodot.Copy(profile);corrupt.run.trade.lines[0].value++;
+                if(ProfileStoreGodot.Valid(corrupt))throw new Exception("Corrupt quote accepted");
+                R.trade.relayDone=R.trade.relays;R.trade.relayHeld=0;R.trade.held=R.trade.required;
+                if(!Rules.Settle(profile))throw new Exception("Restored trade cannot settle");
+                int saleBank=profile.credits;profile=RoundTripFixture(profile,path);
+                if(Rules.Settle(profile)||profile.credits!=saleBank||R.cargo.items.Count!=0)throw new Exception("Resumed receipt duplication");
+                GD.Print("G1_R_TRADE_DISK_OK");
+                profile=fork;FinishExpedition(true);
                 // Last valid backup must survive corruption of the newest primary.
                 profile=RoundTripFixture(profile,path);int bank=profile.credits;
                 System.IO.File.WriteAllText(path,"{corrupt");

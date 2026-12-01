@@ -17,3 +17,5 @@
 - R8.1 native successful (46687520537), previous HUD/risk failure resolved. Visual review: home craft and thumbnail oversized due to TextureRect min-size ordering; missing physical launch diorama; R8.2 fixes candidate. Reward UI visual, source full game parity, audio listening, actual touch, save-resume, browser WebKit remain open.
 
 - R8.2 native CI passed. R9.1 candidate fixes missing evacuation/continuation and real route persistence; natural full combat remains unverified. Cryo chassis, ambient particles, exact transition/gesture motion, full mobile and sound listening remain open.
+
+- R9.2 source cryo chassis/atmosphere and quote persistence candidate; inspect native logs. R8.2 art visible, not visual acceptance. Natural combat through 16 sectors still open.

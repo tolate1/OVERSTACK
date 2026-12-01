@@ -25,3 +25,5 @@ R7.2/R8.1 candidate: [original menu, audio, input](qa/Godot-G1-R8-menu-audio-inp
 R8.1 passed exact native CI; R8.2 [reward/supply and original home diorama](qa/Godot-G1-R8.2-reward-art-devlog.md) candidate. Weighted score 46% from risk/pose smoke evidence, no formal art acceptance. Continue remaining interface and complete mechanics audit.
 
 R9.1 candidate: [expedition route and real disk restore](qa/Godot-G1-R9.1-expedition-route-devlog.md). Verify new and all prior gates. Continue original cryo art and complete natural combat test.
+
+R9.2 candidate: [cryo and trade restore](qa/Godot-G1-R9.2-cryo-and-trade-restore-devlog.md). Verify real native evidence before increasing score.

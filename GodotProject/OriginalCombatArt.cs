@@ -19,6 +19,7 @@ namespace Overstack {
         }
         static int ArtPose(EnemyState e,float time,float fireAt){
             float progress=e.wind>0?Mathf.Clamp(1-e.wind/Math.Max(.001f,e.windTotal),0,1):0;
+            if(e.cryo)return Mathf.FloorToInt(6*progress+.5f);
             if(e.kind=="boss"&&e.bossIndex==9&&e.phase2)return 3+(e.wind>0?Mathf.FloorToInt(3*progress+.5f):0);
             if(e.wind>0)return Mathf.FloorToInt(6*progress*progress*(3-2*progress)+.5f);
             float age=time-fireAt;
@@ -27,7 +28,7 @@ namespace Overstack {
             if(e.kind=="splitter")return Mathf.FloorToInt(6*Mathf.Clamp((.55f-e.hp/Math.Max(.001f,e.maxHp))/.55f,0,1)+.5f);
             return 0;
         }
-        static string EnemyAtlas(EnemyState e,int armor)=>"combat_atlas/"+(e.kind=="boss"?"boss_"+Math.Clamp(e.bossIndex,0,11)+"_armor_"+armor:"enemy_"+e.kind);
+        static string EnemyAtlas(EnemyState e,int armor)=>"combat_atlas/"+(e.cryo?"enemy_cryo":e.kind=="boss"?"boss_"+Math.Clamp(e.bossIndex,0,11)+"_armor_"+armor:"enemy_"+e.kind);
         static void SetPoseMaterial(MeshInstance3D mesh,Texture2D atlas,int pose){
             var mat=(StandardMaterial3D)mesh.MaterialOverride;
             int n=Math.Clamp(pose,-6,6)+6;
@@ -40,7 +41,7 @@ namespace Overstack {
         Node3D BuildOriginalEnemy(EnemyState e){
             bool boss=e.kind=="boss";int index=Math.Clamp(e.bossIndex,0,11);
             float r=CombatRules.EnemyRadius(e);
-            float size=r*(boss?(index<4?3.75f:3.45f)*BossArtScale[index]:e.kind=="mite"?3.35f:e.kind=="dart"||e.kind=="ram"?2.85f:3.40f)/ArtPixelsPerUnit;
+            float size=r*(e.cryo?2.2f:boss?(index<4?3.75f:3.45f)*BossArtScale[index]:e.kind=="mite"?3.35f:e.kind=="dart"||e.kind=="ram"?2.85f:3.40f)/ArtPixelsPerUnit;
             var n=new Node3D{Name="OriginalEnemy_"+e.id};world.AddChild(n);
             var v=new EnemyVisual{lastHp=e.hp,lastWind=e.wind};
             v.pivot=new Node3D{Name="ChassisPivot"};n.AddChild(v.pivot);
@@ -92,6 +93,9 @@ namespace Overstack {
                 if(kind=="boss")continue;
                 if(!ResourceLoader.Exists("res://Assets/OriginalArt/combat_atlas/enemy_"+kind+".png"))throw new InvalidOperationException("Missing original enemy "+kind);
             }
+            if(!ResourceLoader.Exists("res://Assets/OriginalArt/combat_atlas/enemy_cryo.png"))throw new InvalidOperationException("Missing original cryo atlas");
+            var cryo=new EnemyState{kind="mortar",cryo=true,windTotal=1.35f,wind=.135f,hp=1,maxHp=1};
+            if(ArtPose(cryo,0,-100)!=5||!EnemyAtlas(cryo,0).EndsWith("enemy_cryo"))throw new InvalidOperationException("Cryo pose");
             for(int i=0;i<12;i++)for(int stage=0;stage<4;stage++)
                 if(!ResourceLoader.Exists("res://Assets/OriginalArt/combat_atlas/boss_"+i+"_armor_"+stage+".png"))throw new InvalidOperationException("Missing boss atlas "+i+"/"+stage);
             if(ArmorStage(.73f,1)!=0||ArmorStage(.72f,1)!=1||ArmorStage(.45f,1)!=2||ArmorStage(.20f,1)!=3)throw new InvalidOperationException("Armor thresholds");

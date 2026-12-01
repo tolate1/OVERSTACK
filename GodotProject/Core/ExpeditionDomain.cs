@@ -174,6 +174,27 @@ namespace Overstack {
             if(run.contract=="frontier"&&run.room>=9&&amount>=1200)return 700;
             return 0;
         }
+        // Validate persistent reservations before loading a scene. Done trades
+        // remain valid after new cargo is collected, but selected IDs may not
+        // reappear after successful settlement. Old schema-0 quotes retain compatibility.
+        public static bool ValidSavedTrade(Expedition r,List<Receipt> receipts){
+            var t=r.trade;if(t==null)return true;
+            if(t.lines==null||t.lines.Count<1||t.lines.Count>30||string.IsNullOrEmpty(t.id)||!float.IsFinite(t.required)||t.required<=0||!float.IsFinite(t.held)||t.held<0||t.held>t.required+.001f||!float.IsFinite(t.relayHeld)||t.relayHeld<0||t.relayHeld>1.2001f||t.relayDone<0||t.relayDone>t.relays||t.aborted&&!t.done||t.amount<=0||t.bonus<0||t.quoteSchema<0||t.quoteSchema>1)return false;
+            var b=Buyer(r.room);if(b==null||b.id!=t.buyer||b.relays!=t.relays||r.cargo?.items==null)return false;
+            if(t.lines.Any(l=>l==null||string.IsNullOrEmpty(l.id)||l.baseValue<=0||l.value<=0)||t.lines.Select(l=>l.id).Distinct().Count()!=t.lines.Count||t.lines.Sum(l=>(long)l.value)!=t.amount)return false;
+            var receipt=receipts.FirstOrDefault(x=>x.id==t.id);
+            if(t.done){
+                if(t.aborted)return receipt==null;
+                return receipt!=null&&receipt.amount==t.amount&&receipt.bonus==t.bonus&&!r.cargo.items.Any(p=>t.lines.Any(l=>l.id==p.id));
+            }
+            if(receipt!=null||r.phase!="exit"&&r.phase!="dead")return false;
+            foreach(var l in t.lines){
+                var p=r.cargo.items.FirstOrDefault(i=>i.id==l.id);
+                if(p==null||p.value!=l.baseValue||Offer(p,b)!=l.value)return false;
+                if(t.quoteSchema>=1&&(p.kind!=l.kind||p.name!=l.name||p.rarity!=l.rarity||p.w!=l.w||p.h!=l.h))return false;
+            }
+            return t.bonus==Bonus(r,t.amount,t.lines.Count);
+        }
         public static bool Settle(Profile profile) {
             var r=profile.run;var t=r?.trade;
             if(t==null||t.done||t.aborted||t.held<t.required||t.relayDone<t.relays||r.enemies.Count!=0)return false;

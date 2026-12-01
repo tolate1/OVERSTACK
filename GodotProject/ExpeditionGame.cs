@@ -131,11 +131,12 @@ namespace Overstack {
         }
         void Rebuild(){
             foreach(var n in world.GetChildren())Remove(n);
-            ResetPresentation();ResetNativeFX();ResetTradePresentation();enemies.Clear();originalEnemyVisuals.Clear();bullets.Clear();crateItems.Clear();merchant=null;currentDeck="";
+            ResetPresentation();ResetNativeFX();ResetTradePresentation();ResetCryoAtmosphere();enemies.Clear();originalEnemyVisuals.Clear();bullets.Clear();crateItems.Clear();merchant=null;currentDeck="";
             if(GodotObject.IsInstanceValid(showroom))showroom.Visible=false;
             if(R==null)return;
             world.Visible=true;currentDeck=Biomes[Rules.Biome(R.room)];
             deck=OriginalGround(Rules.Biome(R.room));
+            if(Rules.Biome(R.room)==4)BuildCryoAtmosphere();
             ship=Ship(world,R.hull,R.weapon);ship.Position=P(R.x,R.z);
             BuildOriginalCrate();
             lidPose=R.crate.opened?1:0;
@@ -175,7 +176,8 @@ namespace Overstack {
             if(kind=="shot"||kind=="crit")Cue(R.hull=="tank"||kind=="crit"?"rail-shot":"pulse-shot");else if(kind=="rail")Cue("rail-shot");else if(kind=="tesla")Cue("tesla-arc");
         }
         void SyncArt(float dt){
-            if(R==null||!GodotObject.IsInstanceValid(ship))return;
+            if(R==null||R.crate==null||!GodotObject.IsInstanceValid(ship))return;
+            SyncCryoAtmosphere(dt);
             ship.Position=P(R.x,R.z);ship.Rotation=new Vector3(0,Mathf.Atan2(R.facingX,R.facingZ),0);SyncOriginalHullShadow();
             foreach(var id in enemies.Keys.Where(id=>!R.enemies.Any(e=>e.id==id)).ToArray()){Remove(enemies[id]);enemies.Remove(id);originalEnemyVisuals.Remove(id);}
             foreach(var e in R.enemies){

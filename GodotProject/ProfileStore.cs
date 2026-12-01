@@ -10,8 +10,9 @@ namespace Overstack {
         public static string Error="";
         public static bool Valid(Profile p){
             if(p==null||p.version!=1||p.credits<0||p.owned==null||p.receipts==null||!p.owned.Contains(p.weapon)||!p.owned.Contains("pulse"))return false;
+            if(new[]{p.master,p.ui,p.combat,p.music,p.ambience}.Any(n=>n<0||n>100)||p.runs<0||p.wins<0||p.wins>p.runs||p.best<0||p.kills<0)return false;
             if(p.receipts.Any(x=>x==null||string.IsNullOrEmpty(x.id)||x.amount<=0||x.bonus<0)||p.receipts.Select(x=>x.id).Distinct().Count()!=p.receipts.Count)return false;
-            var r=p.run;return r==null||(r.room>=1&&r.cargo!=null&&r.cargo.Valid()&&(r.phase=="supply"?r.crate==null&&Rules.ShopRoom(r.room):r.crate?.hold!=null&&r.crate.hold.Valid()&&r.crate.room==r.room&&r.crate.spot>=0&&r.crate.spot<5)&&r.enemies!=null&&r.artifacts!=null&&r.projectiles!=null&&r.reserve!=null&&r.offered!=null&&r.sales!=null&&r.mines!=null&&r.supply!=null&&(r.phase=="supply"||r.crate.revealed!=null&&!r.cargo.items.Any(p=>r.crate.hold.items.Any(q=>q.id==p.id))));
+            var r=p.run;return r==null||(Rules.ValidSavedTrade(r,p.receipts)&&r.room>=1&&r.cargo!=null&&r.cargo.Valid()&&(r.phase=="supply"?r.crate==null&&Rules.ShopRoom(r.room):r.crate?.hold!=null&&r.crate.hold.Valid()&&r.crate.room==r.room&&r.crate.spot>=0&&r.crate.spot<5)&&r.enemies!=null&&r.artifacts!=null&&r.projectiles!=null&&r.reserve!=null&&r.offered!=null&&r.sales!=null&&r.mines!=null&&r.supply!=null&&(r.phase=="supply"||r.crate.revealed!=null&&!r.cargo.items.Any(p=>r.crate.hold.items.Any(q=>q.id==p.id))));
         }
         public static Profile Copy(Profile p)=>JsonSerializer.Deserialize<Profile>(JsonSerializer.Serialize(p,Options),Options);
         public static Profile Load()=>LoadAt(PathName);

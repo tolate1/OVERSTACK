@@ -61,6 +61,28 @@ with sync_playwright() as pw:
         (out/(name+'.png')).write_bytes(data)
         report['atlases'][name]=hashlib.sha256(data).hexdigest()
     for kind in kinds:bake('enemy_'+kind,kind,0,0)
+    # cryoChassis463 paints directly on the arena context rather than sprite().
+    # Execute the original function at 192/44 scale (44 source px across).
+    # All 13 native tiles use the source's linear charge fraction; no recoil.
+    page.add_script_tag(content='let ctx;const feelReduced={matches:false};'+section('function cryoChassis463(','function actor('))
+    cryo=page.evaluate("""()=>{
+      const atlas=document.createElement('canvas');atlas.width=1358;atlas.height=388;
+      const g=atlas.getContext('2d');
+      for(let pose=-6;pose<=6;pose++){
+        const c=document.createElement('canvas');c.width=c.height=192;ctx=c.getContext('2d');
+        ctx.translate(96,96);ctx.scale(192/44,192/44);
+        cryoChassis463(20,{state:pose>0?'wind':'move',timer:1.35*(1-Math.max(0,pose)/6)},false);
+        const d=ctx.getImageData(0,0,192,192).data;
+        let count=0;for(let i=3;i<d.length;i+=4)if(d[i]>8)count++;
+        if(count<100)throw Error('Empty cryo pose');
+        const n=pose+6;g.drawImage(c,n%7*194+1,Math.floor(n/7)*194+1);
+      }
+      return atlas.toDataURL('image/png').split(',')[1];
+    }""")
+    data=base64.b64decode(cryo,validate=True)
+    assert data.startswith(b'\x89PNG\r\n\x1a\n') and struct.unpack('>II',data[16:24])==(1358,388)
+    (out/'enemy_cryo.png').write_bytes(data)
+    report['atlases']['enemy_cryo']=hashlib.sha256(data).hexdigest()
     for index in range(12):
         for stage in range(4):bake(f'boss_{index}_armor_{stage}','boss',index,stage)
     # The original smokeArt454() is isolated from source, not re-painted.
@@ -83,6 +105,6 @@ with sync_playwright() as pw:
         }""",rgb)
         save_fx('fx_light_'+name,encoded)
     browser.close()
-assert len(report['atlases'])==59 and len(report['fx'])==4
+assert len(report['atlases'])==60 and len(report['fx'])==4
 (out/'provenance.json').write_text(json.dumps(report,indent=2)+'\n',encoding='utf-8')
-print('G1_R_ORIGINAL_COMBAT_BAKE_OK: 59 atlases, 767 source pose frames')
+print('G1_R_ORIGINAL_COMBAT_BAKE_OK: 60 atlases, 780 source pose frames')

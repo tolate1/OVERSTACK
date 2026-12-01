@@ -92,8 +92,9 @@ namespace Overstack {
                 }
                 n.Visible=true;float duration=e.windTotal>0?e.windTotal:e.kind=="mortar"?.78f:e.kind=="ram"?.48f:e.kind=="sniper"?.65f:.28f;
                 float t=1-Mathf.Clamp(e.wind/duration,0,1);
-                ((StandardMaterial3D)n.MaterialOverride).AlbedoColor=new Color(Threat,.10f+.19f*t);
-                ((StandardMaterial3D)n.GetNode<MeshInstance3D>("Boundary").MaterialOverride).AlbedoColor=new Color(Threat,.60f+.38f*t);
+                var tint=e.cryo?new Color("#b4e2eb"):Threat;
+                ((StandardMaterial3D)n.MaterialOverride).AlbedoColor=new Color(tint,.10f+.19f*t);
+                ((StandardMaterial3D)n.GetNode<MeshInstance3D>("Boundary").MaterialOverride).AlbedoColor=new Color(tint,.60f+.38f*t);
             }
         }
         void ImpactRing(float x,float z,float radius,Color color,float inner=0){

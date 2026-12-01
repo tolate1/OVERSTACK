@@ -16,3 +16,5 @@ R7.1 native compile succeeded but smoke failed before first capture (HUD uniniti
 R8.1 exact 08a670e2a18957487f947c329ea2a1bff40090d1 passed native CI 46687520537, 0 compiler warnings/errors, all old and new smoke markers, Windows export. Evidence 15508907660; Windows 15508802909. Trade factor 0.25→0.50 based on G1_R_TRADE_RISK_OK and G1_R_TRADE_POSE_OK: weighted score 46%, +3 points. Real screenshot review found home art clipping and missing diorama. R8.2 candidate repairs texture sizing, restores source deck/support and all 30 artifact visuals and reward/supply selection; new checks pending.
 
 R8.2 exact native success 46689207953, reward gates passed. R9.1 route, supply, evacuation/continuation, cycle boss/biome/buyer rules, trial/reroute, cryo annulus and real disk backup tests candidate. Score 46% until verified.
+
+R9.2 candidate: sealed cryo chassis atlas + 24-particle source drift, persistent active quote validation and disk resume/settlement. R8.2 screenshot review confirms fixed launch sizing, reward icons; visual gates still open. CI pending.

@@ -16,3 +16,5 @@ R7.2/R8.1: fix HUD test lifecycle (ProcessFrame before _Process), verify new mar
 R8.2: last verified native SHA 08a670e2a18957487f947c329ea2a1bff40090d1, run 46687520537. 46% rubric. Download R8.2 evidence, verify G1_R_REWARD_ASSETS_OK/G1_R_REWARD_SELECTION_OK, compare home, reward and supply with original. Continue actual pointer/resize/phone, full hangar, original animation, complete campaign including optional cryo loop and evacuation, all save-resume paths. No G2 until all gates pass.
 
 R9.1 candidate: check G1_R_EXPEDITION_ROUTE_OK and G1_R_DISK_RESTORE_OK and screenshots supply_route/evacuation/cryo_sector/cryo_warning/debrief_success. Last verified R8.2 434ab881448897eb4efa2426f6ef5a64d7c72e9f. Continue exact original cryo artwork, natural full run, visual comparisons and pointer tests; no G2.
+
+R9.2: inspect exact CI and new G1_R_CRYO_ART_OK/G1_R_TRADE_DISK_OK. Compare cryo captures; verify no source regression. Natural full expedition policy and actual pointer/mobile tests next. R8.2 screenshot review: home platform now visible, UI composition remains approximate.
