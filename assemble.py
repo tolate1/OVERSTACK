@@ -2,6 +2,7 @@ from pathlib import Path
 import hashlib, json, base64, time, os, sys
 from art.hauler470 import render
 from prototypes.bench510 import bake as bake_bench509, anchors as bench_anchors510, layers as bench_layers510
+from patches.physical505 import apply_505, bind_contacts_505
 from art.salvage471 import bake, alpha_bounds
 from art.bake_cache488 import cached_bake
 root = Path(__file__).resolve().parent
@@ -35,6 +36,8 @@ patch_hook504(" stage.append(label,skip);stage.dataset.settlement496='done';amou
 patch_hook504("label.textContent=phase==='verify'?'СДЕЛКА ПОДТВЕРЖДЕНА':phase==='release'?'ВЫДАЧА КРЕДИТОВ':'КРЕДИТЫ СОХРАНЕНЫ';", "label.textContent=phase==='verify'?'СДЕЛКА ПОДТВЕРЖДЕНА':phase==='release'?'ВЫДАЧА КРЕДИТОВ':'АНИМАЦИЯ НАЧИСЛЕНИЯ';")
 patch += "<style id=\"extraction504-continuity\">\n.meta467 .tradeManifest504{display:block;color:#b8c7bd;font-size:11px;font-variant-numeric:tabular-nums;letter-spacing:0;margin-top:3px}\n.meta467 .arsenal466 [data-status=\"locked\"] .weaponState467{position:relative;padding-bottom:5px;font-variant-numeric:tabular-nums}\n.meta467 .arsenal466 [data-status=\"locked\"] .weaponState467:after{content:\"\";position:absolute;left:0;right:0;bottom:0;height:2px;background:linear-gradient(to right,#a9b79a var(--fund504,0%),#3c443c var(--fund504,0%));pointer-events:none}\n.meta467 .saleStage[data-settlement496=\"credit\"] .salePhase496{color:#d9c99f}\n</style>".encode('utf-8')+b'\n'
 
+# 5.05 physical interactions are applied after the checked 5.04 hooks.
+patch=apply_505(patch)
 # Candidate-only controller and persistence hooks; original source and baseline stay intact.
 cargo_start=game.index(b'function openCargo(')
 cargo_end=game.index(b'\n\n\nconst META466=',cargo_start)
@@ -71,7 +74,9 @@ for name,data in bench509.items():
     key=('__BENCH509_'+name.upper()+'__').encode()
     if patch.count(key)!=1: raise SystemExit('Missing bench art token '+name)
     patch=patch.replace(key,base64.b64encode(data))
-anchors510=bench_anchors510(bench_layers510()[1])
+framing510=bench_layers510()[1]
+anchors510=bench_anchors510(framing510)
+patch=bind_contacts_505(patch,framing510)
 if patch.count(b'__BENCH510_ANCHORS__')!=1:
     raise SystemExit('Missing bench anchor token')
 patch=patch.replace(b'__BENCH510_ANCHORS__',json.dumps(anchors510,separators=(',',':')).encode())
@@ -102,9 +107,9 @@ if not game.rstrip().endswith(marker):
     raise SystemExit('Missing expected closing document marker')
 game = game.rstrip()[:-len(marker)] + patch + marker + b'\n'
 (root / 'OVERSTACK.html').write_bytes(game)
-print('5.04 candidate SHA-256:', hashlib.sha256(game).hexdigest())
+print('5.05 candidate SHA-256:', hashlib.sha256(game).hexdigest())
 # Dedicated standalone cargo component lab. Uses exactly the candidate game bytes.
-lab = '''<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OVERSTACK 5.04 Cargo Lab</title><style>body{margin:0;background:#171b1b;color:#e0e3db;font:14px system-ui}header{padding:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}button,select{background:#303a34;color:inherit;border:1px solid #69766b;border-radius:6px;padding:8px}iframe{display:block;margin:auto;border:1px solid #555;max-width:100%;width:390px;height:844px}</style><header><strong>OVERSTACK / Cargo Lab 5.04</strong><button id="empty">Пустой отсек</button><button id="rarity">4 редкости</button><button id="trade">Торговля</button><button id="sale">Продажа</button><button id="garage">Арсенал</button><button id="evac">Эвакуация</button><select id="size"><option value="390,844">390 × 844</option><option value="320,568">320 × 568</option><option value="430,932">430 × 932</option></select></header><iframe id="frame" title="Cargo component" sandbox="allow-scripts allow-same-origin"></iframe><script>const game=__GAME__;const frame=document.getElementById("frame");frame.srcdoc=game;function scene(name){frame.contentWindow.postMessage({kind:"cargo467lab",name},"*")}document.getElementById("empty").onclick=()=>scene("empty");document.getElementById("rarity").onclick=()=>scene("rarity");for(const name of ["trade","sale","garage","evac"])document.getElementById(name).onclick=()=>scene(name);document.getElementById("size").onchange=e=>{const [w,h]=e.target.value.split(",");frame.style.width=w+"px";frame.style.height=h+"px"};frame.onload=()=>scene("empty");</script></html>'''
+lab = '''<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OVERSTACK 5.05 Cargo Lab</title><style>body{margin:0;background:#171b1b;color:#e0e3db;font:14px system-ui}header{padding:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}button,select{background:#303a34;color:inherit;border:1px solid #69766b;border-radius:6px;padding:8px}iframe{display:block;margin:auto;border:1px solid #555;max-width:100%;width:390px;height:844px}</style><header><strong>OVERSTACK / Cargo Lab 5.05</strong><button id="empty">Пустой отсек</button><button id="rarity">4 редкости</button><button id="trade">Торговля</button><button id="sale">Продажа</button><button id="garage">Арсенал</button><button id="evac">Эвакуация</button><select id="size"><option value="390,844">390 × 844</option><option value="320,568">320 × 568</option><option value="430,932">430 × 932</option></select></header><iframe id="frame" title="Cargo component" sandbox="allow-scripts allow-same-origin"></iframe><script>const game=__GAME__;const frame=document.getElementById("frame");frame.srcdoc=game;function scene(name){frame.contentWindow.postMessage({kind:"cargo467lab",name},"*")}document.getElementById("empty").onclick=()=>scene("empty");document.getElementById("rarity").onclick=()=>scene("rarity");for(const name of ["trade","sale","garage","evac"])document.getElementById(name).onclick=()=>scene(name);document.getElementById("size").onchange=e=>{const [w,h]=e.target.value.split(",");frame.style.width=w+"px";frame.style.height=h+"px"};frame.onload=()=>scene("empty");</script></html>'''
 hook = """<script>window.addEventListener('message',e=>{if(e.source!==parent||e.data?.kind!=='cargo467lab')return;__test.reset(461);S.phase='exit';window.cargoLab465={items:[],pending:null,opened:[]};if(e.data.name==='evac'){S.room=16;S.phase='evac';renderEvac();return}if(e.data.name==='garage'){debugMeta466={credits:3000,owned:[],receipts:{},equipped:'pulse'};garage466();return}if(e.data.name==='trade'){S.cargo465={items:[{...Cargo465.roll(465,1),id:'lab-trade',value:3000,x:0,y:0}],pending:null,opened:[]};trade466();return}if(e.data.name==='sale'){debugMeta466={credits:3000,owned:[],receipts:{},equipped:'pulse'};S.sale466={id:'lab-sale',amount:3000,done:true,active:false,manifest471:[{name:'Энергостержень',kind:'rod',w:1,h:4,value:1600},{name:'Оптический блок',kind:'optic',w:2,h:2,value:1400}]};saleResult466();return}if(e.data.name==='rarity'){const kinds=['chip','servo','optic','rod'],positions=[[0,0],[2,0],[0,2],[5,0]];for(let i=0;i<4;i++){for(let room=1;room<=4096;room++){const p=Cargo465.roll(465,room);if(p.rarity===i&&p.art===kinds[i]){window.cargoLab465.items.push({...p,id:'lab-'+i,x:positions[i][0],y:positions[i][1]});break}}}}openCargo(()=>{},true)});</script>""".encode("utf-8")
 lab_game=game.replace(marker,hook+marker)
 (root / 'Component_Lab_4.67.html').write_text(lab.replace('__GAME__',json.dumps(lab_game.decode('utf-8'),ensure_ascii=False).replace('<','\\u003c')),encoding='utf-8')
@@ -113,7 +118,7 @@ lab_game=game.replace(marker,hook+marker)
 opening_pngs=[png for sequence in crate_openings.values() for png in sequence]
 crate_pngs=[*crate_frames,*crate_loads.values(),*opening_pngs]
 metrics484={
-    'candidate':'5.04',
+    'candidate':'5.05',
     'candidate_sha256':hashlib.sha256(game).hexdigest(),
     'candidate_html_bytes':len(game),
     'lab_html_bytes':(root/'Component_Lab_4.67.html').stat().st_size,
