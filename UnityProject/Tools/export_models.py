@@ -2,7 +2,7 @@
 Run from any directory with Python 3. No image-to-mesh reconstruction.
 """
 from pathlib import Path
-import sys, json
+import sys, json, shutil
 PROJECT = Path(__file__).resolve().parents[1]
 ROOT = PROJECT.parent
 sys.path.insert(0,str(ROOT))
@@ -46,3 +46,10 @@ for k in KINDS:counts[k]=export("item_"+k,salvage(k))
 for k in ("fastener507","fuse507","connector507","cable507"):counts[k]=export("item_"+k,component(k))
 (OUT/"export-report.json").write_text(json.dumps({"triangles":counts,"lidTravel":travel},indent=2),encoding="utf-8")
 print("Exported",len(counts),"native meshes,",sum(counts.values()),"triangles")
+
+# Preserve original WAV samples, not synthesized replacements.
+audio=PROJECT/'Assets/Resources/Audio'
+audio.mkdir(parents=True,exist_ok=True)
+for sample in (ROOT/'assets/audio').glob('*.wav'):
+    shutil.copy2(sample,audio/sample.name)
+print('Copied',len(list(audio.glob('*.wav'))),'WAV samples')
