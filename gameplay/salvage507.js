@@ -10,14 +10,29 @@ const FAMILY={
  sealed:{name:'Герметичный контейнер',w:4,h:4,n:5,color:'#c4ad79'},
  boss:{name:'Груз босса',w:5,h:4,n:6,color:'#c09278'}
 };
+// Four real low-value industrial components, independently authored as
+// meshes. The existing six types remain the primary roll with full prices.
 const CATALOG=[
- {name:'Микросхема',w:1,h:1,value:45,rarity:0,art:'chip',kind467:'microchip'},
- {name:'Подшипник',w:1,h:1,value:80,rarity:1,art:'servo',kind467:'bearing'},
- {name:'Сервопривод',w:2,h:1,value:140,rarity:1,art:'servo',kind467:'drive'},
- {name:'Блок питания',w:2,h:2,value:95,rarity:0,art:'chip',kind467:'power'},
- {name:'Оптический блок',w:2,h:2,value:620,rarity:2,art:'optic',kind467:'optic'},
- {name:'Энергостержень',w:1,h:4,value:1600,rarity:3,art:'rod',kind467:'rod'}
+ {name:'Крепёж',w:1,h:1,value:8,rarity:0,art:'chip',kind467:'fastener507'},
+ {name:'Предохранитель',w:1,h:1,value:12,rarity:0,art:'chip',kind467:'fuse507'},
+ {name:'Разъём',w:1,h:1,value:16,rarity:0,art:'chip',kind467:'connector507'},
+ {name:'Кабельный жгут',w:1,h:2,value:18,rarity:0,art:'servo',kind467:'cable507'}
 ];
+const BAKED=__SALVAGE507_ART__;
+const crateImages={},itemImages={};
+for(const [id,p] of Object.entries(BAKED.crates)){
+ const body=new Image(),lid=new Image();body.src='data:image/png;base64,'+p.body;lid.src='data:image/png;base64,'+p.lid;
+ crateImages[id]={...p,body,lid}
+}
+for(const [id,p] of Object.entries(BAKED.items)){
+ const uri='data:image/png;base64,'+p.png,image=new Image();image.src=uri;itemImages[id]={image,bounds:p.bounds,uri}
+}
+const oldWorld=window.worldSalvage495;window.worldSalvage495=kind=>itemImages[kind]||oldWorld?.(kind);
+const oldArt=window.lootArt471;window.lootArt471=(p,kind)=>{
+ const a=itemImages[kind];if(!a)return oldArt?.(p,kind);
+ const b=a.bounds,turn=kind==='cable507'&&p.w>p.h,view=(turn?[160-b[1]-b[3],b[0],b[3],b[2]]:b).join(' ');
+ return '<svg class="loot467-art" viewBox="'+view+'" aria-hidden="true"><g transform="'+(turn?'rotate(90 80 80)':'')+'"><image width="160" height="160" href="'+a.uri+'"/></g></svg>'
+};
 const RARITY=['Обычный','Необычный','Редкий','Легендарный'];
 const TINT=['#a4b3ad','#7eae8b','#b5a0d4','#dfbe7c'];
 const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -52,9 +67,9 @@ function generate(s,room,boss=false){
  const add=(p)=>{const q=slot(items,{...p,id:id+'-'+items.length},f.w,f.h);if(q)items.push(q);return !!q};
  add(primary);
  for(let i=1;i<f.n;i++){
-  const p=CATALOG[Math.floor(rng()*4)];
-  if(!add({...p,value:Math.max(15,Math.round(p.value*.5))})){
-   if(!add({...CATALOG[0],value:25}))break
+  const p=CATALOG[Math.floor(rng()*CATALOG.length)];
+  if(!add(p)){
+   if(!add(CATALOG[0]))break
   }
  }
  const spots=[[W*.24,H*.30],[W*.76,H*.30],[W*.24,H*.56],[W*.76,H*.56],[W*.50,H*.23]];
@@ -205,7 +220,31 @@ function paintCrate(g,z){
  let open=z.opened?1:0;
  if(opening?.z===z)open=Math.max(0,Math.min(1,(performance.now()-opening.start-120)/390));
  g.save();try{
-  g.translate(z.x,z.y);g.fillStyle='#05080790';g.beginPath();g.ellipse(4,8,w*.60,h*.59,0,0,TAU);g.fill();
+  g.translate(z.x,z.y);
+  const a=crateImages[z.family];
+  if(a?.body.complete&&a.body.naturalWidth&&a.lid.complete&&a.lid.naturalWidth){
+   const size=a.size,ax=-a.origin[0]*size,ay=-a.origin[1]*size,dx=a.offset[0]*size*open,dy=a.offset[1]*size*open;
+   // Same world-light direction for all crate families; dense foot and
+   // soft ambient shadow stay anchored to the body, not the lid.
+   g.fillStyle='#04080685';g.beginPath();g.ellipse(4,5,a.footprint[0]*7.3,a.footprint[1]*6.4,0,0,TAU);g.fill();
+   g.drawImage(a.body,ax,ay,size,size);
+   if(open>.62){
+    const bw=a.footprint[0]*12-6,bh=a.footprint[1]*12-6;
+    g.save();try{
+     g.beginPath();g.rect(-bw/2,-bh/2,bw,bh);g.clip();
+     for(const p of z.items){
+      const sprite=window.worldSalvage495?.(__test.cargoKind467(p));if(!sprite?.image.complete||!sprite.image.naturalWidth||!sprite.bounds)continue;
+      const [sx,sy,sw,sh]=sprite.bounds,cw=bw/z.w,ch=bh/z.h,scale=Math.min((p.w*cw-1)/sw,(p.h*ch-1)/sh);
+      if(!(scale>0))continue;
+      const x=-bw/2+(p.x+p.w/2)*cw,y=-bh/2+(p.y+p.h/2)*ch;
+      g.drawImage(sprite.image,sx,sy,sw,sh,x-sw*scale/2,y-sh*scale/2,sw*scale,sh*scale)
+     }
+    }finally{g.restore()}
+   }
+   g.drawImage(a.lid,ax+dx,ay+dy,size,size);
+   return
+  }
+  g.fillStyle='#05080790';g.beginPath();g.ellipse(4,8,w*.60,h*.59,0,0,TAU);g.fill();
   g.fillStyle='#0f1716';g.fillRect(-w/2-2,-h/2+2,w+4,h+4);
   g.fillStyle='#394943';g.fillRect(-w/2,-h/2,w,h);g.strokeStyle='#8c9a90';g.lineWidth=1;g.strokeRect(-w/2+.5,-h/2+.5,w-1,h-1);
   g.fillStyle='#141e1d';g.fillRect(-w/2+4,-h/2+4,w-8,h-8);
@@ -259,7 +298,7 @@ function openWorkspace(z,back){
  const fmt=n=>String(n);
  frontScreen('cargo465','<section class="cargo465 salvage507"><header class="salvageHead507"><button id="back507" aria-label="Закрыть и вернуться">‹</button><div><small>СЕКТОР '+run.room+'</small><h1>'+(crate?FAMILY[crate.family].name:'Грузовой отсек')+'</h1></div><strong id="value507"></strong></header>'+
  (crate?'<div class="search507"><span id="searchText507"></span><button id="skip507">Раскрыть всё</button></div>':'')+
- '<div class="inventoryScroll507">'+(crate?'<section class="hold507"><div class="holdTitle507"><b>Контейнер</b><span id="countCrate507"></span></div><div class="grid507" data-grid507="crate"></div></section>':'')+
+ '<div class="inventoryScroll507"><div class="contractStrip506 contractStrip507" hidden></div>'+(crate?'<section class="hold507"><div class="holdTitle507"><b>Контейнер</b><span id="countCrate507"></span></div><div class="grid507" data-grid507="crate"></div></section>':'')+
  '<div id="inspect507" class="inspect507" aria-live="polite"></div><section class="hold507"><div class="holdTitle507"><b>Грузовой отсек</b><span id="countCargo507"></span></div><div class="grid507" data-grid507="cargo"></div></section></div>'+
  '<div class="notice507" id="notice507" role="status"></div><footer class="actions507"><button id="rotate507">↻ Повернуть</button><button id="move507">Перенести</button>'+(crate?'<button id="all507">Взять всё</button>':'<button id="discard507">Выбросить</button>')+'</footer></section>');
  const panel=document.querySelector('.salvage507'),grids={};
@@ -306,6 +345,7 @@ function openWorkspace(z,back){
  }
  function paint(){if(!live())return;for(const key of Object.keys(grids))paintGrid(key);
   $('#value507').textContent=fmt(total(c.items))+' кр.';$('#countCargo507').textContent=occupancy(c.items)+' / 30';
+  const contract=window.expedition506?.contractRows?.(run),contractNode=panel.querySelector('.contractStrip507');if(contractNode){contractNode.hidden=!contract;contractNode.innerHTML=contract||''}
   if(crate){$('#countCrate507').textContent=occupancy(crate.items)+' / '+crate.w*crate.h;const unknown=crate.items.filter(p=>!known('crate',p)).length;$('#searchText507').textContent=unknown?'Поиск · осталось '+unknown:'Поиск завершён · '+crate.items.length+' шт.';$('#skip507').disabled=!unknown}
   announce()
  }
