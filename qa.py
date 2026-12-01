@@ -1594,6 +1594,52 @@ def physical_full_cargo_493(page, ctx, size):
     assert page.evaluate("S.loot474.cursor===1&&S.cargo465.items.length===30&&S.cargo465.items.some(p=>p.id===S.loot474.contents[0].id)&&validSave(read(STORE))")
     shot(page,'physical-full-retry-493')
 
+def world_trader_494(page, ctx, size):
+    page.emulate_media(reduced_motion='reduce')
+    page.evaluate("__test.reset(47533);__test.clear();__test.debugOff();take(S.offered[0])")
+    p=page.locator('.worldLoot474')
+    if not page.evaluate('__test.worldLoot474().near'):
+        p.click()
+        page.wait_for_function('__test.worldLoot474().near&&!__test.worldLoot474().flight')
+    p.click()
+    page.locator('#cargoAccept').wait_for()
+    assert page.evaluate('__test.trader494()===null')
+    page.click('#cargoAccept')
+    page.click('#cargoReject')
+    page.click('#cargoReject')
+    before=page.evaluate("""()=>({items:JSON.stringify(S.cargo465.items),credits:meta466().credits,
+      rng:[spawnState,combatState,lootState],x:S.x,y:S.y,room:S.room})""")
+    page.click('#cargoTrade466')
+    marker=page.locator('.worldTrader494')
+    marker.wait_for()
+    assert page.evaluate("!S.sale466&&S.phase==='exit'&&S.loot474.cursor===3")
+    assert page.evaluate('[S.x,S.y]')==[before['x'],before['y']]
+    loc=page.evaluate('__test.trader494()')
+    assert not loc['near']
+    shot(page,'trader-world-signal-494')
+    marker.click()
+    page.wait_for_function('__test.trader494().near&&!__test.trader494().flight')
+    assert page.evaluate("!S.sale466&&document.querySelector('#modal').hidden")
+    assert page.evaluate('[spawnState,combatState,lootState]')==before['rng']
+    assert page.evaluate('JSON.stringify(S.cargo465.items)')==before['items']
+    assert page.evaluate('meta466().credits')==before['credits']
+    assert page.evaluate('S.room')==before['room']
+    shot(page,'trader-world-arrival-494')
+    # Deterministic location survives reload without adding a save field.
+    page.reload(wait_until='load')
+    page.wait_for_function('window.__test')
+    page.evaluate('restore();S.phase="exit";modal(false);hud();draw()')
+    assert page.evaluate('[__test.trader494().x,__test.trader494().y]')==[loc['x'],loc['y']]
+    assert page.evaluate('__test.trader494().near&&!S.sale466&&validSave(read(STORE))')
+    marker.click()
+    page.locator('#tradeGo').wait_for()
+    assert page.evaluate("!S.sale466&&JSON.stringify(S.cargo465.items)===JSON.stringify(read(STORE).state.cargo465.items)")
+    shot(page,'trader-world-contract-494')
+    page.click('#tradeGo')
+    page.wait_for_function('S.sale466?.active')
+    assert page.evaluate("S.encounter.id==='trade466'&&S.sale466.amount===45&&validSave(read(STORE))")
+    assert page.evaluate('meta466().credits')==before['credits']
+
 def lab_meta(page, ctx, size):
     page.goto(url+'/Component_Lab_4.67.html',wait_until='load',timeout=45000)
     frame=page.frame_locator('#frame')
@@ -1609,7 +1655,7 @@ def check(browser, fn, size):
     options = {'viewport':{'width':size[0],'height':size[1]},'device_scale_factor':1}
     if fn.__name__ in ('trade_touch_tap','world_loot_touch_476'):
         options['has_touch']=True
-    recording = size == (390,844) and fn.__name__ in ('home','cargo','trade','garage','pickup_rearrange','pickup_fragmentation','trade_vfx_capture','natural_combat_capture','evacuation_471','world_loot_474','loot_motion_475','manifest_transfer_478','direct_pickup_479','rotate_pending_480','loaded_hinge_483','rarity_reveal_489','cargo_weight_490','cargo_return_492','physical_full_cargo_493')
+    recording = size == (390,844) and fn.__name__ in ('home','cargo','trade','garage','pickup_rearrange','pickup_fragmentation','trade_vfx_capture','natural_combat_capture','evacuation_471','world_loot_474','loot_motion_475','manifest_transfer_478','direct_pickup_479','rotate_pending_480','loaded_hinge_483','rarity_reveal_489','cargo_weight_490','cargo_return_492','physical_full_cargo_493','world_trader_494')
     if recording:
         options.update(record_video_dir=str(folder/'motion'),record_video_size={'width':390,'height':844})
     context = browser.new_context(**options)
@@ -1652,7 +1698,7 @@ try:
             for size in [(320,568),(390,844),(430,932)]:
                 for fn in (cargo,cargo_rarity,trade,garage,pickup_overflow_retry,cargo_stability_473,cargo_repeat_473,world_loot_474,world_loot_press_476,manifest_layout_477,valuable_discard_481):
                     report['cases'].append(check(browser,fn,size))
-            for fn in (lab_cargo,reduced_cargo,packing_stress,cargo_cancel,cargo_audio,trade_gestures,trade_touch_tap,catalog_identity,pickup_fragmentation,sale_navigation,pickup_rearrange,pickup_budget,sale_persistence,trade_scaling,trade_vfx_capture,natural_combat_capture,audio_live,performance_probe,trade_transfer_restore,lab_meta,evacuation_471,weapon_vfx_472,expedition_policy_472,trade_write_failure_473,multi_loot_475,loot_motion_475,world_loot_touch_476,loot_skip_476,manifest_transfer_478,direct_pickup_479,rotate_pending_480,physical_crate_contents_482,loaded_hinge_483,crate_scene_485,rarity_reveal_489,cargo_weight_490,cargo_return_492,physical_full_cargo_493):
+            for fn in (lab_cargo,reduced_cargo,packing_stress,cargo_cancel,cargo_audio,trade_gestures,trade_touch_tap,catalog_identity,pickup_fragmentation,sale_navigation,pickup_rearrange,pickup_budget,sale_persistence,trade_scaling,trade_vfx_capture,natural_combat_capture,audio_live,performance_probe,trade_transfer_restore,lab_meta,evacuation_471,weapon_vfx_472,expedition_policy_472,trade_write_failure_473,multi_loot_475,loot_motion_475,world_loot_touch_476,loot_skip_476,manifest_transfer_478,direct_pickup_479,rotate_pending_480,physical_crate_contents_482,loaded_hinge_483,crate_scene_485,rarity_reveal_489,cargo_weight_490,cargo_return_492,physical_full_cargo_493,world_trader_494):
                 report['cases'].append(check(browser,fn,(390,844)))
         finally:
             browser.close()
