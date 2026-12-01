@@ -28,12 +28,13 @@ namespace Overstack {
         readonly Dictionary<string,Transform> crateObjects=new Dictionary<string,Transform>();
         readonly Dictionary<string,string> cratePlacement=new Dictionary<string,string>();
         Transform transferItemView;
+        Vector3 transferMeshOffset;
         string transferItemId;
         LineRenderer transferRail;
         Material metal,trim,glass,red,floor;
         string screen="home",message="",selectedId,selectedHold;
         readonly HashSet<string> saleSelection=new HashSet<string>();
-        Vector2 moveTouch;
+        Vector2 moveTouch,touchPosition;
         float openingElapsed;
         int touchId=-1,viewHull,viewWeapon,contractIndex;
         float revealClock, lidPose, saveClock, previewAngle;
@@ -247,9 +248,9 @@ namespace Overstack {
         // Fit the real mesh bounds to the rectangular storage footprint.
         // This keeps long/rotated parts inside the tray and seated on its floor.
         void FitCargoMesh(Transform t,Vector3 center,float width,float depth,float height){
-            t.position=center;t.rotation=Quaternion.identity;t.localScale=Vector3.one;
+            t.gameObject.SetActive(true);t.position=center;t.rotation=Quaternion.identity;t.localScale=Vector3.one;
             var rr=t.GetComponentsInChildren<Renderer>(true);if(rr.Length==0)return;
-            Bounds BoundsOf(){var b=rr[0].bounds;for(int k=1;k<rr.Length;k++)b.Encapsulate(rr[k].bounds);return b;}
+            Bounds BoundsOf(){var combined=rr[0].bounds;for(int k=1;k<rr.Length;k++)combined.Encapsulate(rr[k].bounds);return combined;}
             var b=BoundsOf();
             if((width>depth)!=(b.size.x>b.size.z)){t.rotation=Quaternion.Euler(0,90,0);b=BoundsOf();}
             float scale=Mathf.Min(width/Mathf.Max(.001f,b.size.x),depth/Mathf.Max(.001f,b.size.z),height/Mathf.Max(.001f,b.size.y));
@@ -292,12 +293,12 @@ namespace Overstack {
                 if(transferItemView){transferItemView.gameObject.SetActive(false);Destroy(transferItemView.gameObject);}
                 transferItemView=MeshAsset("item_"+item.kind,world,a,.12f,new Vector3(.18f,.13f,.18f));
                 // Transfer uses the immutable sold IDs, not the entire hold.
-                FitCargoMesh(transferItemView,a,.44f,.44f,.23f);
+                FitCargoMesh(transferItemView,a,.44f,.44f,.23f);transferMeshOffset=transferItemView.position-a;
                 transferItemId=item.id;
             }
             float p=Mathf.Clamp01(progress-index);
             var position=Vector3.Lerp(a,b,Mathf.SmoothStep(0,1,p))+Vector3.up*(Mathf.Sin(p*Mathf.PI)*.17f);
-            transferItemView.position=position;transferItemView.gameObject.SetActive(progress<t.lines.Count);
+            transferItemView.position=position+transferMeshOffset;transferItemView.gameObject.SetActive(progress<t.lines.Count);
         }
         void SyncRelay(){
             bool visible=tradePending&&R.trade.Blocked;
@@ -346,10 +347,10 @@ namespace Overstack {
             float z=(Input.GetKey(KeyCode.W)||Input.GetKey(KeyCode.UpArrow)?1:0)-(Input.GetKey(KeyCode.S)||Input.GetKey(KeyCode.DownArrow)?1:0);
             if(Input.touchCount>0){
                 foreach(var t in Input.touches){
-                    if(t.phase==TouchPhase.Began&&cam.pixelRect.Contains(t.position)&&touchId<0&&!(EventSystem.current!=null&&EventSystem.current.IsPointerOverGameObject(t.fingerId))){touchId=t.fingerId;moveTouch=t.position;}
+                    if(t.phase==TouchPhase.Began&&cam.pixelRect.Contains(t.position)&&touchId<0&&!(EventSystem.current!=null&&EventSystem.current.IsPointerOverGameObject(t.fingerId))){touchId=t.fingerId;moveTouch=touchPosition=t.position;}
                     if(t.fingerId!=touchId)continue;
                     if(t.phase==TouchPhase.Ended||t.phase==TouchPhase.Canceled){touchId=-1;break;}
-                    var d=Vector2.ClampMagnitude((t.position-moveTouch)/Mathf.Max(28,Screen.height*.07f),1);x=d.x;z=d.y;
+                    touchPosition=t.position;var d=Vector2.ClampMagnitude((t.position-moveTouch)/Mathf.Max(28,Screen.height*.07f),1);x=d.x;z=d.y;
                 }
             }else touchId=-1;
             return Vector2.ClampMagnitude(new Vector2(x,z),1);
