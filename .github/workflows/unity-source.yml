@@ -1,0 +1,40 @@
+name: OVERSTACK Unity source package
+on:
+  push:
+    branches: ['unity/**']
+  pull_request:
+    paths: ['UnityProject/**', '.github/workflows/unity-source.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source-package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Export authored native models and original sound library
+        run: python UnityProject/Tools/export_models.py
+      - name: Validate source package (not an Editor build)
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path('UnityProject/Assets/Resources/Models')
+          report=json.loads((p/'export-report.json').read_text())
+          assert len(report['triangles'])==22
+          assert all(n>0 for n in report['triangles'].values())
+          assert len(list(p.glob('*.obj')))==22
+          assert len(list(p.glob('*.mtl')))==22
+          assert len(list(Path('UnityProject/Assets/Resources/Audio').glob('*.wav')))==14
+          print(report)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OVERSTACK-Unity-project
+          path: UnityProject/
+          if-no-files-found: error
+          retention-days: 30
