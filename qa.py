@@ -2336,6 +2336,68 @@ def loot_object_motion_505(page, ctx, size):
     shot(page,f'loot-object-rare-505-{size[0]}')
 
 
+def salvage_workspace_507(page, ctx, size):
+    # Real launch, real pointer transfers and reload. Combat clearance is
+    # controlled so the new gameplay loop is isolated, not a human run.
+    page.emulate_media(reduced_motion='reduce')
+    page.locator('#start').click()
+    page.wait_for_function("S?.salvage507?.crate && S.phase==='active'")
+    original=page.evaluate("structuredClone(S.salvage507.crate)")
+    assert 3<=len(original['items'])<=6
+    assert page.evaluate('validSave(read(STORE))')
+    shot(page,f'salvage-world-active-507-{size[0]}')
+    page.evaluate("S.enemies=[];clear()")
+    page.wait_for_function("S.phase==='reward'")
+    page.evaluate("take(S.offered[0])")
+    page.wait_for_function("S.phase==='exit'")
+    assert page.evaluate('S.salvage507.crate.id')==original['id']
+    page.evaluate("S.x=S.salvage507.crate.x-42;S.y=S.salvage507.crate.y")
+    page.locator('.world507[data-loot474="crate"]').click()
+    page.locator('.salvage507').wait_for()
+    page.wait_for_function("S.salvage507.crate.revealed.length===S.salvage507.crate.items.length")
+    assert page.locator('[data-grid507="crate"] .item507').count()==len(original['items'])
+    assert page.locator('[data-grid507="cargo"] .item507').count()==0
+    shot(page,f'salvage-open-507-{size[0]}')
+    page.locator('[data-grid507="crate"] .item507').first.click()
+    page.locator('#move507').click()
+    assert page.evaluate('S.cargo465.items.length')==1
+    page.locator('#move507').click()
+    assert page.evaluate('S.cargo465.items.length')==0
+    assert page.evaluate('S.salvage507.crate.items.length')==len(original['items'])
+    item=page.locator('[data-grid507="crate"] .item507').first
+    grid=page.locator('[data-grid507="cargo"]')
+    item.scroll_into_view_if_needed()
+    a=item.bounding_box();g=grid.bounding_box()
+    # Target the interior at an actual current cell coordinate.
+    page.mouse.move(a['x']+a['width']/2,a['y']+a['height']/2)
+    page.mouse.down()
+    page.mouse.move(g['x']+g['width']*.45,g['y']+g['height']*.40,steps=12)
+    page.mouse.up()
+    assert page.evaluate('S.cargo465.items.length')==1
+    page.locator('#all507').click()
+    assert page.evaluate('S.cargo465.items.length')==len(original['items'])
+    assert page.evaluate('S.salvage507.crate.items.length')==0
+    assert page.evaluate('validSave(read(STORE))')
+    assert set(page.evaluate('S.cargo465.items.map(p=>p.id)'))==set(p['id'] for p in original['items'])
+    shot(page,f'salvage-packed-507-{size[0]}')
+    page.locator('#back507').click()
+    page.wait_for_function("document.querySelector('#modal').hidden")
+    page.reload(wait_until='load')
+    page.locator('#continue').click()
+    page.locator('#resume').click()
+    page.wait_for_function("S.phase==='exit'")
+    assert page.evaluate('S.cargo465.items.length')==len(original['items'])
+    page.locator('#next').click()
+    page.wait_for_function("S.room===2&&S.phase==='active'")
+    assert page.evaluate('S.salvage507.crate.room')==2
+    page.evaluate("S.enemies=[];clear()")
+    page.wait_for_function("S.phase==='reward'")
+    page.evaluate("take(S.offered[0])")
+    page.wait_for_function("S.phase==='exit'")
+    assert page.evaluate('!!window.salvage507.trader(S)&&!S.salvage507.crate.opened')
+    shot(page,f'salvage-trader-independent-507-{size[0]}')
+
+
 def lab_meta(page, ctx, size):
     page.goto(url+'/Component_Lab_4.67.html',wait_until='load',timeout=45000)
     frame=page.frame_locator('#frame')
@@ -2351,7 +2413,7 @@ def check(browser, fn, size):
     options = {'viewport':{'width':size[0],'height':size[1]},'device_scale_factor':1}
     if fn.__name__ in ('trade_touch_tap','world_loot_touch_476'):
         options['has_touch']=True
-    recording = size == (390,844) and fn.__name__ in ('home','cargo','trade','garage','pickup_rearrange','pickup_fragmentation','trade_vfx_capture','natural_combat_capture','evacuation_471','world_loot_474','loot_motion_475','manifest_transfer_478','direct_pickup_479','rotate_pending_480','loaded_hinge_483','rarity_reveal_489','loot_identification_508','mounted_arsenal_509','cargo_selection_509','weapon_complete_504','extraction_receipt_504','paid_checkpoint_recovery_504','mount_sequence_505','carriage_continuity_505','loot_object_motion_505','cargo_weight_490','cargo_return_492','physical_full_cargo_493','world_trader_494','trade_cargo_projection_495','settlement_presentation_496')
+    recording = size == (390,844) and fn.__name__ in ('home','cargo','trade','garage','pickup_rearrange','pickup_fragmentation','trade_vfx_capture','natural_combat_capture','evacuation_471','world_loot_474','loot_motion_475','manifest_transfer_478','direct_pickup_479','rotate_pending_480','loaded_hinge_483','rarity_reveal_489','loot_identification_508','mounted_arsenal_509','cargo_selection_509','weapon_complete_504','extraction_receipt_504','paid_checkpoint_recovery_504','mount_sequence_505','carriage_continuity_505','loot_object_motion_505','salvage_workspace_507','cargo_weight_490','cargo_return_492','physical_full_cargo_493','world_trader_494','trade_cargo_projection_495','settlement_presentation_496')
     if recording:
         options.update(record_video_dir=str(folder/'motion'),record_video_size={'width':390,'height':844})
     context = browser.new_context(**options)
@@ -2394,7 +2456,7 @@ def check(browser, fn, size):
 
 # Build the same complete suite once; prioritize the current R3 regression
 # cases, but do not drop any existing cases or count focused runs as full QA.
-suite=[]
+suite=[(salvage_workspace_507,(390,844))]
 for size in [(320,568),(390,844),(430,932),(1100,820)]:
     suite.extend((fn,size) for fn in (home,combat,home_hulls))
 for size in [(320,568),(390,844),(430,932)]:
@@ -2405,7 +2467,7 @@ suite.extend((fn,(390,844)) for fn in (lab_cargo,reduced_cargo,packing_stress,ca
 suite.extend((fn,size) for size in [(320,568),(390,844),(430,932),(1100,820)] for fn in (weapon_complete_504,weapon_stale_frame_504,extraction_receipt_504,paid_checkpoint_recovery_504))
 # 12 additional 5.05 physical interactions; no prior cases removed.
 suite.extend((fn,size) for size in [(320,568),(390,844),(430,932),(1100,820)] for fn in (mount_sequence_505,carriage_continuity_505,loot_object_motion_505))
-priority={'trade_preview_507':-3,'loot_identification_508':-2,'mounted_arsenal_509':-1,'cargo_selection_509':-1,'world_trader_494':0,'trade_cargo_projection_495':1,'settlement_presentation_496':2,'manifest_layout_477':3,'world_loot_474':4,'trade':5}
+priority={'salvage_workspace_507':-10,'trade_preview_507':-3,'loot_identification_508':-2,'mounted_arsenal_509':-1,'cargo_selection_509':-1,'world_trader_494':0,'trade_cargo_projection_495':1,'settlement_presentation_496':2,'manifest_layout_477':3,'world_loot_474':4,'trade':5}
 suite.sort(key=lambda pair:priority.get(pair[0].__name__,6))
 known={f'{fn.__name__}-{size[0]}' for fn,size in suite}
 assert len(known)==len(suite), 'Duplicate QA case identity'

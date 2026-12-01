@@ -1,0 +1,60 @@
+/* 5.07 — one salvage workspace. No manifest/pending duplicates. */
+#modal[data-screen="cargo465"] #panel>.salvage507 {
+ box-sizing:border-box;width:min(96vw, 430px);max-width:430px;height:min(100%,calc(100dvh - 12px));max-height:100%;min-height:0;
+ display:flex;flex-direction:column;gap:8px;overflow:hidden;padding:12px;
+ margin:auto;background:#18211e;color:#e5e9e0;border:1px solid #536159;border-radius:10px;box-shadow:none;
+ font:13px/1.35 system-ui,-apple-system,sans-serif;text-align:left;letter-spacing:0;
+}
+#modal[data-screen="cargo465"] #panel>.salvage507 *{box-sizing:border-box}
+.salvage507 .salvageHead507{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:8px;min-height:44px;flex:none;margin:0;padding:0}
+.salvage507 .salvageHead507 h1{font-size:clamp(15px,4vw,19px);font-weight:680;line-height:1.13;color:#e5e9e0;letter-spacing:-.02em;margin:2px 0 0}
+.salvage507 .salvageHead507 small{font-size:9px;color:#aab8ad;letter-spacing:.08em}
+.salvage507 .salvageHead507 strong{font-size:13px;color:#e1c98d;white-space:nowrap;font-variant-numeric:tabular-nums}
+.salvage507 #back507{height:44px;width:44px;min-width:44px;font-size:25px;padding:0;line-height:1;background:#27352e;color:#dbe5d9;border:1px solid #56695b;border-radius:6px;touch-action:manipulation}
+.salvage507 .search507{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none;background:#202e27;border-left:2px solid #849b85;padding:4px 7px;color:#b9c9b9;font-size:11px;min-height:34px}
+.salvage507 .search507 button{min-height:32px;padding:4px 8px;font-size:11px;white-space:nowrap;border:1px solid #526659;border-radius:4px;background:#2c3d31;color:#d8e6d5}
+.salvage507 .inventoryScroll507{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;display:flex;flex-direction:column;gap:8px;scrollbar-width:thin;padding:0 1px 5px}
+.salvage507 .hold507{flex:none;display:flex;flex-direction:column;align-items:stretch;gap:5px}
+.salvage507 .holdTitle507{display:flex;align-items:center;justify-content:space-between;color:#dfe6dc;font-size:12px;line-height:1.3}
+.salvage507 .holdTitle507 span{font-size:11px;font-variant-numeric:tabular-nums;color:#afc3b0}
+.salvage507 .grid507{
+ position:relative;align-self:center;flex:none;isolation:isolate;width:min(100%,calc(var(--cols507)*48px));border:0;outline:1px solid #637568;
+ background-color:#101a16;
+ background-image:linear-gradient(to right,#52645b 1px,transparent 1px),linear-gradient(to bottom,#52645b 1px,transparent 1px);
+ background-size:calc(100% / var(--cols507)) calc(100% / var(--rows507));box-shadow:inset 0 0 16px #0005;
+ touch-action:none;
+}
+.salvage507 .item507,.salvage507 .ghostCell507{
+ position:absolute;left:calc(var(--x507)*100%/var(--cols507));top:calc(var(--y507)*100%/var(--rows507));
+ width:calc(var(--w507)*100%/var(--cols507));height:calc(var(--h507)*100%/var(--rows507));
+ border:1px solid var(--rarity507,#809184);border-radius:1px;margin:0;padding:0;min-height:0;min-width:0;
+}
+.salvage507 .item507{display:grid;place-items:center;overflow:hidden;background:linear-gradient(150deg,#314136,#1b2821);color:#e2e8de;box-shadow:inset 0 0 9px #111a16;touch-action:none;user-select:none;cursor:grab}
+.salvage507 .item507[data-known="false"]{font-size:22px;font-weight:650;color:#87988c;cursor:default;border:1px dashed #7a8a7e;background:repeating-linear-gradient(135deg,#29362e 0 6px,#26322b 6px 12px)}
+.salvage507 .item507[aria-pressed="true"]{z-index:2;outline:2px solid #d6e5bb;outline-offset:-2px;background:#354b36}
+.salvage507 .item507>svg{display:block;width:93%;height:93%;max-width:none;max-height:none;pointer-events:none;filter:drop-shadow(0 3px 2px #0008)}
+.salvage507 .item507>small,.salvage507 .item507>strong{position:absolute;z-index:1;font-size:9px;line-height:1.1;pointer-events:none;text-shadow:0 1px 2px #000;background:#132019aa;padding:1px 2px;border-radius:2px}
+.salvage507 .item507>small{left:2px;top:2px;color:var(--rarity507)}
+.salvage507 .item507>strong{right:2px;bottom:2px;font-variant-numeric:tabular-nums;color:#ecedda}
+.salvage507 .item507.dragging507{opacity:.30}
+.salvage507 .ghostCell507{z-index:5;pointer-events:none;background:#99bd8450;border:2px dashed #bfdfa8}
+.salvage507 .ghostCell507[data-valid="false"]{background:#bd776b44;border-color:#e4a397}
+.dragArt507{position:fixed;z-index:2147483000;display:grid;place-items:center;pointer-events:none;background:#314638b0;border:1px solid #d9e8ba;border-radius:2px;filter:drop-shadow(0 8px 6px #0009)}
+.dragArt507>svg{display:block;width:100%;height:100%;pointer-events:none}
+.salvage507 .inspect507{display:grid;gap:2px;padding:6px 8px;border-left:2px solid #758a77;min-height:40px;flex:none;background:#202f26;color:#dfe7da;font-size:11px}
+.salvage507 .inspect507 b{font-size:12px}.salvage507 .inspect507 small{font-size:10px;color:#b4c6b5;line-height:1.3}
+.salvage507 .notice507{flex:none;min-height:14px;color:#e1bd9f;font-size:10px;line-height:1.25}
+.salvage507 .actions507{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.14fr) minmax(0,1fr);gap:5px;flex:none;margin:0;padding:0;min-height:44px}
+.salvage507 .actions507 button{min-height:44px;min-width:0;white-space:normal;padding:5px 3px;line-height:1.12;font-size:11px;font-weight:650;border:1px solid #566e5c;background:#293b30;color:#dce7d7;border-radius:5px;touch-action:manipulation}
+.salvage507 #all507{background:#c2d0b1;color:#203024;border-color:#c2d0b1}.salvage507 #move507{background:#455d43;border-color:#829980}
+.salvage507 button:disabled{opacity:.4;cursor:default}.salvage507 button:focus-visible{outline:2px solid #cce2b5;outline-offset:1px}
+#game .world507{position:absolute;z-index:12;transform:translate(-50%,-50%);width:56px;height:48px;min-width:44px;min-height:44px;border:0;background:transparent;color:transparent;padding:0;touch-action:manipulation;cursor:pointer}
+#game .world507:not([hidden]):after{content:"";position:absolute;inset:3px;border:1px solid transparent;border-radius:4px;pointer-events:none}
+#game .world507:not([hidden]):hover:after,#game .world507:focus-visible:after{border-color:#b4cbaa}
+#game .world507[data-near="true"]:before{content:attr(data-label);position:absolute;top:calc(100% + 1px);left:50%;transform:translateX(-50%);white-space:nowrap;pointer-events:none;padding:4px 8px;background:#17251fe8;border:1px solid #8da78f;border-radius:4px;color:#e7efdf;font:600 10px/1.2 system-ui}
+.salvage507 .contractStrip507[hidden]{display:none!important}
+#game .world507[hidden]{display:none!important}
+@media(min-height:780px){.salvage507 .grid507{width:min(100%,calc(var(--cols507)*52px))}}
+@media(max-height:700px){#modal[data-screen="cargo465"] #panel>.salvage507{padding:9px;gap:5px}.salvage507 .grid507{width:min(100%,calc(var(--cols507)*37px))}.salvage507 .inventoryScroll507{gap:5px}.salvage507 .inspect507{min-height:33px;padding:4px 6px}.salvage507 .search507{min-height:28px}.salvage507 .search507 button{min-height:28px}.salvage507 .hold507{gap:3px}}
+@media(max-height:580px){.salvage507 .grid507{width:min(100%,calc(var(--cols507)*32px))}}
+@media(prefers-reduced-motion:reduce){.salvage507 *,#game .world507{animation:none!important;transition:none!important}}
