@@ -2,12 +2,12 @@
 Run from any directory with Python 3. No image-to-mesh reconstruction.
 """
 from pathlib import Path
-import sys, json, shutil
+import sys, json, shutil, struct, zlib
 PROJECT = Path(__file__).resolve().parents[1]
 ROOT = PROJECT.parent
 sys.path.insert(0,str(ROOT))
-from art.hauler470 import MATERIALS, build, build_weapon
-from art.salvage471 import KINDS, salvage
+from art.hauler470 import MATERIALS, build, build_weapon, render, png
+from art.salvage471 import KINDS, salvage, alpha_bounds
 from gameplay.salvage507_art import FAMILIES, world_crate, component
 from actor_models import player, enemy, boss, HARDPOINTS, ENEMIES
 from sector_models import deck, hangar, BIOMES
@@ -60,3 +60,25 @@ audio.mkdir(parents=True,exist_ok=True)
 for sample in (ROOT/'assets/audio').glob('*.wav'):
     shutil.copy2(sample,audio/sample.name)
 print('Copied',len(list(audio.glob('*.wav'))),'WAV samples')
+
+# Cropped icons are renders of the same authored mesh objects used in the world.
+# No image generation, third-party imagery, or square padding wasted in the grid.
+icons=PROJECT/'Assets/Resources/Icons'
+icons.mkdir(parents=True,exist_ok=True)
+def icon(key,model,view='catalog'):
+    data=render(view,size=128,model=model)
+    x,y,w,h=alpha_bounds(data)
+    width,height=struct.unpack('>II',data[16:24])
+    chunks=[]; i=8
+    while i<len(data):
+        n=struct.unpack('>I',data[i:i+4])[0]
+        if data[i+4:i+8]==b'IDAT':chunks.append(data[i+8:i+8+n])
+        i+=n+12
+    raw=zlib.decompress(b''.join(chunks));stride=width*4+1
+    assert all(raw[j*stride]==0 for j in range(height))
+    cropped=b''.join(raw[(y+j)*stride+1+x*4:(y+j)*stride+1+(x+w)*4] for j in range(h))
+    (icons/(key+'.png')).write_bytes(png(w,h,cropped))
+for k in KINDS:icon('item_'+k,salvage(k))
+for k in ('fastener507','fuse507','connector507','cable507'):icon('item_'+k,component(k))
+icon('hauler',build(),'isometric')
+print('Baked',len(list(icons.glob('*.png'))),'mesh-derived UI icons')
