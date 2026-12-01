@@ -389,6 +389,7 @@ namespace Overstack {
             try{
                 StartRun();if(R==null||R.enemies.Count!=3||!R.crate.hold.Valid())throw new Exception("native launch");
                 // Exercise first wave with ordinary simulation and movement, not a clear-state shortcut.
+                await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);await Capture("arena_original");
                 float firstHp=R.hp;
                 for(int tick=0;tick<3600&&R.enemies.Count+R.reserve.Count>0&&R.hp>0;tick++){
                     const float dt=1f/60;
