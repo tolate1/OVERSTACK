@@ -1,0 +1,387 @@
+using System;
+using System.Linq;
+using System.Collections.Generic;
+using Godot;
+
+namespace Overstack {
+    public partial class ExpeditionGame : Node {
+        Profile profile;
+        Expedition R=>profile?.run;
+        bool smoke,dirty=true;
+        string screen="home",message="",selectedId,selectedHold;
+        readonly HashSet<string> selection=new();
+        Node3D world,ship,crateBody,lid,merchant,deck,showroom,preview,relay,transfer;
+        SubViewport viewport; SubViewportContainer view;
+        Camera3D cam; Control root,page;
+        Label status,hp,cargo;
+        ProgressBar health,progress;
+        readonly Dictionary<string,PackedScene> models=new();
+        readonly Dictionary<int,Node3D> enemies=new();
+        readonly Dictionary<ProjectileState,MeshInstance3D> bullets=new();
+        readonly Dictionary<string,Node3D> crateItems=new();
+        readonly Dictionary<string,AudioStream> sounds=new();
+        AudioStreamPlayer audio;
+        float opening,revealClock,saveClock,angle,lidPose;
+        int viewHull,viewGun,contract;
+        bool dashWas,eWas,escapeWas;
+        Vector2 touchStart,touchNow;int touch=-1;
+        string currentDeck="",transferId="";
+        static readonly string[] Biomes={"transit","thermal","bio","signal","cryo"};
+        static readonly string[] Contracts={"free","courier","collector","frontier"};
+        static readonly Vector2[] Spots={new(-1.872f,2.08f),new(1.872f,2.08f),new(-1.872f,-.624f),new(1.872f,-.624f),new(0,2.808f)};
+        static readonly Color Ink=new("#e7ebde"),Muted=new("#a4b8aa"),Accent=new("#c1d7a4"),Gold=new("#e7c581"),PanelColor=new("#18211e"),Card=new("#29392f");
+        bool Pending=>R?.trade!=null&&!R.trade.done&&!R.trade.aborted;
+        static Vector3 P(float x,float z,float y=0)=>new(x,y,z);
+        static void Remove(Node n){if(GodotObject.IsInstanceValid(n)){if(n is Node3D d)d.Visible=false;if(n is CanvasItem c)c.Visible=false;n.QueueFree();}}
+        public override void _Ready(){
+            smoke=OS.GetCmdlineUserArgs().Contains("--smoke");
+            profile=smoke?new Profile():ProfileStoreGodot.Load();
+            if(profile==null){screen="error";message=ProfileStoreGodot.Error;}
+            root=new Control{Size=new Vector2(480,854)};AddChild(root);
+            view=new SubViewportContainer{Position=new Vector2(0,112),Size=new Vector2(480,545),Stretch=true,MouseFilter=Control.MouseFilterEnum.Ignore};root.AddChild(view);
+            viewport=new SubViewport{Size=new Vector2I(480,545),OwnWorld3D=true,RenderTargetUpdateMode=SubViewport.UpdateMode.Always};view.AddChild(viewport);
+            world=new Node3D{Name="Sector"};viewport.AddChild(world);
+            cam=new Camera3D{Projection=Camera3D.ProjectionType.Orthogonal,Size=11.5f,Current=true};viewport.AddChild(cam);
+            var env=new Godot.Environment{BackgroundMode=Godot.Environment.BGMode.Color,BackgroundColor=new Color("#101914"),AmbientLightSource=Godot.Environment.AmbientSource.Color,AmbientLightColor=new Color("#b5c5b8"),AmbientLightEnergy=.68f};
+            viewport.AddChild(new WorldEnvironment{Environment=env});
+            var light=new DirectionalLight3D{RotationDegrees=new Vector3(-58,-30,0),LightEnergy=1.35f,ShadowEnabled=true};viewport.AddChild(light);
+            audio=new AudioStreamPlayer();AddChild(audio);
+            if(profile!=null){viewHull=Math.Max(0,Array.FindIndex(Rules.Hulls,h=>h.id==profile.hull));viewGun=Math.Max(0,Array.IndexOf(Rules.Weapons,profile.weapon));}
+            SetCamera();BuildPage();
+            if(smoke)CallDeferred(nameof(RunSmoke));
+        }
+        Node3D Model(string key,Node3D parent,Vector3 position,float scale){
+            if(!models.TryGetValue(key,out var scene)){scene=GD.Load<PackedScene>("res://Assets/Models/"+key+".glb");models[key]=scene;}
+            if(scene==null)throw new InvalidOperationException("Missing native GLB "+key);
+            var n=scene.Instantiate<Node3D>();parent.AddChild(n);n.Position=position;n.Scale=Vector3.One*scale;return n;
+        }
+        Node3D Ship(Node3D parent,string hull,string weapon){
+            var n=new Node3D();parent.AddChild(n);Model("hull_"+hull,n,Vector3.Zero,.23f);
+            float y=hull=="tank"?.97f:hull=="striker"?.72f:hull=="vector"?.73f:hull=="frontier"?.84f:.81f;
+            float z=hull=="tank"?-.10f:hull=="striker"?-.16f:hull=="vector"?-.20f:hull=="frontier"?-.48f:-.35f;
+            var mount=new Node3D{Name="Mount",Position=new Vector3(0,y,z)*.23f};n.AddChild(mount);
+            var gun=Model("weapon_"+weapon,mount,Vector3.Zero,.115f);gun.RotationDegrees=new Vector3(0,-90,0);
+            var points=weapon=="pulse"?new[]{new Vector3(1.82f,.77f,.33f),new Vector3(1.82f,.77f,-.33f)}:weapon=="tesla"?new[]{new Vector3(2.32f,.9f,.4f),new Vector3(2.32f,.9f,-.4f)}:new[]{new Vector3(2.65f,.875f,0)};
+            for(int i=0;i<points.Length;i++)gun.AddChild(new Node3D{Name="Muzzle"+i,Position=points[i]});
+            return n;
+        }
+        void Cue(string key){
+            if(!sounds.TryGetValue(key,out var sound)){sound=ResourceLoader.Exists("res://Assets/Audio/overstack-"+key+".wav")?GD.Load<AudioStream>("res://Assets/Audio/overstack-"+key+".wav"):null;sounds[key]=sound;}
+            if(sound!=null){audio.Stream=sound;audio.Play();}
+        }
+        Vector3 CratePos()=>P(Spots[R.crate.spot].X,Spots[R.crate.spot].Y);
+        Vector3 TraderPos()=>P(CratePos().X<0?1.8f:-1.8f,2.08f);
+        Vector3 DockPos()=>TraderPos()+P(0,-2.22f);
+        Vector3 RelayPos(int i)=>i==0?P(TraderPos().X<0?2.45f:-2.45f,1.35f):P(TraderPos().X,3.55f);
+        bool Near(Vector3 p,float radius)=>CombatRules.Distance(R.x,R.z,p.X,p.Z)<=radius;
+        bool Save()=>smoke||ProfileStoreGodot.Write(profile);
+        bool Commit(Action change){
+            var old=ProfileStoreGodot.Copy(profile);change();
+            if(Save()){message="";dirty=true;return true;}
+            profile=old;message=ProfileStoreGodot.Error;dirty=true;if(R!=null)Rebuild();return false;
+        }
+        void Switch(string next){screen=next;dirty=true;SetCamera();}
+        void Enter(int room){
+            R.room=room;R.trade=null;R.x=0;R.z=-3.4f;R.crate=Rules.Generate(R.seed,room);
+            R.bonusUsed=false;R.supplyVisited=false;R.repaired=false;R.supply.Clear();R.offered.Clear();CombatRules.Begin(R,false);
+        }
+        void StartRun(){
+            if(R!=null)return;
+            if(Commit(()=>{profile.run=new Expedition{id=Guid.NewGuid().ToString("N"),seed=smoke?12345:System.Environment.TickCount,hull=profile.hull,weapon=profile.weapon,contract=Contracts[contract],hp=Rules.Hull(profile.hull).hp};Enter(1); })){Switch("world");Rebuild();}
+        }
+        void Resume(){Switch(R.phase=="reward"?"reward":R.phase=="dead"||R.phase=="complete"?"debrief":"world");Rebuild();}
+        void Next(){
+            if(R.phase!="exit"||Pending)return;
+            if(Commit(()=>{int next=Rules.NextRoom(R.room);if(next==0)R.phase="complete";else Enter(next);})){Switch(R.phase=="complete"?"debrief":"world");Rebuild();}
+        }
+        void Rebuild(){
+            foreach(var n in world.GetChildren())Remove(n);
+            enemies.Clear();bullets.Clear();crateItems.Clear();transfer=null;transferId="";relay=null;merchant=null;currentDeck="";
+            if(GodotObject.IsInstanceValid(showroom))showroom.Visible=false;
+            if(R==null)return;
+            world.Visible=true;currentDeck=Biomes[Math.Clamp((R.room-1)/4,0,4)];
+            deck=Model("deck_"+currentDeck,world,Vector3.Zero,1);
+            ship=Ship(world,R.hull,R.weapon);ship.Position=P(R.x,R.z);
+            crateBody=Model("crate_"+R.crate.family+"_body",world,CratePos(),.28f);lid=Model("crate_"+R.crate.family+"_lid",world,CratePos(),.28f);
+            lidPose=R.crate.opened?1:0;
+            if(Rules.Buyer(R.room)!=null)merchant=Model("hauler",world,TraderPos(),.25f);
+            SyncArt(0);
+        }
+        MeshInstance3D Primitive(Node3D parent,Vector3 position,Vector3 scale,Color color){
+            var n=new MeshInstance3D{Mesh=new BoxMesh{Size=scale},MaterialOverride=new StandardMaterial3D{AlbedoColor=color,ShadingMode=BaseMaterial3D.ShadingModeEnum.Unshaded},Position=position};parent.AddChild(n);return n;
+        }
+        void Line(Vector3 a,Vector3 b,Color color,float width=.035f,float seconds=.15f){
+            float len=a.DistanceTo(b);if(len<.001f)return;
+            var n=Primitive(world,(a+b)*.5f,new Vector3(width,width,len),color);n.LookAt(b,Vector3.Up);
+            var timer=GetTree().CreateTimer(seconds);timer.Timeout+=()=>Remove(n);
+        }
+        void Circle(float x,float z,float radius,Color color,float seconds=.3f){
+            for(int i=0;i<24;i++){float a=i*Mathf.Tau/24,b=(i+1)*Mathf.Tau/24;Line(P(x+Mathf.Cos(a)*radius,z+Mathf.Sin(a)*radius,.06f),P(x+Mathf.Cos(b)*radius,z+Mathf.Sin(b)*radius,.06f),color,.04f,seconds);}
+        }
+        void FX(float x,float z,float tx,float tz,string kind){
+            if(kind=="boss-disk"||kind=="boss-ring"){Circle(x,z,tx,new Color("#f0a66a"));if(kind=="boss-ring")Circle(x,z,tz,new Color("#f0a66a"));return;}
+            if(kind=="kill"||kind=="phase"||kind=="mine"||kind=="mortar"||kind=="heal"){Circle(x,z,kind=="phase"?1.3f:kind=="mine"?1.12f:kind=="mortar"?.82f:.32f,new Color("#e0c47c"));return;}
+            var color=kind=="enemy"||kind=="ram"||kind=="boss-lane"?new Color("#ee875d"):kind=="tesla"||kind=="spark"||kind=="reflect"?new Color("#73d0eb"):Accent;
+            Line(P(x,z,.35f),P(tx,tz,.35f),color,kind=="boss-lane"?.16f:.04f);
+            if(kind=="shot"||kind=="crit")Cue("pulse-shot");else if(kind=="rail")Cue("rail-shot");else if(kind=="tesla")Cue("tesla-arc");
+        }
+        void SyncArt(float dt){
+            if(R==null||!GodotObject.IsInstanceValid(ship))return;
+            ship.Position=P(R.x,R.z);ship.Rotation=new Vector3(0,Mathf.Atan2(R.facingX,R.facingZ),0);
+            foreach(var id in enemies.Keys.Where(id=>!R.enemies.Any(e=>e.id==id)).ToArray()){Remove(enemies[id]);enemies.Remove(id);}
+            foreach(var e in R.enemies){
+                if(!enemies.TryGetValue(e.id,out var n)){n=Model(e.kind=="boss"?"boss_"+Math.Clamp(e.bossIndex,0,11):"enemy_"+e.kind,world,P(e.x,e.z),e.kind=="boss"?.32f:CombatRules.Enemies[e.kind].radius/100f);enemies[e.id]=n;}
+                n.Position=P(e.x,e.z);n.Rotation=new Vector3(0,Mathf.Atan2(R.x-e.x,R.z-e.z),0);
+            }
+            foreach(var p in bullets.Keys.Where(p=>!R.projectiles.Contains(p)).ToArray()){Remove(bullets[p]);bullets.Remove(p);}
+            foreach(var p in R.projectiles){if(!bullets.TryGetValue(p,out var n)){n=Primitive(world,P(p.x,p.z,.28f),new Vector3(.10f,.10f,.22f),new Color("#f28a53"));bullets[p]=n;}n.Position=P(p.x,p.z,.28f);n.Rotation=new Vector3(0,Mathf.Atan2(p.vx,p.vz),0);}
+            crateBody.Visible=lid.Visible=true;
+            lidPose=Mathf.MoveToward(lidPose,R.crate.opened&&(screen!="opening"||opening>.15f)?1:0,dt*2.8f);
+            float travel=R.crate.family=="supply"?2.28f:R.crate.family=="industrial"?2.48f:R.crate.family=="sealed"?2.96f:3.12f;
+            lid.Position=CratePos()+P(0,-travel*.84f*.28f*lidPose);
+            foreach(var id in crateItems.Keys.Where(id=>!R.crate.hold.items.Any(p=>p.id==id)).ToArray()){Remove(crateItems[id]);crateItems.Remove(id);}
+            foreach(var p in R.crate.hold.items){
+                if(!crateItems.TryGetValue(p.id,out var n)){n=Model("item_"+p.kind,world,Vector3.Zero,.055f);crateItems[p.id]=n;}
+                n.Position=CratePos()+P((p.x+p.w*.5f-R.crate.hold.width*.5f)*.16f,(R.crate.hold.height*.5f-p.y-p.h*.5f)*.16f,.12f);
+                n.Visible=R.crate.opened&&lidPose>.66f&&R.crate.revealed.Contains(p.id);
+            }
+            if(GodotObject.IsInstanceValid(merchant))merchant.Visible=R.phase=="exit"&&R.trade==null||Pending;
+            if(Pending&&R.trade.Blocked){
+                if(!GodotObject.IsInstanceValid(relay))relay=Primitive(world,RelayPos(R.trade.relayDone)+Vector3.Up*.22f,new Vector3(.34f,.44f,.34f),Accent);
+                relay.Position=RelayPos(R.trade.relayDone)+Vector3.Up*.22f;relay.Visible=true;
+            }else if(GodotObject.IsInstanceValid(relay))relay.Visible=false;
+            if(Pending){
+                var t=R.trade;float progress=Mathf.Clamp(t.held/t.required,0,1)*t.lines.Count;
+                var item=t.lines[Math.Min(t.lines.Count-1,(int)progress)];
+                if(transferId!=item.id||!GodotObject.IsInstanceValid(transfer)){Remove(transfer);transfer=Model("item_"+item.kind,world,DockPos(),.10f);transferId=item.id;}
+                float p=progress-(int)progress;transfer.Position=DockPos().Lerp(TraderPos(),p)+Vector3.Up*(.18f+.3f*Mathf.Sin(p*Mathf.Pi));transfer.Visible=progress<t.lines.Count;
+            }else if(GodotObject.IsInstanceValid(transfer))transfer.Visible=false;
+        }
+        void SetCamera(){
+            if(cam==null)return;
+            bool hangar=screen=="hangar";view.Visible=screen=="world"||screen=="opening"||hangar;
+            view.Position=new Vector2(0,hangar?78:112);view.Size=new Vector2(480,hangar?410:545);
+            if(hangar){cam.Size=4.5f;cam.Position=new Vector3(3.6f,4.2f,-4.8f)+P(0,1.3f,.42f);cam.LookAt(P(0,1.3f,.42f),Vector3.Up);}
+            else{cam.Size=11.5f;cam.Position=new Vector3(0,16,0);cam.LookAt(Vector3.Zero,Vector3.Back);
+                if(screen=="opening"){float p=Mathf.SmoothStep(0,1,Mathf.Clamp(opening/.30f,0,1));var target=CratePos();cam.Position=cam.Position.Lerp(target+Vector3.Up*16,p);cam.Size=Mathf.Lerp(11.5f,3.5f,p);}
+            }
+        }
+        void OpenCrate(){
+            if(screen!="world"||R.phase!="exit"||Pending||!Near(CratePos(),1.18f))return;
+            bool first=!R.crate.opened;
+            if(first&&!Commit(()=>R.crate.opened=true))return;
+            selectedId=selectedHold=null;opening=0;revealClock=.18f;Cue("crate-open");Switch(first?"opening":"cargo");
+        }
+        void Reveal(bool all){
+            var unknown=R.crate.hold.items.Where(p=>!R.crate.revealed.Contains(p.id)).ToArray();if(unknown.Length==0)return;
+            if(Commit(()=>R.crate.revealed.AddRange((all?unknown:unknown.Take(1)).Select(p=>p.id)))){revealClock=.21f+unknown[0].rarity*.11f;Cue("loot-reveal");}
+        }
+        internal Hold HoldAt(string name)=>name=="crate"?R.crate.hold:R.cargo;
+        internal bool Known(string name,Item p)=>name!="crate"||R.crate.revealed.Contains(p.id);
+        internal bool IsSelected(string name,Item p)=>screen=="trade"?selection.Contains(p.id):selectedHold==name&&selectedId==p.id;
+        internal int Price(Item p)=>screen=="trade"?Rules.Offer(p,Rules.Buyer(R.room)):p.value;
+        internal void Select(string location,Item p){
+            if(!Known(location,p))return;
+            if(screen=="trade"){if(!selection.Add(p.id))selection.Remove(p.id);}else{selectedId=p.id;selectedHold=location;}dirty=true;
+        }
+        internal bool CanMove(string from,string id,string to,int x,int y,bool rotate){
+            if(Pending||(screen!="cargo"&&screen!="cargoOnly")||screen=="cargoOnly"&&(from!="cargo"||to!="cargo"))return false;
+            var p=HoldAt(from).items.Find(i=>i.id==id);if(p==null||!Known(from,p))return false;
+            var copy=p.Copy();if(rotate)(copy.w,copy.h)=(copy.h,copy.w);copy.x=x;copy.y=y;return HoldAt(to).Fits(copy);
+        }
+        internal void Move(string from,string id,string to,int x=-1,int y=-1,bool rotate=false){
+            if(Pending||(screen!="cargo"&&screen!="cargoOnly")||screen=="cargoOnly"&&(from!="cargo"||to!="cargo"))return;
+            var p=HoldAt(from).items.Find(i=>i.id==id);if(p==null||!Known(from,p))return;
+            bool ok=false;
+            if(Commit(()=>{ok=Hold.Transfer(HoldAt(from),HoldAt(to),id,x,y,rotate);if(ok&&to=="crate"&&!R.crate.revealed.Contains(id))R.crate.revealed.Add(id);})&&ok){selectedId=id;selectedHold=to;Cue("loot-place");}
+            else if(!ok){message="Нет свободного места.";dirty=true;}
+        }
+        void All(){Commit(()=>{foreach(var p in R.crate.hold.items.Where(p=>Known("crate",p)).OrderByDescending(p=>p.value/(float)(p.w*p.h)).ToArray())Hold.Transfer(R.crate.hold,R.cargo,p.id);});selectedId=selectedHold=null;}
+        void OpenTrade(){if(screen=="world"&&R.phase=="exit"&&!Pending&&R.trade==null&&Rules.Buyer(R.room)!=null&&Near(TraderPos(),1.5f)){selection.Clear();Switch("trade");}}
+        void StartTrade(){
+            var t=Rules.Quote(R,selection);if(t==null)return;
+            if(Commit(()=>{R.trade=t;R.enemies.Clear();R.projectiles.Clear();R.reserve.Clear();R.encounter="trade466";
+                if(t.relays>0){CombatRules.Spawn(R,"dart",0,3.6f);if(t.relays==2)CombatRules.Spawn(R,"ram",-2,3.3f);}
+            }))Switch("world");
+        }
+        void AdvanceTrade(float dt){
+            var t=R.trade;if(!Pending)return;
+            if(t.Blocked){if(Near(RelayPos(t.relayDone),.7f)){t.relayHeld=Math.Min(1.2f,t.relayHeld+dt);if(t.relayHeld>=1.2f){t.relayDone++;t.relayHeld=0;Save();}}return;}
+            if(Near(DockPos(),1.12f)&&t.held<t.required){
+                t.held=Math.Min(t.required,t.held+dt);
+                if(t.relays>0&&!t.wave&&t.held>=t.required*.4f){t.held=t.required*.4f;t.wave=true;CombatRules.Spawn(R,"dart",2.5f,3.5f);if(t.relays==2)CombatRules.Spawn(R,"ram",-2.5f,3.5f);Save();return;}
+            }
+            if(t.held>=t.required&&t.relayDone>=t.relays&&R.enemies.Count==0){
+                bool ok=false;if(Commit(()=>{ok=Rules.Settle(profile);if(ok){R.projectiles.Clear();R.mines.Clear();R.outpost=null;}})&&ok){Cue("sale-transfer");Switch("receipt");}else{message="Расчёт приостановлен.";Switch("settleError");}
+            }
+        }
+        void Abort(){if(Pending&&Commit(()=>{R.trade.done=R.trade.aborted=true;R.enemies.Clear();R.projectiles.Clear();R.mines.Clear();R.outpost=null;}))Switch("world");}
+        void Hangar(){
+            world.Visible=false;if(GodotObject.IsInstanceValid(showroom))Remove(showroom);
+            showroom=new Node3D();viewport.AddChild(showroom);Model("hangar",showroom,Vector3.Zero,1);
+            preview=Ship(showroom,Rules.Hulls[viewHull].id,Rules.Weapons[viewGun]);preview.Position=P(0,1.3f,.25f);preview.Scale=Vector3.One*2.7f;Switch("hangar");
+        }
+        public override void _Input(InputEvent e){
+            if(screen!="world")return;
+            if(e is InputEventScreenTouch t){if(t.Pressed&&touch<0&&t.Position.Y>112&&t.Position.Y<657){touch=t.Index;touchStart=touchNow=t.Position;}else if(!t.Pressed&&t.Index==touch)touch=-1;}
+            if(e is InputEventScreenDrag d&&d.Index==touch)touchNow=d.Position;
+        }
+        public override void _PhysicsProcess(double delta){
+            if(smoke||R==null||screen!="world")return;
+            float dt=Math.Min((float)delta,.05f);
+            Vector2 move=new((Input.IsPhysicalKeyPressed(Key.D)||Input.IsPhysicalKeyPressed(Key.Right)?1:0)-(Input.IsPhysicalKeyPressed(Key.A)||Input.IsPhysicalKeyPressed(Key.Left)?1:0),(Input.IsPhysicalKeyPressed(Key.W)||Input.IsPhysicalKeyPressed(Key.Up)?1:0)-(Input.IsPhysicalKeyPressed(Key.S)||Input.IsPhysicalKeyPressed(Key.Down)?1:0));
+            if(touch>=0)move=new Vector2(touchNow.X-touchStart.X,touchStart.Y-touchNow.Y)/55;
+            move=move.LimitLength();if(move.LengthSquared()>.01f){var facing=move.Normalized();R.facingX=facing.X;R.facingZ=facing.Y;}
+            R.dashClock=Math.Max(0,R.dashClock-dt);
+            bool dash=Input.IsPhysicalKeyPressed(Key.Space);if(dash&&!dashWas)Dash();dashWas=dash;
+            R.x=Math.Clamp(R.x+move.X*CombatRules.Speed(R)*dt,-3.35f,3.35f);R.z=Math.Clamp(R.z+move.Y*CombatRules.Speed(R)*dt,-4.85f,4.85f);
+            if(R.phase=="combat"||Pending){
+                CombatSimulation.Tick(R,dt,FX);
+                if(R.hp<=0){R.phase="dead";Save();Switch("debrief");}
+                else if(R.phase=="combat"&&R.enemies.Count==0&&R.reserve.Count==0){if(Commit(()=>CombatRules.Clear(R)))Switch("reward");}
+                else if(Pending)AdvanceTrade(dt);
+            }
+            bool interact=Input.IsPhysicalKeyPressed(Key.E);if(interact&&!eWas&&R.phase=="exit"&&!Pending){if(Rules.Buyer(R.room)!=null&&R.trade==null&&Near(TraderPos(),1.5f))OpenTrade();else OpenCrate();}eWas=interact;
+            bool esc=Input.IsPhysicalKeyPressed(Key.Escape);if(esc&&!escapeWas&&screen=="world")Switch("pause");escapeWas=esc;
+            SyncArt(dt);saveClock+=dt;if(saveClock>=3){saveClock=0;Save();}
+        }
+        void Dash(){if(screen=="world"&&(R.phase=="combat"||Pending))CombatSimulation.Dash(R,FX);}
+        public override void _Process(double delta){
+            if(screen=="opening"){opening+=(float)delta;SetCamera();SyncArt((float)delta);if(opening>=.72f)Switch("cargo");}
+            if(screen=="cargo"&&!GetViewport().GuiIsDragging()&&!smoke){revealClock-=(float)delta;if(revealClock<=0){revealClock=.25f;Reveal(false);}SyncArt((float)delta);}
+            if(screen=="hangar"&&GodotObject.IsInstanceValid(preview)){angle+=(float)delta*.25f;preview.Rotation=new Vector3(0,angle,0);}
+            if(dirty&&!GetViewport().GuiIsDragging()){dirty=false;BuildPage();}
+            if(screen=="world"&&status!=null)UpdateHUD();
+        }
+        Control Rect(Control parent,string name,float x,float y,float w,float h){var n=new Control{Name=name,Position=new Vector2(x,y),Size=new Vector2(w,h),MouseFilter=Control.MouseFilterEnum.Ignore};parent.AddChild(n);return n;}
+        void Fill(Control p,float x,float y,float w,float h,Color color){p.AddChild(new ColorRect{Position=new Vector2(x,y),Size=new Vector2(w,h),Color=color,MouseFilter=Control.MouseFilterEnum.Ignore});}
+        Label Text(Control p,string s,float x,float y,float w,float h,int size=18,Color? color=null){
+            var l=new Label{Text=s,Position=new Vector2(x,y),Size=new Vector2(w,h),MouseFilter=Control.MouseFilterEnum.Ignore,VerticalAlignment=VerticalAlignment.Center,AutowrapMode=TextServer.AutowrapMode.WordSmart};l.AddThemeFontSizeOverride("font_size",size);l.AddThemeColorOverride("font_color",color??Ink);p.AddChild(l);return l;
+        }
+        Button Btn(Control p,string s,float x,float y,float w,float h,Action action,bool primary=false,bool enabled=true){
+            var b=new Button{Text=s,Position=new Vector2(x,y),Size=new Vector2(w,h),Disabled=!enabled,FocusMode=Control.FocusModeEnum.None};
+            b.AddThemeFontSizeOverride("font_size",18);b.AddThemeColorOverride("font_color",primary?PanelColor:Ink);
+            foreach(var key in new[]{"normal","hover","pressed","disabled"}){var style=new StyleBoxFlat{BgColor=key=="disabled"?new Color("#3d4941"):primary?Accent:Card};style.SetCornerRadiusAll(5);b.AddThemeStyleboxOverride(key,style);}
+            b.Pressed+=()=>{action();dirty=true;};p.AddChild(b);return b;
+        }
+        void Header(string title,string sub,Action back=null){
+            Fill(page,0,0,480,854,PanelColor);if(back!=null)Btn(page,"‹",16,14,54,54,back);
+            float x=back==null?20:84;Text(page,title,x,12,460-x,38,25);Text(page,sub,x,50,460-x,23,14,Muted);Fill(page,18,83,444,1,Card);
+        }
+        void Grid(string location,float y,float cell,bool trade=false){
+            var hold=HoldAt(location);var n=new CargoGrid{Game=this,Location=location,Cell=cell,Trade=trade,Position=new Vector2((480-hold.width*cell)/2,y),Size=new Vector2(hold.width*cell,hold.height*cell)};page.AddChild(n);
+        }
+        void BuildPage(){
+            if(GodotObject.IsInstanceValid(page))Remove(page);
+            page=Rect(root,"Screen",0,0,480,854);status=hp=cargo=null;
+            switch(screen){
+                case "error":Header("Ошибка сохранения",message);break;
+                case "home":
+                    Header("OVERSTACK","ЭКСПЕДИЦИОННЫЙ КОМПЛЕКС");Text(page,profile.credits+" кр.",20,112,440,64,40,Gold);
+                    if(R==null){
+                        Text(page,"Контракт",20,210,440,32,22);
+                        for(int i=0;i<4;i++){int j=i;Btn(page,new[]{"Свободная","Курьер","Сборщик","Дальний рейд"}[i],20+(i%2)*224,250+(i/2)*62,216,54,()=>contract=j,i==contract);}
+                        Btn(page,"Начать экспедицию",20,630,440,62,StartRun,true);
+                    }else{Text(page,"Сохранённый сектор "+R.room,20,220,440,48);Btn(page,"Продолжить",20,630,440,62,Resume,true);}
+                    Btn(page,"Ангар",20,708,440,58,Hangar);break;
+                case "world":
+                    Fill(page,0,0,480,110,PanelColor);hp=Text(page,"",16,8,388,30,20);cargo=Text(page,"",16,72,388,26,15,Muted);
+                    health=new ProgressBar{Position=new Vector2(16,44),Size=new Vector2(384,17),ShowPercentage=false,MaxValue=1};page.AddChild(health);
+                    Btn(page,"Ⅱ",420,12,48,54,()=>{Save();Switch("pause");});
+                    status=Text(page,"",16,660,448,42,16);
+                    progress=new ProgressBar{Position=new Vector2(16,708),Size=new Vector2(448,16),ShowPercentage=false,MaxValue=1};page.AddChild(progress);
+                    if(R.phase=="exit"&&!Pending){
+                        Btn(page,"Контейнер",16,724,218,54,OpenCrate,true);
+                        if(Rules.Buyer(R.room)!=null&&R.trade==null)Btn(page,"Торговля",246,724,218,54,OpenTrade,true);
+                        Btn(page,"Следующий сектор",16,790,448,52,Next);
+                        if(!R.bonusUsed&&R.room!=16)Btn(page,"Доп. волна",16,612,218,44,()=>{if(Commit(()=>{R.bonusUsed=true;CombatRules.Begin(R,true);}))Rebuild();});
+                        if(R.room%4==2)Btn(page,"Снабжение",246,612,218,44,()=>{if(Commit(()=>CombatRules.PrepareSupply(R)))Switch("supply");});
+                    }else Btn(page,"Рывок",342,776,122,60,Dash,true);
+                    UpdateHUD();break;
+                case "opening":Text(page,"ВСКРЫТИЕ КОНТЕЙНЕРА",20,735,440,45,20);break;
+                case "cargo":case "cargoOnly":
+                    bool both=screen=="cargo";Header(both?"Контейнер":"Грузовой отсек","Груз "+R.cargo.Value+" кр.",()=>Switch(both?"world":"pause"));
+                    if(both){Text(page,"КОНТЕЙНЕР",20,96,270,28,15,Muted);Btn(page,"Раскрыть всё",314,92,150,40,()=>Reveal(true));Grid("crate",140,50);}
+                    Text(page,"ТРЮМ · "+R.cargo.Cells+"/30",20,both?350:100,440,28,15,Muted);Grid("cargo",both?386:140,54);
+                    var item=selectedHold==null?null:HoldAt(selectedHold).items.Find(p=>p.id==selectedId);
+                    Text(page,item==null?"Выбери или перетащи предмет":item.name+" · "+item.value+" кр.",20,both?660:435,440,40,19,Gold);
+                    Btn(page,"Повернуть",16,716,140,52,()=>{if(item!=null)Move(selectedHold,item.id,selectedHold,item.x,item.y,true);},false,item!=null);
+                    if(both){Btn(page,"Перенести",170,716,140,52,()=>{if(item!=null)Move(selectedHold,item.id,selectedHold=="crate"?"cargo":"crate");},false,item!=null);Btn(page,"Взять всё",324,716,140,52,All,true);}
+                    break;
+                case "reward":
+                    Header("Сектор зачищен","Выбери один артефакт");int i=0;
+                    foreach(var id in R.offered){var a=CombatRules.Artifact(id);int y=105+i++*150;Fill(page,16,y,448,140,Card);Text(page,a.name+" ×"+(R.Stacks(id)+1),28,y+8,420,34,25);Text(page,a.description,28,y+44,420,34,17,Muted);Btn(page,"Выбрать",28,y+85,424,45,()=>{if(Commit(()=>CombatRules.TakeReward(R,id)))Switch("world");},true);}
+                    Text(page,string.Join(" · ",R.artifacts.Select(a=>CombatRules.Artifact(a.id).name+" ×"+a.count)),20,580,440,220,16,Muted);break;
+                case "supply":
+                    Header("Снабжение",R.shards+" осколков",()=>Switch("world"));int k=0;
+                    foreach(var o in R.supply){var a=CombatRules.Artifact(o.id);int y=110+k++*145;Text(page,a.name,20,y,440,35,25);Text(page,a.description,20,y+35,440,32,17,Muted);Btn(page,o.bought?"Куплено":"Купить "+o.price,20,y+72,440,52,()=>Commit(()=>CombatRules.BuySupply(R,o.id)),true,!o.bought&&R.shards>=o.price);}
+                    Btn(page,"Ремонт +25% HP · "+CombatRules.Price(R,8),20,500,440,58,()=>Commit(()=>CombatRules.Repair(R)),false,!R.repaired&&R.shards>=CombatRules.Price(R,8));break;
+                case "trade":
+                    var b=Rules.Buyer(R.room);Header(b.name,b.relays==0?"Безопасная стыковка":"Перехват · реле "+b.relays,()=>Switch("world"));
+                    Btn(page,"Все",20,106,210,50,()=>{foreach(var p in R.cargo.items)selection.Add(p.id);});Btn(page,"Сброс",250,106,210,50,()=>selection.Clear());Grid("cargo",176,62,true);
+                    var q=Rules.Quote(R,selection);Text(page,"Выбрано "+selection.Count+" · Останется "+(R.cargo.Value-(q?.lines.Sum(l=>l.baseValue)??0))+" кр.",20,500,440,40,17,Muted);
+                    Text(page,"К получению "+((q?.amount??0)+(q?.bonus??0))+" кр.",20,560,440,60,30,Gold);
+                    Text(page,q==null?"Выбери груз":"Погрузка "+q.required.ToString("0.0")+" с · Премия "+q.bonus,20,625,440,50,18,Muted);
+                    Btn(page,"Начать передачу",20,716,440,58,StartTrade,true,q!=null);break;
+                case "receipt":
+                    Header("Груз принят","Сделка сохранена");Text(page,"+"+(R.trade.amount+R.trade.bonus)+" кр.",20,104,440,70,42,Gold);
+                    var scroll=new ScrollContainer{Position=new Vector2(20,190),Size=new Vector2(440,430)};page.AddChild(scroll);var list=new VBoxContainer{CustomMinimumSize=new Vector2(420,0)};scroll.AddChild(list);
+                    foreach(var l in R.trade.lines)list.AddChild(new Label{Text=l.name+" · "+l.value+" кр."});
+                    Text(page,"Осталось "+R.cargo.Value+" · Баланс "+profile.credits,20,640,440,45,20);Btn(page,"Продолжить",20,730,440,60,()=>Switch("world"),true);break;
+                case "pause":
+                    Header("Пауза","Сектор "+R.room);Btn(page,"Продолжить",20,130,440,60,()=>Switch("world"),true);
+                    if(Pending)Btn(page,"Отменить передачу",20,206,440,60,Abort);else Btn(page,"Грузовой отсек",20,206,440,60,()=>{selectedHold=selectedId=null;Switch("cargoOnly");});
+                    Btn(page,"Главное меню",20,730,440,60,()=>{Save();Switch("home");});break;
+                case "hangar":
+                    Fill(page,0,0,480,78,PanelColor);Btn(page,"‹",16,12,54,54,()=>Switch("home"));Text(page,"АНГАР · "+profile.credits+" кр.",84,12,380,54,25);
+                    Fill(page,0,488,480,366,PanelColor);var h=Rules.Hulls[viewHull];var weapon=Rules.Weapons[viewGun];int price=Rules.Prices[viewGun];bool owned=profile.owned.Contains(weapon);
+                    Btn(page,"‹",16,504,54,54,()=>{viewHull=(viewHull+4)%5;Hangar();});Btn(page,"›",410,504,54,54,()=>{viewHull=(viewHull+1)%5;Hangar();});
+                    Text(page,h.name+" · "+h.hp+" HP",84,504,310,54,24);
+                    for(int j=0;j<3;j++){int index=j;Btn(page,Rules.Weapons[j].ToUpperInvariant(),16+j*152,580,144,50,()=>{viewGun=index;Hangar();},j==viewGun);}
+                    Text(page,owned?"В собственности":"Цена "+price+" кр.",20,646,440,42,20,Gold);
+                    Btn(page,"Испытать",16,708,150,56,()=>{Cue(weapon=="tesla"?"tesla-arc":weapon=="rail"?"rail-shot":"pulse-shot");angle+=.15f;});
+                    Btn(page,owned?"Установить":"Купить",180,708,284,56,()=>Commit(()=>{if(!owned){profile.credits-=price;profile.owned.Add(weapon);}profile.hull=h.id;profile.weapon=weapon;}),true,owned||profile.credits>=price);break;
+                case "debrief":
+                    Header(R.phase=="dead"?"Экспедиция потеряна":"Экспедиция завершена","Сектор "+R.room);
+                    Text(page,"Продано "+R.sales.Sum(s=>s.amount+s.bonus)+" кр.",20,140,440,65,32,Gold);
+                    Text(page,"Несданный груз "+R.cargo.Value+" кр.",20,220,440,50,20);
+                    Btn(page,"В главное меню",20,720,440,60,()=>{if(Commit(()=>profile.run=null))Switch("home");},true);break;
+                case "settleError":Header("Расчёт приостановлен",message);Btn(page,"Повторить",20,720,440,60,()=>Switch("world"),true);break;
+            }
+            if(!string.IsNullOrEmpty(message))Text(page,message,20,790,440,50,14,new Color("#f28c6f"));
+        }
+        void UpdateHUD(){
+            if(R==null||hp==null)return;
+            hp.Text="Сектор "+R.room+" · "+Mathf.CeilToInt(R.hp)+"/"+CombatRules.MaxHp(R)+" HP";health.Value=R.hp/CombatRules.MaxHp(R);cargo.Text="Груз "+R.cargo.Value+" кр. · Осколки "+R.shards;
+            status.Text=Pending?R.trade.Blocked?"Реле "+(R.trade.relayDone+1)+"/"+R.trade.relays:"Погрузка "+Mathf.RoundToInt(R.trade.held/R.trade.required*100)+"%":R.phase=="exit"?"Контейнер "+(Near(CratePos(),1.18f)?"рядом":"на поле"):"Враги "+R.enemies.Count+" · резерв "+R.reserve.Count;
+            progress.Visible=Pending;if(Pending)progress.Value=R.trade.Blocked?R.trade.relayHeld/1.2f:R.trade.held/R.trade.required;
+        }
+        async void RunSmoke(){
+            try{
+                StartRun();if(R==null||R.enemies.Count!=3||!R.crate.hold.Valid())throw new Exception("native launch");
+                await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+                // Controlled clearance isolates the actual native interaction path.
+                R.enemies.Clear();R.reserve.Clear();CombatRules.Clear(R);Switch("reward");Commit(()=>CombatRules.TakeReward(R,R.offered[0]));Switch("world");
+                R.x=CratePos().X;R.z=CratePos().Z;OpenCrate();
+                await ToSignal(GetTree().CreateTimer(.9),SceneTreeTimer.SignalName.Timeout);
+                if(screen!="cargo")throw new Exception("opening transition");Reveal(true);var id=R.crate.hold.items[0].id;Move("crate",id,"cargo");
+                if(R.cargo.items.Count!=1||!R.cargo.Valid())throw new Exception("transfer");
+                await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+                await Capture("cargo");
+                Switch("world");Next();R.enemies.Clear();R.reserve.Clear();CombatRules.Clear(R);CombatRules.TakeReward(R,R.offered[0]);R.x=TraderPos().X;R.z=TraderPos().Z;OpenTrade();selection.Add(id);StartTrade();
+                R.x=DockPos().X;R.z=DockPos().Z;for(int i=0;i<180;i++)AdvanceTrade(.05f);
+                if(R.trade==null||!R.trade.done||profile.credits<=0||R.cargo.items.Count!=0)throw new Exception("partial settlement");
+                await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);await Capture("receipt");Hangar();
+                await ToSignal(GetTree().CreateTimer(.4),SceneTreeTimer.SignalName.Timeout);await Capture("hangar");
+                GD.Print("OVERSTACK_GODOT_SMOKE_OK");GetTree().Quit();
+            }catch(Exception e){GD.PushError(e.ToString());GetTree().Quit(1);}
+        }
+        async System.Threading.Tasks.Task Capture(string name){
+            if(DisplayServer.GetName()=="headless")return;
+            await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+            var dir=OS.GetEnvironment("OVERSTACK_CAPTURE_DIR");if(string.IsNullOrEmpty(dir))return;
+            System.IO.Directory.CreateDirectory(dir);
+            var error=GetViewport().GetTexture().GetImage().SavePng(System.IO.Path.Combine(dir,name+".png"));if(error!=Error.Ok)throw new Exception("Screenshot "+error);
+        }
+    }
+}
