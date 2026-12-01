@@ -1,0 +1,36 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using Godot;
+namespace Overstack {
+    public static class ProfileStoreGodot {
+        static readonly JsonSerializerOptions Options=new JsonSerializerOptions{IncludeFields=true,IgnoreReadOnlyProperties=true};
+        static string PathName=>ProjectSettings.GlobalizePath("user://overstack-godot-v1.json");
+        public static string Error="";
+        public static bool Valid(Profile p){
+            if(p==null||p.version!=1||p.credits<0||p.owned==null||p.receipts==null||!p.owned.Contains(p.weapon)||!p.owned.Contains("pulse"))return false;
+            if(p.receipts.Any(x=>x==null||string.IsNullOrEmpty(x.id)||x.amount<=0||x.bonus<0)||p.receipts.Select(x=>x.id).Distinct().Count()!=p.receipts.Count)return false;
+            var r=p.run;return r==null||(r.cargo!=null&&r.cargo.Valid()&&r.crate?.hold!=null&&r.crate.hold.Valid()&&r.crate.room==r.room&&r.crate.spot>=0&&r.crate.spot<5&&r.enemies!=null&&r.artifacts!=null&&r.projectiles!=null&&r.reserve!=null&&r.offered!=null&&r.sales!=null&&r.mines!=null&&r.supply!=null&&r.crate.revealed!=null&&!r.cargo.items.Any(p=>r.crate.hold.items.Any(q=>q.id==p.id)));
+        }
+        public static Profile Copy(Profile p)=>JsonSerializer.Deserialize<Profile>(JsonSerializer.Serialize(p,Options),Options);
+        public static Profile Load(){
+            Error="";
+            foreach(var path in new[]{PathName,PathName+".bak"}){
+                if(!File.Exists(path))continue;
+                try{var p=JsonSerializer.Deserialize<Profile>(File.ReadAllText(path),Options);if(Valid(p))return p;}catch(Exception e){Error=e.Message;}
+            }
+            if(File.Exists(PathName)||File.Exists(PathName+".bak")){Error="Сохранение не читается. Исходные файлы оставлены без изменений.";return null;}
+            return new Profile();
+        }
+        public static bool Write(Profile p){
+            try{
+                if(!Valid(p))throw new InvalidDataException("Invalid profile");
+                string path=PathName,tmp=path+".tmp";Directory.CreateDirectory(Path.GetDirectoryName(path));
+                using(var stream=new FileStream(tmp,FileMode.Create,FileAccess.Write,FileShare.None)){JsonSerializer.Serialize(stream,p,Options);stream.Flush(true);}
+                if(File.Exists(path))File.Replace(tmp,path,path+".bak");else File.Move(tmp,path);
+                Error="";return true;
+            }catch(Exception e){Error=e.Message;GD.PushWarning("Save: "+Error);return false;}
+        }
+    }
+}
