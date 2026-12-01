@@ -36,8 +36,12 @@ namespace Overstack {
             new ArtifactDef("needle","Игла","20% шанс дополнительного пробития"),
             new ArtifactDef("storm","Грозовой узел","8% шанс ударить до 5 целей",.20),
             new ArtifactDef("hunger","Голод","+25% урона; −12% максимального HP",.12),
+            new ArtifactDef("mine","Капкан","Рывок оставляет мину · взрыв 120% урона за стак",.65),
             new ArtifactDef("reflect","Отражатель","Перехват снаряда, базовый интервал 8 с",.20),
             new ArtifactDef("focus","Резонатор","Третий выстрел в цель: +60% урона",.65),
+            new ArtifactDef("damper","Амортизатор","Точное уклонение: заряд снижения урона",.65),
+            new ArtifactDef("outpost","Форпост","Рывок развёртывает турель на 5 с · 8 с перезарядка",.20),
+            new ArtifactDef("escort","Эскорт","Боевой дрон: 75% урона каждые 1,8 с",.20),
             new ArtifactDef("medic","Медик","3% максимального HP каждые 8 с",.20),
             new ArtifactDef("lance","Копьё","Пробивающий импульс каждые 4,5 с",.20),
             new ArtifactDef("rocket","Залп","Ракета каждые 5 с · урон по площади",.20),
@@ -54,7 +58,7 @@ namespace Overstack {
             {"splitter",new EnemyDef(48,8,45,15,4)},{"boss",new EnemyDef(315,22,32,24,12)}
         };
         static readonly string[] BossNames={"Смотритель","Линзовик","Титан","Коронованный","Призма","Гравитон","Архитектор","Вихрь","Левиафан","Паразит","Бастион-страж","Импульсный дозор"};
-        static readonly string[][] Pairs={new[]{"blast","surge"},new[]{"spark","frost"},new[]{"pulse","cooler"},new[]{"lens","needle"},new[]{"shell","patch"},new[]{"orbit","stride"},new[]{"reflect","shell"},new[]{"focus","spark"}};
+        static readonly string[][] Pairs={new[]{"blast","surge"},new[]{"spark","frost"},new[]{"pulse","cooler"},new[]{"lens","needle"},new[]{"shell","patch"},new[]{"orbit","stride"},new[]{"reflect","shell"},new[]{"focus","spark"},new[]{"mine","frost"},new[]{"damper","shell"},new[]{"outpost","spring"},new[]{"escort","orbit"}};
         public static int N(Expedition r,string id)=>r.Stacks(id);
         public static bool Pair(Expedition r,string a,string b)=>N(r,a)>0&&N(r,b)>0;
         public static float MaxHp(Expedition r)=>Math.Max(1,(float)Math.Floor((Rules.Hull(r.hull).hp+15*N(r,"core"))*Math.Max(.4f,1-.12f*N(r,"hunger"))+.5f));
@@ -88,7 +92,7 @@ namespace Overstack {
         }
         public static bool Grant(Expedition r,string id){
             if(Artifact(id)==null)return false;
-            float old=MaxHp(r);var stack=r.artifacts.Find(a=>a.id==id);if(stack==null)r.artifacts.Add(new ArtifactStack{id=id,count=1});else stack.count++;
+            float old=MaxHp(r);var stack=r.artifacts.Find(a=>a.id==id);if(stack==null){r.artifacts.Add(new ArtifactStack{id=id,count=1});if(id=="medic")r.medicClock=8;if(id=="lance")r.lanceClock=4.5f;if(id=="rocket")r.rocketClock=5;if(id=="escort")r.escortClock=.6f;}else stack.count++;
             float max=MaxHp(r);r.hp=Math.Min(max,Math.Max(1,r.hp+(id=="core"?max-old:0)));return true;
         }
         public static bool TakeReward(Expedition r,string id){
@@ -96,7 +100,7 @@ namespace Overstack {
             r.offered.Clear();r.bonusActive=false;r.phase="exit";return true;
         }
         public static void Clear(Expedition r){
-            r.shards+=r.bonusActive?6:4;r.projectiles.Clear();
+            r.shards+=r.bonusActive?6:4;r.projectiles.Clear();r.mines.Clear();r.outpost=null;
             if(r.room%4==0&&!r.bonusActive)r.hp=Math.Min(MaxHp(r),r.hp+MaxHp(r)*.12f);
             int count=(r.room==1||r.room%4==0)&&!r.bonusActive?3:2;
             if((r.room==6||r.room==14)&&!r.bonusActive)count=3;
@@ -145,7 +149,7 @@ namespace Overstack {
             r.enemies.Add(e);return e;
         }
         public static void Begin(Expedition r,bool bonus){
-            Initialize(r);r.bonusActive=bonus;r.roomTime=0;r.enemies.Clear();r.projectiles.Clear();r.invulnerability=.6f;r.focusId=0;r.focusHits=0;
+            Initialize(r);r.bonusActive=bonus;r.roomTime=0;r.enemies.Clear();r.projectiles.Clear();r.mines.Clear();r.outpost=null;r.counterClock=0;r.invulnerability=.6f;r.focusId=0;r.focusHits=0;
             var p=Plan(r.seed,r.room,bonus);r.encounter=p.id;r.reserve=p.reserve.ToList();r.reserveAt=p.at;r.phase="combat";
             for(int i=0;i<p.first.Length;i++){string kind=p.first[i];float x=(i%3-1)*2.1f,z=3.2f-(i/3)*1.65f;
                 if(kind=="boss"){x=0;z=2.68f;}
@@ -190,7 +194,9 @@ namespace Overstack {
         }
         public static void Hurt(Expedition r,float amount,Effect fx=null){
             if(r.invulnerability>0||r.hp<=0)return;
-            r.hp=Math.Max(0,r.hp-amount*100/(100+8*N(r,"shell")));r.invulnerability=.38f;
+            amount*=100f/(100+8*N(r,"shell"));
+            if(r.damperArmed&&N(r,"damper")>0){r.damperArmed=false;amount*=1-Math.Min(.70f,Math.Min(.60f,.35f+.10f*(N(r,"damper")-1))+(Pair(r,"damper","shell")?.10f:0));}
+            r.hp=Math.Max(0,r.hp-amount);r.invulnerability=.38f;
             if(r.hp>0&&r.hp<=MaxHp(r)*.4f&&N(r,"inverter")>0&&r.inverterClock<=0){
                 var targets=Targets(r,r.x,r.z,1.4f,5).ToArray();if(targets.Length>0){r.inverterClock=12;foreach(var e in targets){fx?.Invoke(r.x,r.z,e.x,e.z,"storm");Hit(r,e,Damage(r)*N(r,"inverter"),"inverter",fx,1,31);}}
             }
