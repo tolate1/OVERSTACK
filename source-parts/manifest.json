@@ -73,13 +73,13 @@
     ]
   },
   "trade470.html": {
-    "sha256": "3d79bd7fc1ee458a663642de93212d052ccc6938253630f903610a23221918cc",
+    "sha256": "a06879534fc24f4b2f45c0026c093f9a9c1ed0baf9d1d58d0b2dfbf599832c2e",
     "parts": [
       "source-parts/trade470.part"
     ]
   },
   "salvage471.html": {
-    "sha256": "31495d3887940c14fc333df86b86fd1d3c84642ec36e0b9ffa13a47126999cdc",
+    "sha256": "4368bba4d15ad46aab975a96f12633b69db7d2649a29149dc2ba198c49d9da87",
     "parts": [
       "source-parts/salvage471.part"
     ]

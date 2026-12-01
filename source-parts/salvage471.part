@@ -50,6 +50,16 @@ window.crateOpening483=z=>{
  return {sequence,ready};
 };
 const lootUrls473=Object.fromEntries(Object.keys(baked.bounds).map(k=>{try{const b=Uint8Array.from(atob(baked[k]),c=>c.charCodeAt(0));return [k,URL.createObjectURL(new Blob([b],{type:'image/png'}))]}catch{return [k,src(baked[k])]}}));
+// Reuse existing PNG URLs for world cargo; one lazily decoded image per kind.
+const worldSalvage495=new Map();
+window.worldSalvage495=kind=>{
+ if(!Object.prototype.hasOwnProperty.call(lootUrls473,kind))return null;
+ if(!worldSalvage495.has(kind)){
+  const image=new Image();image.src=lootUrls473[kind];
+  worldSalvage495.set(kind,{image,bounds:baked.bounds[kind]});
+ }
+ return worldSalvage495.get(kind)
+};
 window.lootArt471=(p,kind)=>{
  if(!baked[kind])return null;
  let portrait=kind==='rod',turn=(portrait&&p.w>p.h)||(kind==='drive'&&p.h>p.w);
