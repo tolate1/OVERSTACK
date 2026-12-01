@@ -59,20 +59,39 @@ namespace Overstack {
             e.attack-=dt;
             if(e.attack<=0&&dist<=range+.22f){e.aimX=r.x;e.aimZ=r.z;e.wind=e.kind=="boss"?.85f:e.kind=="mortar"?.78f:e.kind=="sniper"?.65f:e.kind=="ram"?.48f:.28f;}
         }
+        static float Closest(float x,float z,ProjectileState p,float window){
+            float vv=p.vx*p.vx+p.vz*p.vz,t=vv<=.0001f?0:Clamp(((x-p.x)*p.vx+(z-p.z)*p.vz)/vv,0,Math.Min(window,p.life));
+            return CombatRules.Distance(x,z,p.x+p.vx*t,p.z+p.vz*t);
+        }
+        static bool Precise(Expedition r,float ox,float oz){
+            if(r.invulnerability>0||CombatRules.Distance(ox,oz,r.x,r.z)<.7f)return false;
+            if(r.projectiles.Any(p=>p.life>0&&Closest(ox,oz,p,.2f)<.28f+p.radius&&Closest(r.x,r.z,p,.4f)>.38f+p.radius))return true;
+            return r.enemies.Any(e=>e.hp>0&&e.wind>0&&e.wind<=.30f&&e.kind=="mortar"&&CombatRules.Distance(ox,oz,e.aimX,e.aimZ)<.98f&&CombatRules.Distance(r.x,r.z,e.aimX,e.aimZ)>1.08f);
+        }
         public static void Dash(Expedition r,CombatRules.Effect fx){
             if(r.dashClock>0||r.hp<=0)return;
             float ox=r.x,oz=r.z;r.x=Clamp(r.x+r.facingX*1.76f,-3.35f,3.35f);r.z=Clamp(r.z+r.facingZ*1.76f,-4.85f,4.85f);
-            r.dashClock=CombatRules.DashCooldown(r);r.invulnerability=.40f;fx?.Invoke(ox,oz,r.x,r.z,"dash");
+            bool precise=Precise(r,ox,oz);
+            r.dashClock=CombatRules.DashCooldown(r)*(precise&&r.hull=="vector"?.6f:1);r.invulnerability=.40f;fx?.Invoke(ox,oz,r.x,r.z,"dash");
+            if(precise){r.counterClock=1.6f;r.shotClock=Math.Min(r.shotClock,.08f);if(N(r,"damper")>0)r.damperArmed=true;}
+            if(CombatRules.Distance(ox,oz,r.x,r.z)>=.4f){
+                if(N(r,"mine")>0){r.mines.Add(new MineState{x=ox,z=oz});if(r.mines.Count>3)r.mines.RemoveAt(0);}
+                if(N(r,"outpost")>0&&r.outpostClock<=0){r.outpost=new OutpostState{x=ox,z=oz};r.outpostClock=8;}
+            }
             if(CombatRules.Pair(r,"orbit","stride")&&Target(r,2)!=null)r.orbitClock=0;
-            if(N(r,"pulse")>0)foreach(var e in CombatRules.Targets(r,r.x,r.z,1.7f,30)){Beam(fx,r.x,r.z,e,"pulse");CombatRules.Hit(r,e,.8f*CombatRules.Damage(r)*N(r,"pulse"),"pulse",fx,1);}
+            bool boosted=precise&&CombatRules.Pair(r,"pulse","cooler");
+            if(N(r,"pulse")>0)foreach(var e in CombatRules.Targets(r,r.x,r.z,boosted?2.3f:1.7f,30)){Beam(fx,r.x,r.z,e,"pulse");CombatRules.Hit(r,e,.8f*CombatRules.Damage(r)*N(r,"pulse")*(boosted?1.5f:1),"pulse",fx,1);}
+        }
+        public static (float x,float z) EscortPosition(Expedition r){
+            double angle=r.elapsed*1.65+Math.PI;return (Clamp(r.x+(float)Math.Cos(angle)*.86f,-3.35f,3.35f),Clamp(r.z-(float)Math.Sin(angle)*.86f,-4.85f,4.85f));
         }
         public static void Tick(Expedition r,float dt,CombatRules.Effect fx){
             CombatRules.Initialize(r);
             r.elapsed+=dt;r.roomTime+=dt;r.invulnerability=Math.Max(0,r.invulnerability-dt);r.surge=Math.Max(0,r.surge-dt);r.shotClock-=dt;r.weaponClock-=dt;
-            r.orbitClock-=dt;r.medicClock-=dt;r.lanceClock-=dt;r.rocketClock-=dt;r.reflectClock-=dt;r.inverterClock-=dt;
+            r.orbitClock-=dt;r.medicClock-=dt;r.lanceClock-=dt;r.rocketClock-=dt;r.reflectClock-=dt;r.inverterClock-=dt;r.escortClock-=dt;r.outpostClock-=dt;r.counterClock=Math.Max(0,r.counterClock-dt);
             float damage=CombatRules.Damage(r);var target=Target(r,3.44f);
             if(target!=null&&r.shotClock<=0){
-                bool critical=CombatRules.RandomCombat(r)<Math.Min(1,.05+.07*N(r,"lens"));float amount=damage*(critical?2:1);
+                bool critical=CombatRules.RandomCombat(r)<Math.Min(1,.05+.07*N(r,"lens"));float amount=damage*(critical?2:1)*(r.counterClock>0?1.75f:1);r.counterClock=0;
                 if(N(r,"focus")>0){if(r.focusId!=target.id){r.focusId=target.id;r.focusHits=0;}if(++r.focusHits>=3){r.focusHits=0;amount*=1+.6f*N(r,"focus");if(CombatRules.Pair(r,"focus","spark")){var o=CombatRules.Targets(r,target.x,target.z,2.2f,1,target).FirstOrDefault();if(o!=null){Beam(fx,target.x,target.z,o,"spark");CombatRules.Hit(r,o,.45f*damage,"spark",fx,1);}}}}
                 Beam(fx,r.x,r.z,target,critical?"crit":"shot");CombatRules.Hit(r,target,amount,"shot",fx);
                 r.shotClock=1/CombatRules.Rate(r);
@@ -97,6 +116,21 @@ namespace Overstack {
             }
             var rocket=Target(r,3.44f);if(N(r,"rocket")>0&&rocket!=null&&r.rocketClock<=0){
                 fx?.Invoke(r.x,r.z,rocket.x,rocket.z,"rocket");foreach(var e in CombatRules.Targets(r,rocket.x,rocket.z,.98f,30))CombatRules.Hit(r,e,1.1f*damage*N(r,"rocket"),"rocket",fx,1);r.rocketClock=5;
+            }
+            foreach(var m in r.mines.ToArray()){
+                m.arm-=dt;m.life-=dt;if(m.life<=0){r.mines.Remove(m);continue;}
+                if(m.arm>0||!r.enemies.Any(e=>e.hp>0&&CombatRules.Distance(m.x,m.z,e.x,e.z)<=.54f))continue;
+                r.mines.Remove(m);fx?.Invoke(m.x,m.z,m.x,m.z,"mine");
+                foreach(var e in CombatRules.Targets(r,m.x,m.z,1.12f,12)){CombatRules.Hit(r,e,1.2f*damage*N(r,"mine"),"mine",fx,1);if(e.hp>0&&CombatRules.Pair(r,"mine","frost"))e.slow=Math.Max(e.slow,2);}
+            }
+            if(r.outpost!=null){
+                var u=r.outpost;u.life-=dt;u.shot-=dt;
+                if(u.life<=0)r.outpost=null;
+                else if(u.shot<=0){var e=CombatRules.Targets(r,u.x,u.z,2.8f,1).FirstOrDefault();if(e!=null){Beam(fx,u.x,u.z,e,"outpost");CombatRules.Hit(r,e,.6f*damage*N(r,"outpost"),"outpost",fx,1);u.shot=CombatRules.Pair(r,"outpost","spring")?.8f:1.1f;}}
+            }
+            if(N(r,"escort")>0&&r.escortClock<=0){
+                var p=EscortPosition(r);var e=CombatRules.Targets(r,p.x,p.z,2.4f,1).FirstOrDefault();
+                if(e!=null){Beam(fx,p.x,p.z,e,"escort");CombatRules.Hit(r,e,.75f*damage*N(r,"escort"),"escort",fx,1);r.escortClock=CombatRules.Pair(r,"escort","orbit")?1.2f:1.8f;}
             }
             foreach(var e in r.enemies.ToArray())EnemyTick(r,e,dt,fx);
             // Separate actors without frame-dependent overlap or clipping.
