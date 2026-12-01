@@ -50,11 +50,27 @@ namespace Overstack {
         public bool wave,done,aborted;
         public bool Blocked => wave&&relayDone<relays;
     }
-    [Serializable] public sealed class EnemyState { public string kind; public float x,z,hp,attack; }
+    [Serializable] public sealed class EnemyState {
+        public string kind; public int id,bossIndex,charges=3;
+        public float x,z,hp,maxHp,attack,slow,wind,aimX,aimZ;
+    }
+    [Serializable] public sealed class ProjectileState { public float x,z,vx,vz,damage,life,radius=.13f; }
+    [Serializable] public sealed class ArtifactStack { public string id; public int count; }
+    [Serializable] public sealed class SupplyOffer { public string id; public int price; public bool bought; }
     [Serializable] public sealed class Expedition {
         public string id,hull="scout",weapon="pulse",contract="free",phase="combat";
         public int seed,room=1,shards;
         public float hp=100,x=0,z=-3,shotClock,weaponClock,dashClock;
+        public float elapsed,roomTime,reserveAt,invulnerability,surge,orbitClock,medicClock,lanceClock,rocketClock,reflectClock,escortClock,inverterClock;
+        public float facingX,facingZ=1;
+        public uint combatRng,lootRng,spawnRng; public bool combatInitialized,bonusActive,bonusUsed,supplyVisited,repaired;
+        public int nextEnemyId=1,focusId,focusHits,kills;
+        public string encounter;
+        public List<string> reserve=new List<string>(), offered=new List<string>();
+        public List<ProjectileState> projectiles=new List<ProjectileState>();
+        public List<ArtifactStack> artifacts=new List<ArtifactStack>();
+        public List<SupplyOffer> supply=new List<SupplyOffer>();
+        public int Stacks(string id)=>artifacts.FirstOrDefault(a=>a.id==id)?.count??0;
         public Hold cargo=new Hold(); public Crate crate;
         public Trade trade; public bool contractPaid;
         public List<EnemyState> enemies=new List<EnemyState>();
