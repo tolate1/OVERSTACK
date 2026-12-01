@@ -3,3 +3,6 @@
 - OPEN visual evidence: R5 artifact 15496602219 exists; no independent comparison with assembled reference 5.08 yet. Container cannot resolve github.com and lacks local Godot/.NET; use CI and accessible artifact review.
 - OPEN R6 current native compile/render status pending. Check exact head run; fix before claiming completion.
 - OPEN browser regression results and full original parity. No final release until complete.
+
+- R6 compilation failed in runs 46666592788 and 46666577906 with CS0136 local y collision. R6.1 scopes switch case and repairs arena scale/HUD/capture fixtures. New CI pending.
+- R5 evidence downloaded and visually reviewed against original Firefox artifact 15497110900: incorrect arena aspect, blank lower HUD, overlapping player/crate capture and simplified cargo/trade. See qa/Godot-G1-R6-visual-audit-devlog.md. Formal visual acceptance still open.
