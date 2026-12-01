@@ -189,6 +189,56 @@
  .lootManifest477 .lootSlot475 svg{animation:none!important}
 }
 
+/* R1 identification: the actual salvage silhouette remains the focus.
+   Class marks are physical-style notches, not another glowing rarity card.
+   All unknown slots have exactly the same neutral styling. */
+.lootManifest477 .lootSlot475[data-state="hidden"]{--slot-rare:#95a19a!important}
+.lootManifest477 .lootSlot475 .lootTier477{display:flex;align-items:center;gap:4px}
+.lootManifest477 .lootSlot475[data-tier489="0"],.lootManifest477 .cargoReveal[data-tier489="0"]{--notches508:4px}
+.lootManifest477 .lootSlot475[data-tier489="1"],.lootManifest477 .cargoReveal[data-tier489="1"]{--notches508:10px}
+.lootManifest477 .lootSlot475[data-tier489="2"],.lootManifest477 .cargoReveal[data-tier489="2"]{--notches508:16px}
+.lootManifest477 .lootSlot475[data-tier489="3"],.lootManifest477 .cargoReveal[data-tier489="3"]{--notches508:22px}
+.lootManifest477 .lootSlot475[data-tier489] .lootTier477:after,.lootManifest477 .cargoReveal[data-tier489] .lootGrade508:after{
+ content:"";display:inline-block;flex:none;width:var(--notches508);height:5px;
+ background:repeating-linear-gradient(90deg,currentColor 0 4px,transparent 4px 6px);
+ opacity:.9;
+}
+.lootManifest477 .cargoReveal .lootGrade508{
+ display:flex;align-items:center;flex-wrap:wrap;gap:4px;color:var(--rare);
+ font:650 10px/1.25 system-ui;letter-spacing:.025em;margin-bottom:3px;
+}
+.lootManifest477 .cargoReveal[data-revealing474="true"] .lootGrade508{visibility:hidden}
+.lootManifest477 .lootScan508{
+ display:flex;align-items:center;gap:4px;min-height:4px;pointer-events:none;
+}
+.lootManifest477 .lootScan508 i{display:block;height:3px;flex:1;background:#56635a;border-radius:1px}
+.lootManifest477 .lootScan508 i[data-state="identified"]{background:#a9bb9d}
+.lootManifest477 .lootScan508 i[data-state="scanning"]{background:#e2d4a9;animation:scan508 .44s ease-in-out infinite alternate}
+@keyframes scan508{from{opacity:.55}to{opacity:1}}
+.lootManifest477 .lootTray475[data-identifying508="true"] .lootSlot475[data-scan508="true"]:after{
+ content:"";position:absolute;left:8%;right:8%;top:26%;height:1px;
+ background:#d6e5c7;box-shadow:0 0 4px #d6e5c755;pointer-events:none;
+ animation:scanLine508 .33s linear infinite;
+}
+@keyframes scanLine508{from{transform:translateY(-3px);opacity:0}25%{opacity:.8}75%{opacity:.8}to{transform:translateY(25px);opacity:0}}
+@media(min-height:780px) and (min-width:365px){
+ .lootManifest477 .lootSlot475 svg{height:56px;max-width:84px}
+ .cargo467.lootManifest477 .cargoReveal{grid-template-columns:78px minmax(0,1fr) 74px}
+ .cargo467.lootManifest477 .cargoReveal>svg{width:78px;height:80px}
+}
+@media(max-height:650px){.lootManifest477 .lootScan508{min-height:3px}.lootManifest477 .lootScan508 i{height:2px}.lootManifest477 .cargoReveal .lootGrade508{font-size:9px;gap:3px}}
+@media(prefers-reduced-motion:reduce){
+ .lootManifest477 .lootScan508 i,.lootManifest477 .lootTray475[data-identifying508="true"] .lootSlot475[data-scan508="true"]:after{animation:none!important}
+ .lootManifest477 .lootTray475[data-identifying508="true"] .lootSlot475[data-scan508="true"]:after{display:none}
+}
+
+/* Selected object detail is a fallback in the existing status row; a real
+   error or drag feedback suppresses it, so no additional panel is needed. */
+.cargo467.lootManifest477 #cargoStatus[data-selection509]:empty:not([data-feedback491])::after{
+ content:attr(data-selection509);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+ color:#cedbc9;font:600 10px/1.15 system-ui;pointer-events:none
+}
+.cargo467.lootManifest477 #cargoGrid .cargoItem:focus-visible{outline:2px solid #e6d3a6;outline-offset:-3px}
 /* 4.90 physical weight is presentation only: outer footprint stays rigid.
    No scale or spring is applied to pointer coordinates or packing bounds. */
 .lootDrag479{box-shadow:0 12px 19px #000b;border-color:#c5d0be;background:#26352bf0}
@@ -504,6 +554,7 @@ window.cargoPickup478=(panel,item,from,target)=>{
   window.cargoCue473?.('grab');
  }catch{finishTransfer478(t,true)}
 };
+const identified508=new WeakSet();
 const openCargo0=openCargo;openCargo=function(...args){
  const result=openCargo0.apply(this,args),z=args[1]===true?null:S?.loot474,panel=document.querySelector('.cargo467:not(.trade466)'),grid=panel?.querySelector('#cargoGrid');
  if(!z||z.room!==S.room||!z.contents||!panel||!grid)return result;
@@ -512,16 +563,44 @@ const openCargo0=openCargo;openCargo=function(...args){
  const label=document.createElement('div');label.className='lootTrayLabel475';
  const model=document.createElement('img');model.alt='Открытый грузовой контейнер';model.src=window.crateFrames474.at(-1).src;model.dataset.load482='unrevealed';
  const header=document.createElement('div');header.className='lootHeader477';
- const heading=document.createElement('strong'),counter=document.createElement('span'),occupancy=document.createElement('span');heading.textContent='Грузовой контейнер';counter.setAttribute('role','status');occupancy.className='lootOccupancy485';header.append(heading,counter,occupancy);
+ const heading=document.createElement('strong'),counter=document.createElement('span'),occupancy=document.createElement('span');
+ const scan=document.createElement('div');scan.className='lootScan508';scan.setAttribute('aria-hidden','true');
+ const marks=z.contents.map(()=>{const mark=document.createElement('i');scan.append(mark);return mark});
+ heading.textContent='Грузовой контейнер';counter.setAttribute('role','status');occupancy.className='lootOccupancy485';header.append(heading,counter,occupancy,scan);
  const skip=document.createElement('button');skip.type='button';skip.className='lootSkip476';skip.textContent='Пропустить';skip.setAttribute('aria-label','Пропустить раскрытие предметов');label.append(model,header,skip);tray.append(label);
  const slots=document.createElement('div');slots.className='lootSlots475';slots.style.setProperty('--loot-count',z.contents.length);tray.append(slots);panel.querySelector('#cargoPending').before(tray);
- const tiers=['I','II','III','IV'];
- const items=z.contents.map((p,i)=>{const box=document.createElement('div');box.className='lootSlot475';box.dataset.index=String(i);box.style.setProperty('--slot-rare',['#c1c5c5','#79b68c','#a78bd1','#d8b36b'][p.rarity]);box.innerHTML=cargoArt(p);const tier=document.createElement('span');tier.className='lootTier477';box.prepend(tier);const text=document.createElement('small'),meta=document.createElement('span');meta.className='lootMeta477';box.append(text,meta);slots.append(box);return {box,text,tier,meta,p}});
- let shown=z.cursor>0||reduced()?items.length:0,lastCard=null,initial=true;
+ const tiers=['I','II','III','IV'],grades=['Обычный','Необычный','Редкий','Легендарный'];
+ const palette=['#c1c5c5','#79b68c','#a78bd1','#d8b36b'];
+ const items=z.contents.map((p,i)=>{const box=document.createElement('div');box.className='lootSlot475';box.dataset.index=String(i);box.style.setProperty('--slot-rare','#95a19a');box.innerHTML=cargoArt(p);const tier=document.createElement('span');tier.className='lootTier477';box.prepend(tier);const text=document.createElement('small'),meta=document.createElement('span');meta.className='lootMeta477';box.append(text,meta);slots.append(box);return {box,text,tier,meta,p}});
+ // Reopening the same already identified manifest in this session is quiet.
+ // This is presentation-only state; no extra saved field or modified loot roll.
+ let shown=z.cursor>0||reduced()||identified508.has(z)?items.length:0,lastCard=null,initial=true;
+ identified508.add(z);
+ let timer=0,watch=null,disposed=false;
+ const mq=matchMedia('(prefers-reduced-motion: reduce)');
+ const live=()=>panel.isConnected&&S?.loot474===z;
+ function stop(){
+  if(disposed)return;disposed=true;clearTimeout(timer);timer=0;watch?.disconnect();
+  mq.removeEventListener('change',preference);
+  document.removeEventListener('visibilitychange',visibility);
+ }
+ function finish(){
+  if(!live()){stop();return}
+  clearTimeout(timer);timer=0;shown=items.length;
+  for(const {box} of items)delete box.dataset.fresh477;
+  sync(true);stop();
+ }
+ function preference(){if(mq.matches)finish()}
+ function visibility(){if(document.hidden)finish()}
  function sync(quiet=false){
   if(!panel.isConnected||S?.loot474!==z)return;
   const complete=z.cursor===items.length,ready=shown>=items.length;
-  skip.hidden=ready;heading.textContent=complete?'Контейнер разобран':'Грузовой контейнер';
+  skip.hidden=ready;heading.textContent=complete?'Контейнер разобран':ready?'Грузовой контейнер':'Опознание груза';
+  tray.dataset.identifying508=String(!ready);
+  for(let i=0;i<marks.length;i++){
+   marks[i].dataset.state=i<shown?'identified':i===shown?'scanning':'unknown';
+   if(!ready&&i===shown)items[i].box.dataset.scan508='true';else delete items[i].box.dataset.scan508
+  }
   // Geometry was already exposed by the world hinge. Keep the same physical
   // contents immediately; identification of individual slots remains staged.
   const load=window.crateLoad482?.(z),loadKey=load?.key||'unrevealed';
@@ -531,20 +610,25 @@ const openCargo0=openCargo;openCargo=function(...args){
   occupancy.textContent=left?'Внутри: '+left+' из '+items.length:'Внутри пусто';
   const rest=z.contents.slice(z.cursor).reduce((sum,p)=>sum+p.value,0);
   const count=z.cursor+' / '+items.length+' разобрано';
-  counter.textContent=ready&&!complete?count+' · '+rest+' кр. осталось':count;
+  counter.textContent=!ready?'Опознано '+shown+' / '+items.length:!complete?count+' · '+rest+' кр. осталось':count;
   for(let i=0;i<items.length;i++){
    const {box,text,tier,meta,p}=items[i],next=i<z.cursor?z.outcomes[i]:i<shown?i===z.cursor?'current':'waiting':'hidden';
    if(box.dataset.state===next)continue;
    if(box.dataset.state==='hidden'&&next!=='hidden'&&!initial&&!quiet&&!reduced())box.dataset.fresh477='true';
    else delete box.dataset.fresh477;
    box.dataset.state=next;
-   if(next==='hidden')delete box.dataset.tier489;else box.dataset.tier489=String(p.rarity);
+   if(next==='hidden'){
+    delete box.dataset.tier489;box.style.setProperty('--slot-rare','#95a19a')
+   }else{
+    box.dataset.tier489=String(p.rarity);box.style.setProperty('--slot-rare',palette[p.rarity])
+   }
    tier.textContent=next==='hidden'?'—':tiers[p.rarity];
    if(next==='hidden')text.textContent='Неизвестно';
    else if(p.name==='Энергостержень')text.replaceChildren(document.createTextNode('Энерго'),document.createElement('wbr'),document.createTextNode('стержень'));
    else text.textContent=p.name;
    meta.textContent=next==='hidden'?'—':next==='taken'?'В грузе':next==='left'?'Оставлен':p.w+'×'+p.h+' · '+p.value+' кр.';
-   box.setAttribute('aria-label',next==='hidden'?'Неизвестный предмет':p.name+', '+meta.textContent+', класс '+tiers[p.rarity]);
+   box.setAttribute('aria-label',next==='hidden'?'Неизвестный предмет':p.name+', '+meta.textContent+', '+grades[p.rarity]+', класс '+tiers[p.rarity]);
+   const art=box.querySelector(':scope > svg');if(art)art.setAttribute('aria-hidden','true');
   }
   const card=panel.querySelector('.cargoReveal');
   if(card){
@@ -552,11 +636,22 @@ const openCargo0=openCargo;openCargo=function(...args){
    if(changed){
     card.dataset.revealing474=hidden;delete card.dataset.fresh477;delete card.dataset.focus489;
     if(ready){
-     card.dataset.tier489=String(z.contents[z.cursor].rarity);
+     const rarity=z.contents[z.cursor].rarity;
+     card.dataset.tier489=String(rarity);
+     const info=card.querySelector(':scope > span');
+     if(info){
+      let grade=info.querySelector('.lootGrade508');
+      if(!grade){grade=document.createElement('span');grade.className='lootGrade508';info.prepend(grade)}
+      grade.textContent=grades[rarity]+' · '+tiers[rarity];
+      info.removeAttribute('aria-hidden')
+     }
      // Subsequent current-item selection: one light accent on the card, not
      // its replaceable SVG. Initial identification already animates the slots.
      if(card!==lastCard&&!initial&&!quiet&&!reduced())card.dataset.focus489='true';
-    }else delete card.dataset.tier489;
+    }else{
+     delete card.dataset.tier489;
+     const info=card.querySelector(':scope > span');if(info)info.setAttribute('aria-hidden','true');
+    }
    }
    for(const btn of card.querySelectorAll('button'))if(btn.disabled!==!ready)btn.disabled=!ready;
   }
@@ -568,17 +663,23 @@ const openCargo0=openCargo;openCargo=function(...args){
  const clearFocus=e=>{const card=e.target.closest('.cargoReveal');if(card)delete card.dataset.focus489};
  panel.addEventListener('pointerdown',clearFocus,true);panel.addEventListener('click',clearFocus,true);
  grid.addEventListener('cargo473change',()=>sync());
- skip.onclick=()=>{
-  if(!panel.isConnected||S?.loot474!==z)return;
-  shown=items.length;for(const {box} of items)delete box.dataset.fresh477;sync(true)
- };
+ skip.onclick=finish;
  sync();
  function stage(){
-  if(!panel.isConnected||S?.loot474!==z||shown>=items.length)return;
+  timer=0;
+  if(disposed||!live()){stop();return}
+  if(mq.matches||document.hidden){finish();return}
+  if(shown>=items.length){stop();return}
   const p=items[shown++].p;sync();window.cargoCue473?.('reveal',p.rarity);
-  if(shown<items.length)setTimeout(stage,p.rarity>=2?410:330)
+  if(shown<items.length)timer=setTimeout(stage,p.rarity>=2?410:330);
+  else stop()
  }
- if(shown<items.length)setTimeout(stage,280);
+ if(shown<items.length){
+  watch=new MutationObserver(()=>{if(!live())stop()});
+  watch.observe(document.querySelector('#panel')||panel.parentElement,{childList:true,subtree:true});
+  mq.addEventListener('change',preference);document.addEventListener('visibilitychange',visibility);
+  timer=setTimeout(stage,280)
+ }else stop();
  return result
 };
 // The original 4.94 ellipse call omitted its start angle. Keep the

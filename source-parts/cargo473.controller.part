@@ -68,7 +68,13 @@ function openCargo(back=renderPauseMenu,lab=false){let c=lab?window.cargoLab465?
 
  const connected=()=>!disposed&&grid.isConnected&&(lab?window.cargoLab465===c:S?.cargo465===c);
  function cue(kind,rarity=0){window.cargoCue473?.(kind,rarity)}
- function announce(){grid.dispatchEvent(new CustomEvent('cargo473change',{bubbles:true}))}
+ function announce(){
+  // One fixed status line; no additional inspector card or grid resize.
+  const item=c.items.find(p=>p.id===selected),label=item?item.name+' · '+item.w+'×'+item.h+' · '+item.value+' кр.':'';
+  if(label)status.dataset.selection509=label;else delete status.dataset.selection509;
+  for(const [id,b] of nodes)b.setAttribute('aria-pressed',String(id===selected));
+  grid.dispatchEvent(new CustomEvent('cargo473change',{bubbles:true}))
+ }
  function commit(items,pending,opened=c.opened,outcome=null){
   const z=!lab&&outcome?currentManifest475(c,room):null,previousCursor=z?.cursor,previousOutcomes=z?.outcomes;
   if(z)pending=z.contents[z.cursor+1]||null;
@@ -88,7 +94,7 @@ function openCargo(back=renderPauseMenu,lab=false){let c=lab?window.cargoLab465?
    if(!b){b=document.createElement('button');b.type='button';b.className='cargoItem';b.dataset.id=p.id;nodes.set(p.id,b);grid.append(b)}
    const key=JSON.stringify([p.name,p.art,p.kind467,p.w,p.h,p.rarity,p.value]);
    if(b.dataset.renderKey473!==key){b.dataset.renderKey473=key;b.innerHTML=cargoArt(p);const value=document.createElement('small');value.textContent=p.value;b.append(value)}
-   b.setAttribute('aria-label',p.name);b.classList.toggle('chosen',selected===p.id);b.classList.remove('held');b.style.removeProperty('left');b.style.removeProperty('top');
+   b.setAttribute('aria-label',p.name+', '+p.w+' на '+p.h+', '+p.value+' кредитов');b.classList.toggle('chosen',selected===p.id);b.classList.remove('held');b.style.removeProperty('left');b.style.removeProperty('top');
    for(const [k,v] of Object.entries({x:p.x,y:p.y,w:p.w,h:p.h,rare:colors[p.rarity]}))b.style.setProperty('--'+k,v);
   }
   if(animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches)for(const [id,b] of nodes){const prev=old.get(id);if(!prev)continue;const now=b.getBoundingClientRect();if(Math.abs(prev.left-now.left)+Math.abs(prev.top-now.top)>.5)b.animate([{transform:'translate('+(prev.left-now.left)+'px,'+(prev.top-now.top)+'px)'},{transform:'translate(0,0)'}],{duration:220,easing:'cubic-bezier(.2,.8,.2,1)'})}

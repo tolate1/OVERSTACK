@@ -1411,6 +1411,64 @@ def crate_scene_485(page, ctx, size):
     shot(page,'crate-scene-settled-485')
     assert page.evaluate("S.loot474.cursor===0&&S.cargo465.items.length===0&&validSave(read(STORE))")
 
+def loot_identification_508(page, ctx, size):
+    # Test the actual encounter and sealed contents, not a mock rarity card.
+    page.emulate_media(reduced_motion='no-preference')
+    page.evaluate("__test.reset(47533);__test.clear();__test.debugOff();take(S.offered[0])")
+    p=page.locator('.worldLoot474')
+    if not page.evaluate('__test.worldLoot474().near'):
+        p.click()
+        page.wait_for_function('__test.worldLoot474().near&&!__test.worldLoot474().flight')
+    # Opening and skip-opening in the same browser task avoids a timing
+    # assumption about the world hinge, but identification remains live.
+    hidden=page.evaluate("""()=>{const b=document.querySelector('.worldLoot474');b.click();b.click();
+      const slots=[...document.querySelectorAll('.lootSlot475')];
+      const tray=document.querySelector('.lootTray475');
+      return {count:slots.length,neutral:slots.every(e=>e.dataset.state==='hidden'&&!e.dataset.tier489&&e.style.getPropertyValue('--slot-rare')==='#95a19a'&&e.getAttribute('aria-label')==='Неизвестный предмет'),
+      marks:[...tray.querySelectorAll('.lootScan508 i')].map(e=>e.dataset.state),
+      locked:document.querySelector('#cargoAccept').disabled,
+      state:JSON.stringify(S.loot474.contents),cursor:S.loot474.cursor,
+      credits:meta466().credits,rng:JSON.stringify([spawnState,combatState,lootState])}
+    }""")
+    assert hidden['count']==3 and hidden['neutral'] and hidden['locked'] and hidden['marks']==['scanning','unknown','unknown'],hidden
+    assert hidden['cursor']==0
+    # Enabling reduced motion mid-identification must complete immediately
+    # without additional reveal timers or changing the saved contents.
+    page.emulate_media(reduced_motion='reduce')
+    page.wait_for_function("document.querySelector('.lootTray475')?.dataset.identifying508==='false'")
+    assert page.locator('#cargoAccept').is_enabled()
+    assert page.locator('.lootSkip476').is_hidden()
+    assert page.locator('.lootSlot475 .lootTier477').all_text_contents()==['I','II','IV']
+    assert page.locator('.lootScan508 i[data-state=identified]').count()==3
+    assert page.locator('.cargoReveal .lootGrade508').inner_text()=='Обычный · I'
+    assert page.evaluate("JSON.stringify(S.loot474.contents)")==hidden['state']
+    assert page.evaluate("JSON.stringify([spawnState,combatState,lootState])")==hidden['rng']
+    assert page.evaluate('meta466().credits')==hidden['credits']
+    assert page.evaluate("S.loot474.cursor===0&&validSave(read(STORE))")
+    # Quiet reopening, no reroll and no second identification sequence.
+    page.emulate_media(reduced_motion='no-preference')
+    page.evaluate('openCargo()')
+    assert page.locator('.lootTray475').get_attribute('data-identifying508')=='false'
+    assert page.locator('.lootSlot475[data-fresh477]').count()==0
+    assert page.locator('#cargoAccept').is_enabled()
+    page.click('#cargoReject')
+    assert page.locator('.cargoReveal .lootGrade508').inner_text()=='Необычный · II'
+    page.click('#cargoReject')
+    assert page.locator('.cargoReveal .lootGrade508').inner_text()=='Легендарный · IV'
+    assert page.locator('.lootSlot475[data-tier489="3"] .lootTier477').evaluate("e=>getComputedStyle(e,':after').width")=='22px'
+    for selector in ('#cargoAccept','#cargoReject','#lootRotate480'):
+        control=page.locator(selector)
+        control.scroll_into_view_if_needed()
+        assert control.evaluate("""e=>{const r=e.getBoundingClientRect(),at=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return r.height>=44&&r.left>=0&&r.right<=innerWidth+1&&!!at&&(at===e||e.contains(at))}"""),selector
+    assert page.evaluate("""()=>[...document.querySelectorAll('.lootSlot475 small,.lootMeta477,.lootSlot475,.cargoReveal > span')].every(e=>e.scrollWidth<=e.clientWidth+1)""")
+    shot(page,f'loot-legendary-class-508-{size[0]}')
+    assert page.evaluate("JSON.stringify(S.loot474.contents)")==hidden['state']
+    assert page.evaluate('S.loot474.cursor===2&&S.cargo465.items.length===0&&validSave(read(STORE))')
+    page.click('#cargoAccept')
+    assert page.evaluate('S.loot474.cursor===3&&S.cargo465.items.length===1&&validSave(read(STORE))')
+    shot(page,f'loot-legendary-stowed-508-{size[0]}')
+
+
 def rarity_reveal_489(page, ctx, size):
     # Four rarity signatures via actual deterministic encounters. CSS lighting
     # never changes item geometry, timing of storage commits, or control locks.
@@ -1727,7 +1785,12 @@ def trade_preview_507(page, ctx, size):
     assert page.evaluate("JSON.stringify({cargo:S.cargo465,sale:S.sale466,credits:meta466().credits,rng:[spawnState,combatState,lootState]})")==before
     shot(page,f'trade-settled-507-{size[0]}')
     # Resizing the still must repaint once rather than restart the timeline.
-    page.set_viewport_size({'width':size[0]+16,'height':size[1]})
+    # A capped desktop card may keep the same CSS size after a 16px
+    # viewport change. Deliberately cross the cap and assert actual dimensions.
+    old_rect=scene.evaluate("e=>[e.clientWidth,e.clientHeight]")
+    resized_width=390 if size[0]>=1000 else size[0]+16
+    page.set_viewport_size({'width':resized_width,'height':size[1]})
+    page.wait_for_function("(old)=>{const e=document.querySelector('.tradeArt466');return e.clientWidth!==old[0]||e.clientHeight!==old[1]}",arg=old_rect)
     page.wait_for_function(f"Number(document.querySelector('.tradeArt466').dataset.previewFrames507)>{count}")
     assert scene.get_attribute('data-preview-mode507')=='settled'
     page.emulate_media(reduced_motion='reduce')
@@ -1736,6 +1799,78 @@ def trade_preview_507(page, ctx, size):
     assert page.locator('#tradeGo').is_enabled()
     assert page.evaluate("!S.sale466&&meta466().credits===0")
 
+
+def mounted_arsenal_509(page, ctx, size):
+    page.evaluate("__test.reset(509);debugMeta466={credits:10000,owned:[],receipts:{},equipped:'pulse'};garage466()")
+    bench=page.locator('.weaponBench467')
+    mount=bench.locator('.weaponMount509')
+    weapon=bench.locator('.weaponRender470')
+    phase=bench.locator('.weaponBenchPhase509')
+    page.wait_for_function("Array.from(document.querySelectorAll('.weaponRender470,.weaponMount509')).every(i=>i.complete&&i.naturalWidth===384)")
+    assert mount.count()==1 and weapon.count()==1
+    assert phase.inner_text()=='СТЕНД · ГОТОВ'
+    mount_src=mount.get_attribute('src')
+    initial=page.evaluate("JSON.stringify(meta466())")
+    assert bench.locator('button').bounding_box()['height']>=44
+    assert mount.evaluate("e=>{const b=e.getBoundingClientRect(),a=e.parentElement.querySelector('.weaponRender470').getBoundingClientRect();return b.width>0&&Math.abs(a.width-b.width)<1&&Math.abs(a.height-b.height)<1&&Math.abs(a.x-b.x)<1&&Math.abs(a.y-b.y)<1}")
+    shot(page,f'mounted-pulse-509-{size[0]}')
+    bench.locator('button').click()
+    page.wait_for_function("document.querySelector('.weaponBench467').dataset.demo509!=='ready'")
+    # Cancel an active demo via the same actual equip control used by players.
+    page.click('[data-weapon466="rail"]')
+    assert bench.get_attribute('data-kind')=='rail'
+    assert bench.get_attribute('data-demo509')=='ready'
+    assert mount.get_attribute('src')==mount_src
+    assert page.evaluate("meta466().credits===7500&&meta466().equipped==='rail'")
+    page.wait_for_function("document.querySelector('.weaponBench467 .weaponRender470').complete")
+    rail=weapon.get_attribute('src')
+    shot(page,f'mounted-rail-509-{size[0]}')
+    bench.locator('button').click()
+    page.wait_for_function("document.querySelector('.weaponBench467').dataset.demo509==='ready'",timeout=3500)
+    assert weapon.evaluate("e=>e.getAnimations().length===0")
+    assert bench.locator('canvas').evaluate("e=>{const d=e.getContext('2d').getImageData(0,0,e.width,e.height).data;return !d.some((v,i)=>i%4===3&&v>0)}")
+    page.click('[data-weapon466="tesla"]')
+    assert bench.get_attribute('data-kind')=='tesla'
+    assert weapon.get_attribute('src')!=rail and mount.get_attribute('src')==mount_src
+    assert page.evaluate("meta466().equipped==='tesla'")
+    page.wait_for_function("document.querySelector('.weaponBench467 .weaponRender470').complete")
+    shot(page,f'mounted-tesla-509-{size[0]}')
+    before=page.evaluate("JSON.stringify(meta466())")
+    page.emulate_media(reduced_motion='reduce')
+    bench.locator('button').click()
+    assert bench.get_attribute('data-demo509')=='ready'
+    assert weapon.evaluate("e=>e.getAnimations().length===0")
+    assert page.evaluate("JSON.stringify(meta466())")==before
+    page.click('[data-weapon466="rail"]')
+    assert page.evaluate("meta466().equipped==='rail'&&meta466().credits===JSON.parse("+json.dumps(before)+").credits")
+
+def cargo_selection_509(page, ctx, size):
+    page.emulate_media(reduced_motion='reduce')
+    page.evaluate("__test.reset(47533);__test.clear();__test.debugOff();take(S.offered[0])")
+    p=page.locator('.worldLoot474')
+    if not page.evaluate('__test.worldLoot474().near'):
+        p.click()
+        page.wait_for_function('__test.worldLoot474().near&&!__test.worldLoot474().flight')
+    p.click()
+    page.locator('#cargoAccept').wait_for()
+    page.click('#cargoAccept')
+    item=page.locator('#cargoGrid .cargoItem').first
+    grid=page.locator('#cargoGrid')
+    item.scroll_into_view_if_needed()
+    before=grid.bounding_box()
+    saved=page.evaluate("JSON.stringify(read(STORE).state.cargo465)")
+    item.click()
+    assert item.get_attribute('aria-pressed')=='true'
+    assert 'кредитов' in item.get_attribute('aria-label')
+    assert page.locator('#cargoStatus').get_attribute('data-selection509')
+    after=grid.bounding_box()
+    assert abs(before['width']-after['width'])<=1 and abs(before['height']-after['height'])<=1,(before,after)
+    assert page.evaluate("JSON.stringify(read(STORE).state.cargo465)")==saved
+    shot(page,f'cargo-selection-509-{size[0]}')
+    page.click('#cargoDrop')
+    assert page.locator('#cargoGrid .cargoItem').count()==0
+    assert page.locator('#cargoStatus').get_attribute('data-selection509') is None
+    assert page.evaluate("S.cargo465.items.length===0&&validSave(read(STORE))")
 
 def settlement_presentation_496(page, ctx, size):
     page.emulate_media(reduced_motion='no-preference')
@@ -1790,7 +1925,7 @@ def check(browser, fn, size):
     options = {'viewport':{'width':size[0],'height':size[1]},'device_scale_factor':1}
     if fn.__name__ in ('trade_touch_tap','world_loot_touch_476'):
         options['has_touch']=True
-    recording = size == (390,844) and fn.__name__ in ('home','cargo','trade','garage','pickup_rearrange','pickup_fragmentation','trade_vfx_capture','natural_combat_capture','evacuation_471','world_loot_474','loot_motion_475','manifest_transfer_478','direct_pickup_479','rotate_pending_480','loaded_hinge_483','rarity_reveal_489','cargo_weight_490','cargo_return_492','physical_full_cargo_493','world_trader_494','trade_cargo_projection_495','settlement_presentation_496')
+    recording = size == (390,844) and fn.__name__ in ('home','cargo','trade','garage','pickup_rearrange','pickup_fragmentation','trade_vfx_capture','natural_combat_capture','evacuation_471','world_loot_474','loot_motion_475','manifest_transfer_478','direct_pickup_479','rotate_pending_480','loaded_hinge_483','rarity_reveal_489','loot_identification_508','mounted_arsenal_509','cargo_selection_509','cargo_weight_490','cargo_return_492','physical_full_cargo_493','world_trader_494','trade_cargo_projection_495','settlement_presentation_496')
     if recording:
         options.update(record_video_dir=str(folder/'motion'),record_video_size={'width':390,'height':844})
     context = browser.new_context(**options)
@@ -1838,9 +1973,9 @@ for size in [(320,568),(390,844),(430,932),(1100,820)]:
     suite.extend((fn,size) for fn in (home,combat,home_hulls))
 for size in [(320,568),(390,844),(430,932)]:
     suite.extend((fn,size) for fn in (cargo,cargo_rarity,trade,garage,pickup_overflow_retry,cargo_stability_473,cargo_repeat_473,world_loot_474,world_loot_press_476,manifest_layout_477,valuable_discard_481))
-suite.extend((trade_preview_507,size) for size in [(320,568),(390,844),(430,932),(1100,820)])
+suite.extend((fn,size) for size in [(320,568),(390,844),(430,932),(1100,820)] for fn in (trade_preview_507,loot_identification_508,mounted_arsenal_509,cargo_selection_509))
 suite.extend((fn,(390,844)) for fn in (lab_cargo,reduced_cargo,packing_stress,cargo_cancel,cargo_audio,trade_gestures,trade_touch_tap,catalog_identity,pickup_fragmentation,sale_navigation,pickup_rearrange,pickup_budget,sale_persistence,trade_scaling,trade_vfx_capture,natural_combat_capture,audio_live,performance_probe,trade_transfer_restore,lab_meta,evacuation_471,weapon_vfx_472,expedition_policy_472,trade_write_failure_473,multi_loot_475,loot_motion_475,world_loot_touch_476,loot_skip_476,manifest_transfer_478,direct_pickup_479,rotate_pending_480,physical_crate_contents_482,loaded_hinge_483,crate_scene_485,rarity_reveal_489,cargo_weight_490,cargo_return_492,physical_full_cargo_493,world_trader_494,trade_cargo_projection_495,settlement_presentation_496))
-priority={'trade_preview_507':-1,'world_trader_494':0,'trade_cargo_projection_495':1,'settlement_presentation_496':2,'manifest_layout_477':3,'world_loot_474':4,'trade':5}
+priority={'trade_preview_507':-3,'loot_identification_508':-2,'mounted_arsenal_509':-1,'cargo_selection_509':-1,'world_trader_494':0,'trade_cargo_projection_495':1,'settlement_presentation_496':2,'manifest_layout_477':3,'world_loot_474':4,'trade':5}
 suite.sort(key=lambda pair:priority.get(pair[0].__name__,6))
 known={f'{fn.__name__}-{size[0]}' for fn,size in suite}
 assert len(known)==len(suite), 'Duplicate QA case identity'
