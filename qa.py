@@ -2095,6 +2095,87 @@ def extraction_receipt_504(page, ctx, size):
     assert page.evaluate('!cash466()') and page.evaluate('meta466().credits')==credits+amount
 
 
+
+def paid_checkpoint_recovery_504(page, ctx, size):
+    # This is an actual storage-fault recovery at the settlement boundary.
+    # Combat completion remains controlled, not human play evidence.
+    page.emulate_media(reduced_motion='reduce')
+    page.evaluate("""()=>{
+      __test.reset(50401);__test.debugOff();S.phase='exit';
+      S.cargo465={items:[
+        {id:'recover-504-a',x:0,y:0,w:1,h:1,art:'chip',kind467:'microchip',name:'Микросхема',rarity:0,value:45},
+        {id:'recover-504-b',x:1,y:0,w:1,h:1,art:'servo',kind467:'bearing',name:'Подшипник',rarity:1,value:80}
+      ],pending:null,opened:[]};save();trade466()
+    }""")
+    assert page.locator('.tradeManifest504').inner_text()=='2 шт. · 2 / 30 ячеек'
+    credits=page.evaluate('meta466().credits')
+    page.click('#tradeGo')
+    page.wait_for_function('S.sale466?.active')
+    sale_id=page.evaluate('S.sale466.id')
+    # First fail the prepared checkpoint: no wallet write is allowed.
+    page.evaluate("""()=>{
+      const z=S.sale466.transfer470;z.held=z.required;z.complete=true;S.enemies=[];
+      const original=Storage.prototype.setItem;
+      try{
+        Storage.prototype.setItem=function(k,v){
+          if(k===STORE&&JSON.parse(v).state.sale466?.prepared504)throw new DOMException('QA prepared checkpoint','QuotaExceededError');
+          return original.call(this,k,v)
+        };
+        clear()
+      }finally{Storage.prototype.setItem=original}
+    }""")
+    assert page.locator('#retrySale473').is_visible()
+    assert page.evaluate('meta466().credits')==credits
+    assert page.evaluate("S.sale466.active&&S.cargo465.items.length===2&&!S.sale466.prepared504")
+    # Next allow preparation and wallet credit, but fail only final run commit.
+    page.evaluate("""()=>{
+      const original=Storage.prototype.setItem;
+      try{
+        Storage.prototype.setItem=function(k,v){
+          if(k===STORE&&JSON.parse(v).state.sale466?.done===true)throw new DOMException('QA final checkpoint','QuotaExceededError');
+          return original.call(this,k,v)
+        };
+        document.querySelector('#retrySale473').click()
+      }finally{Storage.prototype.setItem=original}
+    }""")
+    assert page.locator('#retrySale473').is_visible()
+    assert page.locator('#saleContinue').count()==0
+    assert page.evaluate("S.sale466.active&&!S.sale466.done&&S.cargo465.items.length===2")
+    checkpoint=page.evaluate("""()=>({sale:read(STORE).state.sale466,
+      cargo:read(STORE).state.cargo465.items.map(p=>p.id),meta:meta466()})""")
+    assert checkpoint['sale']['prepared504']==sale_id and checkpoint['sale']['id']==sale_id
+    assert checkpoint['cargo']==['recover-504-a','recover-504-b']
+    assert [p['id'] for p in checkpoint['sale']['manifest471']]==checkpoint['cargo']
+    assert checkpoint['meta']['credits']==credits+125 and checkpoint['meta']['receipts'][sale_id]==125
+    (folder/f'paid-checkpoint-504-{size[0]}.json').write_text(json.dumps(checkpoint,indent=2,ensure_ascii=False),encoding='utf-8')
+    # Use the real Continue control, not a direct restore() test shortcut.
+    page.reload(wait_until='load')
+    page.wait_for_function('window.__test')
+    page.locator('#continue').click()
+    page.locator('#saleContinue').wait_for()
+    assert page.evaluate("S.sale466.done&&!S.sale466.active&&S.cargo465.items.length===0&&!cash466()")
+    assert page.evaluate("read(STORE).state.sale466.done&&read(STORE).state.sale466.manifest471.length===2")
+    assert page.evaluate('meta466().credits')==credits+125
+    assert page.locator('.saleAmount').inner_text()=='+125'
+    shot(page,f'paid-checkpoint-recovered-504-{size[0]}')
+    page.reload(wait_until='load')
+    page.wait_for_function('window.__test')
+    page.locator('#continue').click()
+    assert page.evaluate('meta466().credits')==credits+125
+    assert page.evaluate("S.sale466.done&&!cash466()")
+    # Verify new funding display against the actual wallet and price table.
+    page.evaluate('garage466()')
+    locked=page.locator('[data-weapon466="tesla"]')
+    if credits+125<12000:
+        assert locked.get_attribute('data-status')=='locked'
+        assert locked.is_disabled()
+        assert locked.get_attribute('aria-label')=='Тесла, цена 12000 кредитов, не хватает '+str(12000-credits-125)
+        assert locked.locator('.weaponState467').inner_text().strip()==f'{credits+125} / 12000'
+        percent=float(locked.evaluate("e=>e.style.getPropertyValue('--fund504')").rstrip('%'))
+        assert abs(percent-(credits+125)/12000*100)<0.001
+        shot(page,f'weapon-funding-504-{size[0]}')
+
+
 def lab_meta(page, ctx, size):
     page.goto(url+'/Component_Lab_4.67.html',wait_until='load',timeout=45000)
     frame=page.frame_locator('#frame')
@@ -2110,7 +2191,7 @@ def check(browser, fn, size):
     options = {'viewport':{'width':size[0],'height':size[1]},'device_scale_factor':1}
     if fn.__name__ in ('trade_touch_tap','world_loot_touch_476'):
         options['has_touch']=True
-    recording = size == (390,844) and fn.__name__ in ('home','cargo','trade','garage','pickup_rearrange','pickup_fragmentation','trade_vfx_capture','natural_combat_capture','evacuation_471','world_loot_474','loot_motion_475','manifest_transfer_478','direct_pickup_479','rotate_pending_480','loaded_hinge_483','rarity_reveal_489','loot_identification_508','mounted_arsenal_509','cargo_selection_509','weapon_complete_504','extraction_receipt_504','cargo_weight_490','cargo_return_492','physical_full_cargo_493','world_trader_494','trade_cargo_projection_495','settlement_presentation_496')
+    recording = size == (390,844) and fn.__name__ in ('home','cargo','trade','garage','pickup_rearrange','pickup_fragmentation','trade_vfx_capture','natural_combat_capture','evacuation_471','world_loot_474','loot_motion_475','manifest_transfer_478','direct_pickup_479','rotate_pending_480','loaded_hinge_483','rarity_reveal_489','loot_identification_508','mounted_arsenal_509','cargo_selection_509','weapon_complete_504','extraction_receipt_504','paid_checkpoint_recovery_504','cargo_weight_490','cargo_return_492','physical_full_cargo_493','world_trader_494','trade_cargo_projection_495','settlement_presentation_496')
     if recording:
         options.update(record_video_dir=str(folder/'motion'),record_video_size={'width':390,'height':844})
     context = browser.new_context(**options)
@@ -2160,8 +2241,8 @@ for size in [(320,568),(390,844),(430,932)]:
     suite.extend((fn,size) for fn in (cargo,cargo_rarity,trade,garage,pickup_overflow_retry,cargo_stability_473,cargo_repeat_473,world_loot_474,world_loot_press_476,manifest_layout_477,valuable_discard_481))
 suite.extend((fn,size) for size in [(320,568),(390,844),(430,932),(1100,820)] for fn in (trade_preview_507,loot_identification_508,mounted_arsenal_509,cargo_selection_509))
 suite.extend((fn,(390,844)) for fn in (lab_cargo,reduced_cargo,packing_stress,cargo_cancel,cargo_audio,trade_gestures,trade_touch_tap,catalog_identity,pickup_fragmentation,sale_navigation,pickup_rearrange,pickup_budget,sale_persistence,trade_scaling,trade_vfx_capture,natural_combat_capture,audio_live,performance_probe,trade_transfer_restore,lab_meta,evacuation_471,weapon_vfx_472,expedition_policy_472,trade_write_failure_473,multi_loot_475,loot_motion_475,world_loot_touch_476,loot_skip_476,manifest_transfer_478,direct_pickup_479,rotate_pending_480,physical_crate_contents_482,loaded_hinge_483,crate_scene_485,rarity_reveal_489,cargo_weight_490,cargo_return_492,physical_full_cargo_493,world_trader_494,trade_cargo_projection_495,settlement_presentation_496))
-# Add 12 independent viewport cases; preserve all existing 102 cases.
-suite.extend((fn,size) for size in [(320,568),(390,844),(430,932),(1100,820)] for fn in (weapon_complete_504,weapon_stale_frame_504,extraction_receipt_504))
+# Add 16 independent viewport cases; preserve all existing 102 cases.
+suite.extend((fn,size) for size in [(320,568),(390,844),(430,932),(1100,820)] for fn in (weapon_complete_504,weapon_stale_frame_504,extraction_receipt_504,paid_checkpoint_recovery_504))
 priority={'trade_preview_507':-3,'loot_identification_508':-2,'mounted_arsenal_509':-1,'cargo_selection_509':-1,'world_trader_494':0,'trade_cargo_projection_495':1,'settlement_presentation_496':2,'manifest_layout_477':3,'world_loot_474':4,'trade':5}
 suite.sort(key=lambda pair:priority.get(pair[0].__name__,6))
 known={f'{fn.__name__}-{size[0]}' for fn,size in suite}
