@@ -20,6 +20,7 @@ namespace Overstack {
         readonly Dictionary<EnemyState,Transform> enemyViews=new Dictionary<EnemyState,Transform>();
         readonly Dictionary<ProjectileState,Transform> projectileViews=new Dictionary<ProjectileState,Transform>();
         readonly Dictionary<EnemyState,LineRenderer> warningViews=new Dictionary<EnemyState,LineRenderer>();
+        readonly Dictionary<EnemyState,Transform> bossWarnings=new Dictionary<EnemyState,Transform>();
         Material fxMaterial,bulletMaterial;
         readonly Dictionary<MineState,Transform> mineViews=new Dictionary<MineState,Transform>();
         Transform turretView,escortView;
@@ -123,6 +124,7 @@ namespace Overstack {
             foreach(var v in enemyViews.Values)if(v)Destroy(v.gameObject);enemyViews.Clear();
             foreach(var v in projectileViews.Values)if(v)Destroy(v.gameObject);projectileViews.Clear();
             foreach(var v in warningViews.Values)if(v)Destroy(v.gameObject);warningViews.Clear();
+            foreach(var v in bossWarnings.Values)if(v)Destroy(v.gameObject);bossWarnings.Clear();
             foreach(var v in mineViews.Values)if(v)Destroy(v.gameObject);mineViews.Clear();
             if(turretView)Destroy(turretView.gameObject);if(escortView)Destroy(escortView.gameObject);turretView=null;escortView=null;
             if(ship)Destroy(ship.gameObject);if(crateBody)Destroy(crateBody.gameObject);if(crateLid)Destroy(crateLid.gameObject);if(merchant)Destroy(merchant.gameObject);if(dock)Destroy(dock.gameObject);
@@ -167,6 +169,33 @@ namespace Overstack {
             var obj=new GameObject(name);obj.transform.SetParent(parent,false);var line=obj.AddComponent<LineRenderer>();
             line.useWorldSpace=true;line.sharedMaterial=fxMaterial;line.startColor=line.endColor=color;line.startWidth=line.endWidth=width;return line;
         }
+        void CircleLine(Transform parent,string name,float x,float z,float radius,Color color,float width){
+            var line=Line(name,parent,color,width);line.positionCount=49;
+            for(int i=0;i<49;i++){float a=i*Mathf.PI*2/48;line.SetPosition(i,Pos(x+Mathf.Cos(a)*radius,z+Mathf.Sin(a)*radius,.045f));}
+        }
+        void DrawZone(Transform parent,AttackZone zone,Color color,float width){
+            if(zone.kind=="lane"){
+                var line=Line("Danger lane",parent,color,width);var direction=Pos(Mathf.Cos(zone.angle),Mathf.Sin(zone.angle));var side=Pos(-Mathf.Sin(zone.angle),Mathf.Cos(zone.angle))*zone.half;
+                var start=Pos(zone.x,zone.z,.045f);var end=start+direction*zone.length;
+                line.positionCount=5;line.SetPositions(new[]{start+side,end+side,end-side,start-side,start+side});
+            }else{
+                CircleLine(parent,"Danger boundary",zone.x,zone.z,zone.outer,color,width);
+                if(zone.kind=="annulus")CircleLine(parent,"Safe inner boundary",zone.x,zone.z,zone.inner,color,width);
+            }
+        }
+        void SyncBossWarnings(){
+            foreach(var e in bossWarnings.Keys.Where(e=>!R.enemies.Contains(e)||e.wind<=0||e.hp<=0).ToArray()){if(bossWarnings[e])Destroy(bossWarnings[e].gameObject);bossWarnings.Remove(e);}
+            foreach(var e in R.enemies.Where(e=>e.kind=="boss"&&e.wind>0&&e.hp>0)){
+                if(!bossWarnings.TryGetValue(e,out var t)||!t){
+                    t=Group("Boss tactical warning",world,Vector3.zero);bossWarnings[e]=t;
+                    foreach(var z in BossTactics.Zones(R,e))DrawZone(t,z,new Color(1,.54f,.25f,.82f),.036f);
+                }
+                float q=1-Mathf.Clamp01(e.wind/Mathf.Max(.001f,e.windTotal));
+                foreach(var line in t.GetComponentsInChildren<LineRenderer>()){
+                    line.startColor=line.endColor=new Color(1,.46f+.2f*q,.22f,.55f+.4f*q);line.startWidth=line.endWidth=.027f+.025f*q;
+                }
+            }
+        }
         void SyncCombatArt(){
             foreach(var p in projectileViews.Keys.Where(p=>!R.projectiles.Contains(p)).ToArray()){if(projectileViews[p])Destroy(projectileViews[p].gameObject);projectileViews.Remove(p);}
             foreach(var p in R.projectiles){
@@ -174,7 +203,8 @@ namespace Overstack {
                 t.position=Pos(p.x,p.z,.28f);var dir=Pos(p.vx,p.vz);if(dir.sqrMagnitude>.001f)t.rotation=Quaternion.LookRotation(dir);
             }
             foreach(var e in warningViews.Keys.Where(e=>!R.enemies.Contains(e)||e.wind<=0).ToArray()){if(warningViews[e])Destroy(warningViews[e].gameObject);warningViews.Remove(e);}
-            foreach(var e in R.enemies.Where(e=>e.wind>0&&e.hp>0)){
+            SyncBossWarnings();
+            foreach(var e in R.enemies.Where(e=>e.kind!="boss"&&e.wind>0&&e.hp>0)){
                 if(!warningViews.TryGetValue(e,out var line)||!line){line=Line("Attack telegraph",world,new Color(1,.48f,.23f,.78f),.035f);warningViews[e]=line;}
                 if(e.kind=="mortar"||e.kind=="boss"&&e.bossIndex%4==2){
                     float radius=e.kind=="boss"?1.12f:.82f;line.positionCount=33;
@@ -273,7 +303,17 @@ namespace Overstack {
         }
         void CombatFx(float x,float z,float tx,float tz,string kind){
             Color color=kind=="enemy"||kind=="ram"||kind=="mortar"?new Color(.95f,.42f,.28f):kind=="spark"||kind=="tesla"||kind=="reflect"?new Color(.52f,.8f,.94f):kind=="storm"||kind=="bounce"?new Color(.74f,.60f,.96f):new Color(.82f,.91f,.64f);
-            if(kind=="kill"||kind=="mortar"||kind=="heal"||kind=="mine"){
+            if(kind=="boss-disk"||kind=="boss-ring"){
+                var t=Group("Boss impact",world,Vector3.zero);
+                CircleLine(t,"Shockwave",x,z,tx,new Color(1,.58f,.26f),.095f);
+                if(kind=="boss-ring")CircleLine(t,"Inner shockwave",x,z,tz,new Color(1,.64f,.35f),.065f);
+                Destroy(t.gameObject,.38f);
+            }else if(kind=="boss-lane"){
+                var line=Line("Boss lane discharge",world,new Color(1,.68f,.38f),.22f);
+                line.positionCount=2;line.SetPositions(new[]{Pos(x,z,.12f),Pos(tx,tz,.12f)});Destroy(line.gameObject,.28f);
+            }else if(kind=="phase"){
+                var t=Group("Boss phase transition",world,Vector3.zero);CircleLine(t,"Phase ring",x,z,1.3f,new Color(1,.66f,.29f),.10f);Destroy(t.gameObject,.55f);
+            }else if(kind=="kill"||kind=="mortar"||kind=="heal"||kind=="mine"){
                 var line=Line(kind,transform,color,.045f);line.positionCount=25;
                 float radius=kind=="mortar" ? .82f:kind=="mine"?1.12f:kind=="heal" ? .35f:.23f;
                 for(int i=0;i<25;i++){float a=i*Mathf.PI*2/24;line.SetPosition(i,Pos(x+Mathf.Cos(a)*radius,z+Mathf.Sin(a)*radius,.25f));}Destroy(line.gameObject,.28f);
