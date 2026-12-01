@@ -102,7 +102,7 @@ function enter(run,s){
  if(!mode(run))return;
  if(run.sale466?.done&&!run.sale466.active){
   const sale=run.sale466;
-  if(!run.salvage507.tradeHistory.some(p=>p.id===sale.id))run.salvage507.tradeHistory.push({id:sale.id,room:run.salvage507.crate?.room||Math.max(1,run.room-1),amount:sale.amount});
+  if(!sale.aborted508&&!run.salvage507.tradeHistory.some(p=>p.id===sale.id))run.salvage507.tradeHistory.push({id:sale.id,room:run.salvage507.crate?.room||Math.max(1,run.room-1),amount:sale.amount});
   delete run.sale466
  }
  run.salvage507.crate=type(run.room)==='shop'?null:generate(s,run.room,type(run.room)==='boss');
@@ -111,7 +111,7 @@ function enter(run,s){
 // The actual battle route skips shops 3/7/11/15, so the guaranteed
 // encounter is the preceding cleared fight, not an inaccessible shop.
 function trader(run){
- if(!mode(run)||run.phase!=='exit'||run.sale466||!run.cargo465?.items?.length||![2,6,10,14].includes(run.room%16||16))return null;
+ if(!mode(run)||run.phase!=='exit'||run.sale466||![2,6,10,14].includes(run.room%16||16))return null;
  const z=state(run);
  return {x:z?.x<W*.5?W*.75:W*.25,y:H*.30,room:run.room}
 }
@@ -265,7 +265,7 @@ function paint(g,run){
  const t=trader(run),ship=window.merchantArt470?.top;
  if(t&&ship?.complete&&ship.naturalWidth){
   const w=85,h=w*ship.naturalHeight/ship.naturalWidth;
-  g.save();try{g.fillStyle='#05090880';g.beginPath();g.ellipse(t.x+4,t.y+8,w*.43,h*.40,0,0,TAU);g.fill();g.drawImage(ship,t.x-w/2,t.y-h/2,w,h)}finally{g.restore()}
+  g.save();try{g.fillStyle='#05090880';g.beginPath();g.ellipse(t.x+4,t.y+8,w*.43,h*.40,0,0,TAU);g.fill();g.drawImage(ship,t.x-w/2,t.y-h/2,w,h);const buyer=window.trade508?.buyer(run.room);if(buyer){g.fillStyle=buyer.mark;g.fillRect(t.x-12,t.y+18,24,3)}}finally{g.restore()}
  }
 }
 const draw0=draw;draw=function(...a){const result=draw0.apply(this,a);updateButtons();return result};
