@@ -1,0 +1,25 @@
+/* 5.08: compact negotiation and receipt, same material language as cargo. */
+#modal[data-screen="cargo465"] #panel>.trade508{box-sizing:border-box;display:flex;flex-direction:column;gap:10px;width:min(96vw,430px);max-width:430px;max-height:calc(100dvh - 12px);min-height:0;overflow:auto;overscroll-behavior:contain;margin:auto;padding:13px;border:1px solid #536359;border-radius:10px;background:#18211e;color:#e3e9de;text-align:left;font:13px/1.35 system-ui}
+.trade508 *{box-sizing:border-box}
+.trade508 header{display:flex;align-items:center;gap:9px;min-height:44px;flex:none;margin:0}
+.trade508 header h1{font-size:20px;line-height:1.15;margin:2px 0;color:#e5e9dd}
+.trade508 header small{font-size:10px;color:#a6b8aa;letter-spacing:.07em}
+.trade508 #back508{min-width:44px;height:44px;padding:0;border:1px solid #65766a;border-radius:5px;background:#26342d;color:#e4ebdf;font-size:25px}
+.buyer508{display:grid;grid-template-columns:104px 1fr;align-items:center;gap:10px;min-height:90px;padding:5px 9px;background:linear-gradient(140deg,#2c3c33,#192620);border-bottom:1px solid #64756a}
+.buyer508 img{width:104px;height:92px;object-fit:contain;filter:drop-shadow(0 6px 5px #0008)}
+.buyer508 b{font-size:15px}.buyer508 p{font-size:12px;line-height:1.35;margin:5px 0;color:#c5d0c3}
+.tradeTools508{display:flex;align-items:center;gap:6px;flex:none}.tradeTools508 b{margin-right:auto}.tradeTools508 button{padding:5px 9px;min-height:36px;border:1px solid #61776a;border-radius:4px;background:#29392e;color:#e1e9da;font:600 11px system-ui}
+.grid508{position:relative;align-self:center;flex:none;width:min(100%,288px);aspect-ratio:6/5;outline:1px solid #66776c;background-color:#111b17;background-image:linear-gradient(to right,#52645b 1px,transparent 1px),linear-gradient(to bottom,#52645b 1px,transparent 1px);background-size:calc(100% / 6) calc(100% / 5)}
+.offerItem508{box-sizing:border-box;position:absolute;left:calc(var(--x)*100%/6);top:calc(var(--y)*100%/5);width:calc(var(--w)*100%/6);height:calc(var(--h)*100%/5);min-height:0;min-width:0;margin:0;padding:0;border:1px solid #87978b;border-radius:1px;background:#26382d;display:grid;place-items:center;overflow:hidden}
+.offerItem508>svg{width:93%;height:93%;pointer-events:none}.offerItem508 strong{position:absolute;bottom:2px;right:2px;font:700 10px system-ui;color:#e6dcb5;background:#16231bba;padding:1px 3px}
+.offerItem508[aria-pressed=true]{border:2px solid #d5e6ae;background:#445b38}.offerItem508[aria-pressed=true]:after{content:"✓";position:absolute;top:2px;left:3px;color:#deefc9;background:#344a30;border-radius:3px;padding:0 3px;font-size:11px}
+.selected508{color:#c1cebf;font-size:11px;flex:none}
+.summary508{display:grid;gap:5px;background:#202e26;border-left:2px solid #879e85;padding:9px 10px;flex:none;font-variant-numeric:tabular-nums}
+.summary508>div,.receiptRow508{display:flex;align-items:center;justify-content:space-between;gap:8px}.summary508 span{color:#c2cdbd}.summary508 small{font-size:11px;color:#aebfb0;line-height:1.4}.summary508 .total508{padding-top:7px;border-top:1px solid #51675a}.total508 strong{font-size:19px;color:#e2c98c}
+#tradeStatus508{color:#e0bb9c;min-height:0}.trade508 .primary{min-height:44px;flex:none;margin:0;padding:8px 10px;border:1px solid #bfceb0;border-radius:5px;background:#bfceb0;color:#243426;font:700 14px system-ui}.trade508 .primary:disabled{opacity:.42}
+.receipt508 .receiptHero508{display:grid;grid-template-columns:112px 1fr;gap:10px;align-items:center;min-height:116px;background:linear-gradient(135deg,#324338,#1a2821);border-bottom:1px solid #748373}
+.receiptHero508 img{width:112px;height:110px;object-fit:contain;filter:drop-shadow(0 7px 4px #0009)}.receiptHero508 div{display:grid;gap:4px}.receiptHero508 small{font-size:10px;color:#b9cbb5}.receiptHero508 strong{font:800 36px/1 system-ui;color:#e4c990;animation:receipt508-in .28s ease-out both}
+.receiptItems508{overflow:auto;max-height:190px;display:grid;gap:2px}.receiptRow508{padding:6px 7px;border-bottom:1px solid #3c5044;font-size:12px}.receiptRow508 b{white-space:nowrap;color:#e4d7b6}
+@keyframes receipt508-in{from{transform:translateY(7px);opacity:0}to{transform:none;opacity:1}}
+@media(max-height:700px){#modal[data-screen="cargo465"] #panel>.trade508{padding:9px;gap:6px}.buyer508{grid-template-columns:76px 1fr;min-height:65px}.buyer508 img{width:76px;height:65px}.grid508{width:min(100%,222px)}.summary508{gap:3px;padding:6px 8px}.trade508 header h1{font-size:17px}}
+@media(prefers-reduced-motion:reduce){.receiptHero508 strong{animation:none}}
