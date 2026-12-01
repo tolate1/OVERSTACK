@@ -280,7 +280,7 @@ namespace Overstack {
                     Header("OVERSTACK","ЭКСПЕДИЦИОННЫЙ КОМПЛЕКС");Text(page,profile.credits+" кр.",20,112,440,64,40,Gold);
                     if(R==null){
                         Text(page,"Контракт",20,210,440,32,22);
-                        for(int i=0;i<4;i++){int j=i;Btn(page,new[]{"Свободная","Курьер","Сборщик","Дальний рейд"}[i],20+(i%2)*224,250+(i/2)*62,216,54,()=>contract=j,i==contract);}
+                        for(int n=0;n<4;n++){int j=n;Btn(page,new[]{"Свободная","Курьер","Сборщик","Дальний рейд"}[n],20+(n%2)*224,250+(n/2)*62,216,54,()=>contract=j,n==contract);}
                         Btn(page,"Начать экспедицию",20,630,440,62,StartRun,true);
                     }else{Text(page,"Сохранённый сектор "+R.room,20,220,440,48);Btn(page,"Продолжить",20,630,440,62,Resume,true);}
                     Btn(page,"Ангар",20,708,440,58,Hangar);break;
