@@ -18,3 +18,5 @@ R8.2: last verified native SHA 08a670e2a18957487f947c329ea2a1bff40090d1, run 466
 R9.1 candidate: check G1_R_EXPEDITION_ROUTE_OK and G1_R_DISK_RESTORE_OK and screenshots supply_route/evacuation/cryo_sector/cryo_warning/debrief_success. Last verified R8.2 434ab881448897eb4efa2426f6ef5a64d7c72e9f. Continue exact original cryo artwork, natural full run, visual comparisons and pointer tests; no G2.
 
 R9.2: inspect exact CI and new G1_R_CRYO_ART_OK/G1_R_TRADE_DISK_OK. Compare cryo captures; verify no source regression. Natural full expedition policy and actual pointer/mobile tests next. R8.2 screenshot review: home platform now visible, UI composition remains approximate.
+
+R9.2.1 candidate: R9.1 native confirmed successful; current branch contains cryo/quote tests and correction for backup test isolation, recovery rewrite safety. Check exact CI and capture cryo art. Next natural full expedition, actual touch, hangar/animation. 46% remains.

@@ -41,7 +41,7 @@ namespace Overstack {
         Node3D BuildOriginalEnemy(EnemyState e){
             bool boss=e.kind=="boss";int index=Math.Clamp(e.bossIndex,0,11);
             float r=CombatRules.EnemyRadius(e);
-            float size=r*(e.cryo?2.2f:boss?(index<4?3.75f:3.45f)*BossArtScale[index]:e.kind=="mite"?3.35f:e.kind=="dart"||e.kind=="ram"?2.85f:3.40f)/ArtPixelsPerUnit;
+            float size=r*(e.cryo?2.3f:boss?(index<4?3.75f:3.45f)*BossArtScale[index]:e.kind=="mite"?3.35f:e.kind=="dart"||e.kind=="ram"?2.85f:3.40f)/ArtPixelsPerUnit;
             var n=new Node3D{Name="OriginalEnemy_"+e.id};world.AddChild(n);
             var v=new EnemyVisual{lastHp=e.hp,lastWind=e.wind};
             v.pivot=new Node3D{Name="ChassisPivot"};n.AddChild(v.pivot);

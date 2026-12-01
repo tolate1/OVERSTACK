@@ -19,3 +19,5 @@
 - R8.2 native CI passed. R9.1 candidate fixes missing evacuation/continuation and real route persistence; natural full combat remains unverified. Cryo chassis, ambient particles, exact transition/gesture motion, full mobile and sound listening remain open.
 
 - R9.2 source cryo chassis/atmosphere and quote persistence candidate; inspect native logs. R8.2 art visible, not visual acceptance. Natural combat through 16 sectors still open.
+
+- R9.1 native both runs passed. R9.2.1 backup fixture now uses separate file to avoid expecting a trade profile backup to contain expedition statistics; production write protects good backup from corrupt primary. Repeated recovery gate pending.

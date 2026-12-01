@@ -27,3 +27,5 @@ R8.1 passed exact native CI; R8.2 [reward/supply and original home diorama](qa/G
 R9.1 candidate: [expedition route and real disk restore](qa/Godot-G1-R9.1-expedition-route-devlog.md). Verify new and all prior gates. Continue original cryo art and complete natural combat test.
 
 R9.2 candidate: [cryo and trade restore](qa/Godot-G1-R9.2-cryo-and-trade-restore-devlog.md). Verify real native evidence before increasing score.
+
+R9.1 verified in two native runs; R9.2.1 recovery rewrite and cryo edge padding candidate. Keep visual gates open.

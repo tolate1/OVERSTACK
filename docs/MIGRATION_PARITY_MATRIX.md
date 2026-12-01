@@ -20,3 +20,5 @@ Prior 25% was an unweighted estimate before successful R5 CI. 43% is the first c
 2026-12-01: 46% (+3 points compared with the same 43% rubric) after successful R8.1 native run 46687520537. Only trade factor raised; no accepted visual domains. R8.2 candidate not yet scored.
 
 R8.2 reward assets/selection smoke passed 46689207953; R9.1 controlled route/disk restore candidate not yet scored. 46% remains current.
+
+R9.1 controlled route across 12 battle sectors, extended plan indices 17–80 and real isolated disk restore/backup gates passed twice. Domain remains 0.50 until natural full run and complete persistence parity. R9.2.1 pending; 46% unchanged.

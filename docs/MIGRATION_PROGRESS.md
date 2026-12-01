@@ -18,3 +18,5 @@ R8.1 exact 08a670e2a18957487f947c329ea2a1bff40090d1 passed native CI 46687520537
 R8.2 exact native success 46689207953, reward gates passed. R9.1 route, supply, evacuation/continuation, cycle boss/biome/buyer rules, trial/reroute, cryo annulus and real disk backup tests candidate. Score 46% until verified.
 
 R9.2 candidate: sealed cryo chassis atlas + 24-particle source drift, persistent active quote validation and disk resume/settlement. R8.2 screenshot review confirms fixed launch sizing, reward icons; visual gates still open. CI pending.
+
+R9.1 exact native passed both 46690595559 and 46690613319 (0 compiler errors/warnings, G1_R_EXPEDITION_ROUTE_OK sectors=12 extended=80, G1_R_DISK_RESTORE_OK; Windows export). R9.2.1 isolates backup fixture from prior trade profile and preserves known-good backup when rewriting corrupt primary, includes second-corruption test; adds 46px cryo atlas stroke padding. Score 46% remains unchanged: controlled route and disk proof do not establish full functional parity.

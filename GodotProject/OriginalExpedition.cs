@@ -151,11 +151,18 @@ namespace Overstack {
                 if(Rules.Settle(profile)||profile.credits!=saleBank||R.cargo.items.Count!=0)throw new Exception("Resumed receipt duplication");
                 GD.Print("G1_R_TRADE_DISK_OK");
                 profile=fork;FinishExpedition(true);
-                // Last valid backup must survive corruption of the newest primary.
-                profile=RoundTripFixture(profile,path);int bank=profile.credits;
-                System.IO.File.WriteAllText(path,"{corrupt");
-                var recovered=ProfileStoreGodot.LoadAt(path);
-                if(recovered==null||recovered.credits!=bank||recovered.runs!=1)throw new Exception("Backup recovery");
+                // Isolate this recovery fixture from the unrelated trade profile.
+                // Two successive writes ensure backup contains this same expedition.
+                string recoveryPath=System.IO.Path.Combine(dir,"recovery.json");
+                profile=RoundTripFixture(profile,recoveryPath);int bank=profile.credits;
+                profile.master=73;profile=RoundTripFixture(profile,recoveryPath);
+                System.IO.File.WriteAllText(recoveryPath,"{corrupt");
+                var recovered=ProfileStoreGodot.LoadAt(recoveryPath);
+                if(recovered==null||recovered.credits!=bank||recovered.runs!=1||recovered.master!=82)throw new Exception("Backup recovery");
+                recovered.master=61;profile=RoundTripFixture(recovered,recoveryPath);
+                System.IO.File.WriteAllText(recoveryPath,"{corrupt again");
+                recovered=ProfileStoreGodot.LoadAt(recoveryPath);
+                if(recovered==null||recovered.master!=82||recovered.runs!=1)throw new Exception("Recovery rewrite destroyed valid backup");
                 GD.Print("G1_R_EXPEDITION_ROUTE_OK sectors="+route.Length+" extended=80");
                 GD.Print("G1_R_DISK_RESTORE_OK");
             }finally{
