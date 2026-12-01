@@ -8,5 +8,8 @@ Frozen Unity U1.4: 5d1d2e292e833dccf7a0470de33d1390b5be87d4. Preserve both older
 ## G1 first slice
 Native hazard, mounted weapon FX, support models, spatial cargo presentation, differentiated trader intercepts and receipt improvements implemented. Verified Windows export and real engine smoke in 46652550416 at 22f9e21. First encounter movement policy cleared six enemies; later scenarios are fixtures. See [G1 devlog](qa/Godot-G1-devlog.md). Do not mark G1 complete: lighting, HUD, runtime resource cleanup, full natural expedition, actual pointer/mobile and exact parity remain open. Next G1 art/polish then G2 Hangar 2.0.
 
-## G1-R — visual regression recovery (BLOCKED)
+## G1-R — visual regression recovery (IN PROGRESS)
 User reports original graphics and animations were lost. Prior green Godot build remains a functional checkpoint, not a replacement for the original game. Stop G2/Hangar 2.0 and all new feature expansion until original appearance and motion are restored. Pin web snapshot 838342490bbaffc9f954369a7e127081cc0262d9 as visual reference. Recover exact original art assets and compare actual frame sequences, preserve visual language and do not substitute approximate geometry/animations. First code restores original terrain and extracts actor renders; actor art and motion are not yet restored in runtime. See [visual restoration gate](qa/Godot-G1-R-visual-restoration.md).
+
+## Current milestone — R6
+R5 exact native build/functional smoke/Windows export passed after repository became public. R2–R5 technical candidates, not visually accepted. R6 cargo recovery implemented pending checks. See [R6 devlog](qa/Godot-G1-R6-cargo-workspace-devlog.md), [weighted progress](MIGRATION_PROGRESS.md), [parity matrix](MIGRATION_PARITY_MATRIX.md), [blockers](MIGRATION_BLOCKERS.md), [handoff](MIGRATION_HANDOFF.md). Next R7 trade, R8 UI, R9 full audit. G2 remains blocked.

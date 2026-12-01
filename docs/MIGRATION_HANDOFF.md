@@ -1,0 +1,6 @@
+# Handoff — Godot G1-R
+Working branch godot/4.7-migration, do not modify main or historical web/Unity branches. Source 5.08 frozen at 838342490bbaffc9f954369a7e127081cc0262d9 (assemble.py). Current milestone R6 candidate; last verified native R5 dbba28385bb87b7b8f53b8ca5b81cd83cfe2e51a. Read R1–R6 devlogs, parity matrix and blockers.
+1. Check branch head and workflow runs, inspect real failed job logs, fix and rerun. R6 checkpoint G1_R_CARGO_PARITY_OK and cargo_large_crate.png mandatory.
+2. Compare native captures to matching original states; test mouse/touch drag, rotation, invalid drop, scan, discard, transaction rollback. N/A until actual evidence.
+3. Restore R7 5.08 trade508 original selection/manifest, stowage choreography, interrupted relay transfer and receipt motion. Then R8 interface; keep outstanding art/motion/audio defects in matrix.
+4. Save every coherent batch with tests, devlog, roadmap, parity score, blockers and next action; no new content/final tag before all functional/visual gates.
