@@ -1,0 +1,30 @@
+# OVERSTACK — migration to Unity 6.3 LTS
+Baseline: web candidate 5.08 at 838342490bbaffc9f954369a7e127081cc0262d9; preserved without overwrite.
+Target: Unity 6000.3.25f1, native C#, portrait top-down 3D, Windows first for developer iteration, Android/iOS following real-device profiling. WebGL optional after native parity, not a wrapper. No release approval merely because source export succeeds.
+
+## U0 — native foundation (first implementation)
+- Unity project directories, pinned Editor, minimal packages, editor scene/bootstrap and build entry point.
+- C# serializable domain: exact 5 hull stats, Pulse/Rail/Tesla prices, 10 cargo item definitions, deterministic original primary roll and 5.07 crate packing/position generator, original sector skip schedule, buyer premiums, partial sale and one contract bonus. Single profile envelope for wallet/run/receipts. Source-level implementation, not compile-tested in Unity.
+- Native vertical slice: orthographic world, movement, dash, basic automatic attack, simplified enemies, sequential discovery, click/tap grid placement/rotate/take-all, persistent crate, recurring trade, relay blockage and abort, receipt, simple rotating hangar preview. No HTML renderer. Temporary IMGUI, hull/enemy blockouts, limited enemy logic and effects are intentional migration placeholders, not approved art.
+- Asset exporter: original mesh triangles and material assignments converted to OBJ/MTL, separate body/lid geometry, all existing item types and weapon models; copy original 14 audio WAVs. Source package pipeline creates project artifact with assets, not an exe.
+- Native compile/import/play must be confirmed on actual Unity installation. Editor unavailable in current environment. No license credentials in repo.
+
+## U1 — functional parity, highest priority
+1. Port real encounter definitions, all enemies and boss attacks, reserve arrivals, projectiles, dash behavior/invulnerability, complete artifact catalog and stat/proc chain, reward choices, supply rooms, optional extra wave, route choices and final evacuation. Match source behavior under paired seeds rather than replacing gameplay with a simplified clone.
+2. Preserve biome layouts and hull silhouettes: recover authored source or rebuild them at real scale with corresponding materials and attachment points. Move art into authored Unity prefabs, meshes, LODs, animation clips and shared material instances. No painted flat crate stuck onto arena.
+3. Replace temporary UI with mobile-first responsive Canvas/UI Toolkit implementation; safe-area handling, actual two-grid item footprints, drag/anchor/ghost/rotate/reverse transfer, scroll and keyboard/touch cancellation. Gradual discovery, stable ownership, no duplicated pending card. Real 3D crate lid, contact shadow, scene continuity.
+4. Trade parity: immutable selected quote, persistent stop status, exact settlement and abort, secure handoff vs relays and combat, real cargo transfer from selected manifest, compact receipt. Preserve 5.08 economy until actual play identifies changes.
+5. Import legacy banked credits/owned equipment via explicit local export/import; retain source backup. Active run migration only after mapping all combat/artifact/transaction state; never silently drop items or pay twice. New Unity save format is isolated. Single-profile writer, corruption detection and recovery.
+6. Audio mixer, original sound library, procedural/recorded effects, mute and reduced motion. New input system for multi-device controls, frame-independent simulation.
+7. Build Windows and play representative route; then Android/iOS profiling. Record actual errors/visual quality; no self-assessed AAA label. Preserve web branch as last recovery point.
+
+## U2 — resume existing Master Roadmap, not reset product direction
+After U1 parity and playable native build:
+- 5.09 C01–C07: full 3D hangar showroom, actual hull hardpoints, locked weapon inspection, shared firing preview, distinct browse/purchase/equip, new run snapshot.
+- 5.10 D01–D06: functional utility/defense/salvage modules, real compatibility/power/capacity, sidegrades and visual attachments.
+- 5.11 E01–E06: route forecast, varied events, contracts and progression, recurring traders, meaningful depth.
+- 5.12 F01–F06: coherent sensory polish, optimization and actual owner acceptance.
+Original master document remains authoritative for gameplay: docs/OVERSTACK_MASTER_ROADMAP_5.07-5.12.md. Migration changes implementation architecture, not design goals. Do not spend releases merely increasing tests; each large milestone delivers a native playable artifact.
+
+## Release boundaries
+Source migration != full playable Unity release. Unity installation, build support and license are required for an actual player build. Keep 5.08 web and Unity branches independent until native parity and owner playtest. No main merge or claim of shipped conversion.
