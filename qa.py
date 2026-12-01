@@ -1455,6 +1455,8 @@ def loot_identification_508(page, ctx, size):
     assert page.locator('.cargoReveal .lootGrade508').inner_text()=='Необычный · II'
     page.click('#cargoReject')
     assert page.locator('.cargoReveal .lootGrade508').inner_text()=='Легендарный · IV'
+    assert page.locator('.cargoReveal .revealRarity').is_hidden()
+    assert page.locator('.cargoReveal .lootGrade508').count()==1
     assert page.locator('.lootSlot475[data-tier489="3"] .lootTier477').evaluate("e=>getComputedStyle(e,':after').width")=='22px'
     for selector in ('#cargoAccept','#cargoReject','#lootRotate480'):
         control=page.locator(selector)
@@ -1763,6 +1765,8 @@ def trade_preview_507(page, ctx, size):
     page.wait_for_function("document.querySelector('.tradeArt466')?.dataset.previewMode507==='reduced'")
     assert canvas.is_visible()
     assert scene.get_attribute('data-preview-actors507')=='3'
+    route=json.loads(scene.get_attribute('data-route510'))
+    assert 0<route['top']<route['bottom']<route['h'] and 0<route['x']-route['half']<route['x']+route['half']<route['w'],route
     assert scene.locator('canvas:not(.tradeMotion468)').first.is_hidden()
     assert canvas.evaluate("""e=>{const d=e.getContext('2d').getImageData(0,0,e.width,e.height).data;
       const colors=new Set();for(let i=0;i<d.length;i+=64)if(d[i+3])colors.add(d[i]+','+d[i+1]+','+d[i+2]);return colors.size>50}""")
@@ -1801,7 +1805,7 @@ def trade_preview_507(page, ctx, size):
 
 
 def mounted_arsenal_509(page, ctx, size):
-    page.evaluate("__test.reset(509);debugMeta466={credits:10000,owned:[],receipts:{},equipped:'pulse'};garage466()")
+    page.evaluate("__test.reset(509);debugMeta466={credits:weapons466.reduce((n,w)=>n+w[2],500),owned:[],receipts:{},equipped:'pulse'};garage466()")
     bench=page.locator('.weaponBench467')
     mount=bench.locator('.weaponMount509')
     weapon=bench.locator('.weaponRender470')
@@ -1821,20 +1825,31 @@ def mounted_arsenal_509(page, ctx, size):
     assert bench.get_attribute('data-kind')=='rail'
     assert bench.get_attribute('data-demo509')=='ready'
     assert mount.get_attribute('src')==mount_src
-    assert page.evaluate("meta466().credits===7500&&meta466().equipped==='rail'")
+    assert page.evaluate("meta466().credits===weapons466.find(w=>w[0]==='tesla')[2]+500&&meta466().equipped==='rail'")
     page.wait_for_function("document.querySelector('.weaponBench467 .weaponRender470').complete")
     rail=weapon.get_attribute('src')
     shot(page,f'mounted-rail-509-{size[0]}')
     bench.locator('button').click()
     page.wait_for_function("document.querySelector('.weaponBench467').dataset.demo509==='ready'",timeout=3500)
+    shot_info=json.loads(bench.get_attribute('data-shot510'))
+    assert shot_info['kind']=='rail' and len(shot_info['points'])==1,shot_info
+    assert 0<shot_info['points'][0]['x']<shot_info['w'] and 0<shot_info['points'][0]['y']<shot_info['h'],shot_info
     assert weapon.evaluate("e=>e.getAnimations().length===0")
     assert bench.locator('canvas').evaluate("e=>{const d=e.getContext('2d').getImageData(0,0,e.width,e.height).data;return !d.some((v,i)=>i%4===3&&v>0)}")
     page.click('[data-weapon466="tesla"]')
     assert bench.get_attribute('data-kind')=='tesla'
     assert weapon.get_attribute('src')!=rail and mount.get_attribute('src')==mount_src
-    assert page.evaluate("meta466().equipped==='tesla'")
-    page.wait_for_function("document.querySelector('.weaponBench467 .weaponRender470').complete")
+    assert page.evaluate("meta466().equipped==='tesla'&&meta466().credits===500")
+    page.wait_for_function("document.querySelector('.weaponBench467 .weaponRender470').complete&&document.querySelector('.weaponBench467 .weaponRender470').naturalWidth===384")
     shot(page,f'mounted-tesla-509-{size[0]}')
+    # Both emitter coordinates must track the actual contained, moving image.
+    points=bench.evaluate("""e=>window.weaponEmitters510(e,e.querySelector('.weaponRender470'),'tesla')""")
+    assert len(points)==2 and points[0]!=points[1],points
+    bench.locator('button').click()
+    page.wait_for_function("document.querySelector('.weaponBench467').dataset.shot510",timeout=3500)
+    shot_info=json.loads(bench.get_attribute('data-shot510'))
+    assert shot_info['kind']=='tesla' and len(shot_info['points'])==2,shot_info
+    page.wait_for_function("document.querySelector('.weaponBench467').dataset.demo509==='ready'",timeout=3500)
     before=page.evaluate("JSON.stringify(meta466())")
     page.emulate_media(reduced_motion='reduce')
     bench.locator('button').click()
@@ -1861,8 +1876,11 @@ def cargo_selection_509(page, ctx, size):
     saved=page.evaluate("JSON.stringify(read(STORE).state.cargo465)")
     item.click()
     assert item.get_attribute('aria-pressed')=='true'
-    assert 'кредитов' in item.get_attribute('aria-label')
+    selected=page.evaluate("S.cargo465.items.find(p=>p.id===document.querySelector('#cargoGrid .cargoItem.chosen').dataset.id)")
+    label=item.get_attribute('aria-label')
+    assert selected['name'] in label and f"{selected['w']} на {selected['h']}" in label and f"{selected['value']} кредитов" in label,label
     assert page.locator('#cargoStatus').get_attribute('data-selection509')
+    assert page.locator('.cargoInspect').is_hidden()
     after=grid.bounding_box()
     assert abs(before['width']-after['width'])<=1 and abs(before['height']-after['height'])<=1,(before,after)
     assert page.evaluate("JSON.stringify(read(STORE).state.cargo465)")==saved

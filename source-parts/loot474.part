@@ -208,6 +208,12 @@
  font:650 10px/1.25 system-ui;letter-spacing:.025em;margin-bottom:3px;
 }
 .lootManifest477 .cargoReveal[data-revealing474="true"] .lootGrade508{visibility:hidden}
+.cargo467.lootManifest477 .cargoReveal:has(.lootGrade508) .revealRarity{display:none!important}
+.cargo467.lootManifest477 .cargoReveal[data-tier489="3"] .lootGrade508{color:#e6c382}
+.cargo467.lootManifest477 .cargoReveal[data-tier489="2"] .lootGrade508{color:#c4ace9}
+.cargo467.lootManifest477 .cargoReveal .lootGrade508{margin-bottom:2px}
+.cargo467.lootManifest477 .cargoReveal>span>small{margin-top:3px}
+@media(max-height:650px){.cargo467.lootManifest477 .cargoReveal>span .lootDragHint479{margin-top:2px}.cargo467.lootManifest477 .cargoReveal #lootRotate480{margin-top:0}}
 .lootManifest477 .lootScan508{
  display:flex;align-items:center;gap:4px;min-height:4px;pointer-events:none;
 }
@@ -234,7 +240,7 @@
 
 /* Selected object detail is a fallback in the existing status row; a real
    error or drag feedback suppresses it, so no additional panel is needed. */
-.cargo467.lootManifest477 #cargoStatus[data-selection509]:empty:not([data-feedback491])::after{
+.cargo467.lootManifest477.cargo-pending #cargoStatus[data-selection509]:empty:not([data-feedback491])::after{
  content:attr(data-selection509);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
  color:#cedbc9;font:600 10px/1.15 system-ui;pointer-events:none
 }
