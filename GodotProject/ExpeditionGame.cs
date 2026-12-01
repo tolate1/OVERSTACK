@@ -106,7 +106,7 @@ namespace Overstack {
             if(GodotObject.IsInstanceValid(showroom))showroom.Visible=false;
             if(R==null)return;
             world.Visible=true;currentDeck=Biomes[Math.Clamp((R.room-1)/4,0,4)];
-            deck=Model("deck_"+currentDeck,world,Vector3.Zero,1);
+            deck=OriginalGround(Math.Clamp((R.room-1)/4,0,4));
             ship=Ship(world,R.hull,R.weapon);ship.Position=P(R.x,R.z);
             crateBody=Model("crate_"+R.crate.family+"_body",world,CratePos(),.28f);lid=Model("crate_"+R.crate.family+"_lid",world,CratePos(),.28f);
             lidPose=R.crate.opened?1:0;
