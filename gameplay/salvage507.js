@@ -139,8 +139,8 @@ function projectButton(b,z,label,near){
  const r=cv.getBoundingClientRect(),g=$('#game').getBoundingClientRect(),fit=dnaFit(r.width,r.height);
  b.style.left=(r.left-g.left+fit.ox+z.x*fit.fit)+'px';
  b.style.top=(r.top-g.top+fit.oy+z.y*fit.fit)+'px';
- b.dataset.near=String(near);b.setAttribute('aria-label',label);
- if(b.textContent!==(near?label:''))b.textContent=near?label:''
+ b.dataset.near=String(near);b.dataset.label=label;b.setAttribute('aria-label',near?label:'Подлететь: '+label);
+ if(b.textContent!=='')b.textContent=''
 }
 function updateButtons(){
  if(!clearView()){crateButton.hidden=merchantButton.hidden=true;return}
@@ -287,7 +287,7 @@ function openWorkspace(z,back){
  const run=S,c=cargoState(),crate=z,returnTo=back||renderPauseMenu;
  if(workspace)workspace.stop();
  const controller=new AbortController(),signal=controller.signal;
- let timer=0,selected=null,drag=null,stopped=false,observer=null,notice='',turn=false;
+ let timer=0,selected=null,drag=null,stopped=false,observer=null,notice='',turn=false,discardId=null;
  const names={crate:'Контейнер',cargo:'Грузовой отсек'},colors=TINT;
  const list=key=>key==='crate'?crate.items:c.items;
  const dims=key=>key==='crate'?[crate.w,crate.h]:[6,5];
@@ -323,7 +323,7 @@ function openWorkspace(z,back){
    const b=document.createElement('b'),s=document.createElement('small');b.textContent=p.name+' · '+RARITY[p.rarity];b.style.color=colors[p.rarity];s.textContent=(turn?p.h:p.w)+' × '+(turn?p.w:p.h)+' · '+fmt(p.value)+' кр. · '+Math.round(p.value/(p.w*p.h))+' кр./яч.';d.append(b,s)
   }else{const b=document.createElement('b'),s=document.createElement('small');b.textContent='Выбери предмет';s.textContent=crate?'Перетащи между хранилищами или нажми «Перенести».':'Перемести предмет в свободные ячейки.';d.append(b,s)}
   $('#rotate507').disabled=!p||p.w===p.h;$('#move507').disabled=!p||!crate;$('#move507').textContent=selected?.key==='cargo'?'Вернуть в кейс':'Перенести';
-  if($('#discard507'))$('#discard507').disabled=!p;
+  if($('#discard507')){$('#discard507').disabled=!p;$('#discard507').textContent=discardId===p?.id?'Подтвердить':'Выбросить'}
   if($('#all507'))$('#all507').disabled=!crate.items.some(q=>known('crate',q));
   $('#notice507').textContent=notice
  }
@@ -371,6 +371,7 @@ function openWorkspace(z,back){
  if(crate)$('#skip507').onclick=()=>{clearTimeout(timer);reveal(true)};
  function moveTo(key,x=null,y=null,rotate=false,sourceRect=null){
   const p=get();if(!p||!available(key))return false;
+  discardId=null;
   const from=selected.key,[w,h]=dims(key),q=transferPlan(list(from),list(key),p.id,w,h,x,y,rotate);
   if(!q){notice='Нет подходящих свободных ячеек.';paint();return false}
   const a=c.items.filter(i=>i.id!==p.id),b=crate?crate.items.filter(i=>i.id!==p.id):null;
@@ -400,12 +401,12 @@ function openWorkspace(z,back){
  };
  if($('#discard507'))$('#discard507').onclick=()=>{
   const p=get();if(!p)return;
-  if(!window.confirm('Выбросить «'+p.name+'» за '+p.value+' кр.?'))return;
-  if(commit(c.items.filter(q=>q.id!==p.id),null)){selected=null;paint()}
+  if(discardId!==p.id){discardId=p.id;notice='Выбросить '+p.name+' за '+p.value+' кр.? Нажми ещё раз.';announce();return}
+  if(commit(c.items.filter(q=>q.id!==p.id),null)){selected=null;discardId=null;paint()}
  };
  function selectNode(node){
   const key=node.dataset.location,p=list(key).find(p=>p.id===node.dataset.id);if(!p||!known(key,p))return false;
-  if(selected?.id!==p.id||selected?.key!==key)turn=false;
+  if(selected?.id!==p.id||selected?.key!==key){turn=false;discardId=null}
   selected={key,id:p.id};notice='';paint();return true
  }
  let suppressClick=false;
@@ -451,7 +452,7 @@ function openWorkspace(z,back){
  document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelDrag();clearTimeout(timer)}else schedule()},{signal});
  document.addEventListener('keydown',e=>{
   if(!live())return;
-  if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();if(drag)cancelDrag();else close()}
+  if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();if(drag)cancelDrag();else if(discardId){discardId=null;notice='';announce()}else close()}
   if(e.key.toLowerCase()==='r'&&!e.repeat&&get()){e.preventDefault();e.stopImmediatePropagation();$('#rotate507').click()}
  },{capture:true,signal});
  paint();schedule()
