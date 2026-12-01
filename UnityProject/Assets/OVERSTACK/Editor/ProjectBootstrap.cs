@@ -47,7 +47,7 @@ public static class ProjectBootstrap {
         Directory.CreateDirectory("Assets/OVERSTACK/Scenes");
         var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
         new GameObject("OVERSTACK").AddComponent<ExpeditionScene>();
-        EditorSceneManager.SaveScene(scene,ScenePath);
+        if(!EditorSceneManager.SaveScene(scene,ScenePath))throw new BuildFailedException("Unable to save native expedition scene.");
         EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(ScenePath,true)};
         AssetDatabase.SaveAssets();
     }
@@ -65,11 +65,10 @@ public static class ProjectBootstrap {
     }
     static void ValidateNativeAssets(){
         // Fail loudly before packaging a player full of fallback geometry.
-        var models=AssetDatabase.FindAssets("t:Model",new[]{"Assets/Resources/Models"});
+        var models=Directory.GetFiles("Assets/Resources/Models","*.obj",SearchOption.TopDirectoryOnly);
         int imported=0;
-        foreach(string guid in models){
-            var path=AssetDatabase.GUIDToAssetPath(guid);
-            if(!path.EndsWith(".obj",StringComparison.OrdinalIgnoreCase))continue;
+        foreach(string file in models){
+            var path=file.Replace('\\','/');
             var model=AssetDatabase.LoadAssetAtPath<GameObject>(path);
             if(!model||!model.GetComponentInChildren<MeshFilter>(true))throw new BuildFailedException("Invalid imported mesh: "+path);
             imported++;
@@ -127,6 +126,16 @@ public static class ProjectBootstrap {
         if(!File.Exists(ScenePath)){
             if(!Application.isBatchMode&&!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())return;
             CreateScene();
+        }
+        var original=SceneManager.GetActiveScene();
+        var scene=SceneManager.GetSceneByPath(ScenePath);
+        bool opened=!scene.IsValid()||!scene.isLoaded;
+        if(opened)scene=EditorSceneManager.OpenScene(ScenePath,OpenSceneMode.Additive);
+        try{
+            if(scene.GetRootGameObjects().SelectMany(go=>go.GetComponentsInChildren<ExpeditionScene>(true)).Count()!=1)
+                throw new BuildFailedException("Expected exactly one native expedition controller in build scene.");
+        }finally{
+            if(opened){EditorSceneManager.CloseScene(scene,true);if(original.IsValid()&&original.isLoaded)SceneManager.SetActiveScene(original);}
         }
         EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(ScenePath,true)};
         string output=Path.GetFullPath(path);Directory.CreateDirectory(Path.GetDirectoryName(output));
