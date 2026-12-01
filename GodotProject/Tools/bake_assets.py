@@ -1,8 +1,9 @@
 """Bake existing authored assets into self-contained Godot GLB scenes."""
 from pathlib import Path
-import runpy, shutil, struct, json, math
+import runpy, shutil, struct, json, math, sys
 ROOT=Path(__file__).resolve().parents[2]
 PROJECT=ROOT/'GodotProject'
+sys.path.insert(0,str(ROOT/'UnityProject/Tools'))
 runpy.run_path(str(ROOT/'UnityProject/Tools/export_models.py'),run_name='__main__')
 source=ROOT/'UnityProject/Assets/Resources'
 dest=PROJECT/'Assets'
