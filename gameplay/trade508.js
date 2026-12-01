@@ -28,10 +28,10 @@ function validRun(run){
  if(!mode(run)||!b||typeof s.id!=='string'||!s.id||!Array.isArray(q.lines)||!q.lines.length||q.lines.length>30||!Number.isSafeInteger(q.base)||!Number.isSafeInteger(q.amount)||q.amount!==s.amount||q.amount<=0||!z||!Number.isFinite(z.required)||z.required<=0||!Number.isFinite(z.held)||z.held<0||z.held>z.required||!Array.isArray(rs)||rs.length!==b.relays||typeof s.aborted508!=='boolean'||typeof s.active!=='boolean'||typeof s.done!=='boolean'||s.active===s.done)return false;
  if(new Set(q.lines.map(p=>p.id)).size!==q.lines.length||q.lines.some(p=>typeof p.id!=='string'||!Number.isSafeInteger(p.base)||p.base<=0||!Number.isSafeInteger(p.value)||p.value<=0)||q.lines.reduce((a,p)=>a+p.base,0)!==q.base||value(q.lines)!==q.amount)return false;
  if(rs.some(p=>!Number.isFinite(p.x)||!Number.isFinite(p.y)||!Number.isFinite(p.held)||p.held<0||p.held>1.2||typeof p.done!=='boolean'))return false;
- if(s.bonus508&&(!Number.isSafeInteger(s.bonus508.value)||s.bonus508.value<=0||typeof s.bonus508.key!=='string'))return false;
+ if(s.bonus508&&(!Number.isSafeInteger(s.bonus508.value)||s.bonus508.value<=0||s.bonus508.key!=='contract506:'+run.contract506+':'+s.id))return false;
  const items=run.cargo465?.items||[];
- if(s.active||s.aborted508){const selected=q.lines.map(l=>items.find(p=>p.id===l.id));if(selected.some(p=>!p)||JSON.stringify(quote(selected,b))!==JSON.stringify(q))return false}
- else if(items.some(p=>q.lines.some(l=>l.id===p.id)))return false;
+ if(s.active){const selected=q.lines.map(l=>items.find(p=>p.id===l.id));if(selected.some(p=>!p)||JSON.stringify(quote(selected,b))!==JSON.stringify(q))return false}
+ else if(!s.aborted508&&items.some(p=>q.lines.some(l=>l.id===p.id)))return false;
  return true
 }
 function start(run,b,q,position){
