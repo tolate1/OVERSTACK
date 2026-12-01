@@ -1,4 +1,4 @@
-# OVERSTACK — Unity migration preview U0
+# OVERSTACK — Unity migration preview U1.2
 ## Open the project
 1. Install Unity Hub and Unity **6000.3.25f1 (6.3 LTS)**. Use the Windows Build Support module to build for Windows.
 2. Clone repository branch `unity/6.3-migration` or download the **OVERSTACK-Unity-project** artifact from the "OVERSTACK Unity source package" workflow.
@@ -8,12 +8,12 @@
 6. In Unity Editor select OVERSTACK → Create or open migration scene. This generates and saves the real scene and sets it in build settings. Press Play.
 7. For native Windows build use File → Build Profiles, or batchmode method ProjectBootstrap.BuildWindows. Editor license and build support must already be configured on the machine.
 
-Controls: WASD/arrows or touch displacement, Space dash, E near crate or trader. Use contextual buttons, select discovered item, transfer/rotate, select a destination cell. Menu contains hull/weapon preview including locked weapons. This is a migration vertical slice and **not full 5.08 parity**.
+Controls: WASD/arrows or touch displacement, Space dash, E near crate or trader. Use contextual buttons, select discovered item, drag between grids or transfer/rotate, select a destination cell. Press R to rotate while dragging. Select an artifact after clearing each encounter; optional reinforcement and supply are available from the exit screen. Menu contains hull/weapon preview including locked weapons. This is a migration vertical slice and **not full 5.08 parity**.
 
 ## Data and assets
 - Original branch `dev/5.08-trade-rework` is unchanged. Its exact source commit is 838342490bbaffc9f954369a7e127081cc0262d9.
 - New standalone profile at Application.persistentDataPath/overstack-unity-v1.json, with backup. Wallet, receipts, run and cargo in one serialized file. No web localStorage modification or automatic active-run import. For banked-profile import see below.
-- Source 3D geometry is exported directly from the Python mesh models (22 mesh objects: hauler, 3 weapons, 8 crate layers, 10 salvage components). No raster-to-mesh conversion. Original WAV files copied at export. Player hulls/enemy silhouettes/arena are temporary native geometry; original biomes and enemy patterns remain to port.
+- Source package now exports 56 native mesh assets: the original 22 cargo/weapon/transport objects plus 5 hulls, 11 non-boss enemy roles, 12 bosses, 5 decks and a hangar. The new meshes are authored reconstructions of the source silhouette language, not recovered identical 3D models. Original 14 WAV files are copied at export. Real weapon hardpoints, angled preview camera and native boss tactical warning geometry are connected. Exact art, device and Editor acceptance remain open.
 - The prototype uses built-in renderer and temporary IMGUI for minimal Editor dependency. Final mobile UI, input system, materials, lighting, prefab hierarchy and high-quality scene art must be migrated and reviewed before production release. The mesh exporter is reproducible and no new asset purchases are required.
 
 ## Verification
