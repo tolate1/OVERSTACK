@@ -171,19 +171,43 @@ def enemy(kind):
 
 def radial_boss(arms,kind):
     m=Model()
-    m.ring(0,0,.10,1.11,.48,'dark',segments=24)
-    m.ring(0,0,.58,.93,.35,'alloy',segments=24)
-    m.ring(0,0,.93,.68,.12,'rubber',segments=24)
-    m.ring(0,0,1.05,.44,.12,'redcore' if kind in (0,9) else 'reactor',segments=24)
+    radius={0:1.04,3:.88,4:.94,5:1.18,6:.86,9:1.05,11:.78}[kind]
+    m.ring(0,0,.10,radius,.48,'dark',segments=24)
+    m.ring(0,0,.58,radius*.84,.35,'alloy',segments=24)
+    m.ring(0,0,.93,radius*.60,.12,'rubber',segments=24)
+    m.ring(0,0,1.05,radius*.40,.12,'redcore' if kind in (0,9) else 'reactor',segments=24)
     for i in range(arms):
         a=i*math.tau/arms
-        shape=[(-.33,-.62),(-.70,-1.20),(-.47,-1.83),(.47,-1.83),(.70,-1.20),(.33,-.62)]
-        if kind==9:shape=[(-.27,-.55),(-.59,-1.16),(-.35,-1.74),(0,-2.0),(.35,-1.74),(.59,-1.16),(.27,-.55)]
+        shape={
+            0:[(-.38,-.60),(-.78,-1.16),(-.65,-1.68),(.65,-1.68),(.78,-1.16),(.38,-.60)],
+            3:[(-.27,-.54),(-.52,-1.19),(-.34,-1.88),(0,-2.16),(.34,-1.88),(.52,-1.19),(.27,-.54)],
+            4:[(-.30,-.60),(-.65,-1.16),(-.48,-1.80),(.48,-1.80),(.65,-1.16),(.30,-.60)],
+            5:[(-.40,-.64),(-.80,-1.05),(-.74,-1.64),(-.38,-1.96),(.38,-1.96),(.74,-1.64),(.80,-1.05),(.40,-.64)],
+            6:[(-.24,-.58),(-.38,-.91),(-.38,-2.11),(.38,-2.11),(.38,-.91),(.24,-.58)],
+            9:[(-.27,-.55),(-.59,-1.16),(-.35,-1.74),(0,-2.0),(.35,-1.74),(.59,-1.16),(.27,-.55)],
+            11:[(-.25,-.44),(-.64,-1.09),(-.58,-1.83),(-.30,-2.12),(.30,-2.12),(.58,-1.83),(.64,-1.09),(.25,-.44)]
+        }[kind]
         plate(m,rotated(shape,a),.17,.70,'hostile','hostilerim')
         plate(m,rotated([(x*.78,y*.94) for x,y in shape],a),.70,.83,'armour','alloy')
         x,y=rotated([(0,-1.39)],a)[0]
-        m.ring(x,y,.83,.26,.12,'dark',segments=12)
-        m.ring(x,y,.95,.16,.045,'redcore' if kind==9 else 'reactor',segments=12)
+        if kind in (5,11):
+            rr=.36 if kind==5 else .41
+            m.ring(x,y,.83,rr,.15,'alloy',segments=18)
+            m.ring(x,y,.98,rr*.76,.05,'rubber',segments=18)
+            for k in range(7):
+                plate(m,rotated([(-.04,-.09),(-.15,-rr*.64),(.02,-rr*.72),(.10,-.13)],k*math.tau/7+a,x,y),1.03,1.08,'alloy','edge')
+            m.ring(x,y,1.08,.105,.05,'reactor',segments=12)
+        elif kind==4:
+            m.ring(x,y,.83,.31,.16,'alloy',segments=12);m.ring(x,y,.99,.23,.09,'glass',segments=8);m.ring(x,y,1.08,.11,.03,'reactor',segments=8)
+        elif kind==6:
+            for s in (-1,1):
+                plate(m,rotated([(s*.11-.04,-2.04),(s*.11+.04,-2.04),(s*.11+.04,-.96),(s*.11-.04,-.96)],a),.83,.91,'alloy','edge')
+            xx,yy=rotated([(0,-1.82)],a)[0];m.ring(xx,yy,.91,.12,.04,'reactor',segments=12)
+        elif kind==3:
+            plate(m,rotated([(-.16,-1.88),(0,-2.09),(.16,-1.88),(.12,-1.35),(-.12,-1.35)],a),.83,1.04,'ceramic','alloy')
+        else:
+            m.ring(x,y,.83,.26,.12,'dark',segments=12)
+            m.ring(x,y,.95,.16,.045,'redcore' if kind==9 else 'reactor',segments=12)
     return m
 
 def boss(index):
