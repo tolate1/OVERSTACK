@@ -1,12 +1,12 @@
-# OVERSTACK — Unity migration preview U1.3
+# OVERSTACK — Unity migration preview U1.4
 ## Open the project
 1. Install Unity Hub and Unity **6000.3.25f1 (6.3 LTS)**. Use the Windows Build Support module to build for Windows.
 2. Clone repository branch `unity/6.3-migration` or download the **OVERSTACK-Unity-project** artifact from the "OVERSTACK Unity source package" workflow.
 3. For a repository checkout run `python UnityProject/Tools/export_models.py` from repository root before opening. The Actions project artifact already includes the generated OBJ/MTL and original WAV files; Python is not needed for that artifact.
 4. In Unity Hub choose Add → Add project from disk → `UnityProject` (or extracted artifact folder containing Assets, Packages, ProjectSettings). Wait for initial import.
 5. The migration slice uses native uGUI Canvas with a legacy-input EventSystem; in Player Settings → Active Input Handling choose Input Manager (Old) or Both if needed. No webview is used.
-6. In Unity Editor select OVERSTACK → Create or open migration scene. This generates and saves the real scene and sets it in build settings. Press Play.
-7. For native Windows build use File → Build Profiles, or batchmode method ProjectBootstrap.BuildWindows. Editor license and build support must already be configured on the machine.
+6. A fresh empty Editor session creates the native scene automatically after import. If it does not, select OVERSTACK → Create or open migration scene, then press Play. Existing edited scenes are never automatically replaced.
+7. For native Windows build use OVERSTACK → Build Windows player. Alternatively, close the Editor and double-click Build-and-Play.cmd in the extracted project. It calls the installed Editor, generates the native scene if needed, imports and validates assets, then launches Builds/Windows/OVERSTACK.exe only if the current build succeeded. Build-Windows.ps1 also accepts -UnityEditor for a custom installation path.
 
 Controls: WASD/arrows or touch displacement, Space dash, E near crate or trader. Use contextual buttons, select discovered item, drag between grids or transfer/rotate, select a destination cell. Press R to rotate while dragging. Select an artifact after clearing each encounter; optional reinforcement and supply are available from the exit screen. Menu contains hull/weapon preview including locked weapons. This is a migration vertical slice and **not full 5.08 parity**.
 
@@ -21,3 +21,6 @@ Source package workflow compiles the standalone gameplay domain and checks mesh/
 
 ## Import your old banked credits (optional, before first Unity launch)
 In the original browser game open DevTools Console and read only your local wallet data with `copy(localStorage.getItem('overstack.meta466'))` in Chromium browsers. Paste into a local file such as `overstack-web-profile.json`. Keep the original file offline; do not commit personal save data. In Unity choose OVERSTACK → Import banked web profile, select that JSON and confirm the displayed credit balance and ownership. The importer refuses to overwrite an existing Unity save or backup. No active run, combat state or unsold cargo is imported yet. Source browser data stays unchanged.
+
+## Native Windows CI (optional)
+The "OVERSTACK native Windows player" workflow is limited to this repository's Unity migration branch. It checks activation before running the pinned GameCI Unity builder, exports assets from the exact head commit and calls ProjectBootstrap.BuildWindowsCI. Only a successful Editor build with OVERSTACK.exe, UnityPlayer.dll and OVERSTACK_Data is uploaded as OVERSTACK-Windows-x64. The generated artifact contains the source commit ID. No license data is committed. Follow the [official GameCI activation instructions](https://game.ci/docs/github/activation/) for your license type; configure the required credentials in GitHub Actions Secrets, not in the repository or a chat. A locally activated Editor is an alternative and requires no GitHub credentials. The first run 46646606689 stopped at the activation preflight: no Unity Editor compile or player build occurred. After activation configuration, rerun the failed job or trigger the workflow on this branch. See [workflow](../.github/workflows/unity-windows.yml).
