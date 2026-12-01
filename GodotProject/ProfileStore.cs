@@ -27,7 +27,7 @@ namespace Overstack {
             try{
                 if(!Valid(p))throw new InvalidDataException("Invalid profile");
                 string path=PathName,tmp=path+".tmp";Directory.CreateDirectory(Path.GetDirectoryName(path));
-                using(var stream=new FileStream(tmp,FileMode.Create,FileAccess.Write,FileShare.None)){JsonSerializer.Serialize(stream,p,Options);stream.Flush(true);}
+                using(var stream=new FileStream(tmp,FileMode.Create,System.IO.FileAccess.Write,FileShare.None)){JsonSerializer.Serialize(stream,p,Options);stream.Flush(true);}
                 if(File.Exists(path))File.Replace(tmp,path,path+".bak");else File.Move(tmp,path);
                 Error="";return true;
             }catch(Exception e){Error=e.Message;GD.PushWarning("Save: "+Error);return false;}
