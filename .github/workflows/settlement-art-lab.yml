@@ -1,8 +1,8 @@
-name: Settlement art lab 502
+name: Settlement art lab 503
 on:
   push:
     branches: ['art/settlement-499-prototype']
-    paths: ['prototypes/settlement502_preview.py', 'prototypes/settlement502_qa.py', '.github/workflows/settlement-art-lab.yml', 'prototypes/settlement501.py']
+    paths: ['prototypes/settlement503_preview.py', 'prototypes/settlement503_qa.py', '.github/workflows/settlement-art-lab.yml', 'prototypes/settlement501.py', 'prototypes/settlement503.py']
   workflow_dispatch:
 permissions:
   contents: read
@@ -10,7 +10,7 @@ permissions:
 jobs:
   preview:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -27,12 +27,12 @@ jobs:
         working-directory: sealed-499
         run: sha256sum -c browser-inputs.sha256
       - name: Bake the isolated prototype
-        run: python -m prototypes.settlement501 --out poses502 --size 192 --workers 2
+        run: python -m prototypes.settlement503 --out poses503 --size 384 --workers 2
       - name: Assemble comparison
-        run: python -m prototypes.settlement502_preview --source sealed-499/OVERSTACK.html --poses poses502 --out art-lab/settlement502.html
+        run: python -m prototypes.settlement503_preview --source sealed-499/OVERSTACK.html --poses poses503 --out art-lab/settlement503.html
       - uses: actions/upload-artifact@v4
         with:
-          name: settlement502-preview
+          name: settlement503-preview
           path: art-lab/
           if-no-files-found: error
   browser:
@@ -52,12 +52,12 @@ jobs:
       - run: python -m playwright install --with-deps ${{ matrix.browser }}
       - uses: actions/download-artifact@v4
         with:
-          name: settlement502-preview
+          name: settlement503-preview
           path: art-lab
-      - run: python -m prototypes.settlement502_qa --browser ${{ matrix.browser }} --html art-lab/settlement502.html --out art-qa
+      - run: python -m prototypes.settlement503_qa --browser ${{ matrix.browser }} --html art-lab/settlement503.html --out art-qa
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: settlement502-${{ matrix.browser }}
+          name: settlement503-${{ matrix.browser }}
           path: art-qa/
           if-no-files-found: warn
