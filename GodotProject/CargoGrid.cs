@@ -28,7 +28,7 @@ namespace Overstack {
                 AddChild(tile);
                 tile.AddChild(new ColorRect{Size=new Vector2(tile.Size.X,3),Color=known?Rarity[p.rarity]:new Color("#536258"),MouseFilter=MouseFilterEnum.Ignore});
                 if(known){
-                    var texture=GD.Load<Texture2D>("res://Assets/Icons/item_"+p.kind+".png");
+                    var texture=GD.Load<Texture2D>("res://Assets/OriginalArt/world_item_"+p.kind+".png");
                     var icon=new TextureRect{ExpandMode=TextureRect.ExpandModeEnum.IgnoreSize,Texture=texture,Position=new Vector2(4,4),Size=new Vector2(tile.Size.X-8,tile.Size.Y-23),StretchMode=TextureRect.StretchModeEnum.KeepAspectCentered,MouseFilter=MouseFilterEnum.Ignore};
                     tile.AddChild(icon);
                     if(Game.NewlyRevealed(p.id)){tile.Modulate=new Color(1,1,1,0);var tween=tile.CreateTween();tween.TweenProperty(tile,"modulate:a",1f,.18f+p.rarity*.055f);}
@@ -47,7 +47,7 @@ namespace Overstack {
             var p=At(atPosition);if(p==null||!Game.Known(Location,p))return default;
             dragSource=p.Copy();rotate=false;anchor=new Vector2(Mathf.Clamp((atPosition.X/Cell-p.x)/p.w,0,.999f),Mathf.Clamp((atPosition.Y/Cell-p.y)/p.h,0,.999f));
             var data=new Godot.Collections.Dictionary{{"from",Location},{"id",p.id},{"ax",anchor.X},{"ay",anchor.Y}};
-            ghost=new TextureRect{ExpandMode=TextureRect.ExpandModeEnum.IgnoreSize,Texture=GD.Load<Texture2D>("res://Assets/Icons/item_"+p.kind+".png"),Size=new Vector2(p.w*Cell,p.h*Cell),StretchMode=TextureRect.StretchModeEnum.KeepAspectCentered,Modulate=new Color(1,1,1,.85f)};
+            ghost=new TextureRect{ExpandMode=TextureRect.ExpandModeEnum.IgnoreSize,Texture=GD.Load<Texture2D>("res://Assets/OriginalArt/world_item_"+p.kind+".png"),Size=new Vector2(p.w*Cell,p.h*Cell),StretchMode=TextureRect.StretchModeEnum.KeepAspectCentered,Modulate=new Color(1,1,1,.85f)};
             Game.BeginGridDrag(this);SetDragPreview(ghost);return data;
         }
         internal bool DragRotated=>rotate;

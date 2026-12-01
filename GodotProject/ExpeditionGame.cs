@@ -92,7 +92,8 @@ namespace Overstack {
             if(Save()){message="";dirty=true;return true;}
             profile=old;message=ProfileStoreGodot.Error;dirty=true;if(R!=null)Rebuild();return false;
         }
-        void Switch(string next){screen=next;touch=-1;dirty=true;if(next=="receipt")receiptAt=0;SetCamera();}
+        string flightTarget="";
+        void Switch(string next){screen=next;touch=-1;flightTarget="";engineMoving=false;dirty=true;if(next=="receipt")receiptAt=0;SetCamera();}
         void Enter(int room){
             R.room=room;R.trade=null;R.x=0;R.z=-3.4f;R.crate=Rules.Generate(R.seed,room);
             R.bonusUsed=false;R.supplyVisited=false;R.repaired=false;R.supply.Clear();R.offered.Clear();CombatRules.Begin(R,false);
@@ -116,7 +117,7 @@ namespace Overstack {
             ship=Ship(world,R.hull,R.weapon);ship.Position=P(R.x,R.z);
             BuildOriginalCrate();
             lidPose=R.crate.opened?1:0;
-            if(Rules.Buyer(R.room)!=null)merchant=Model("hauler",world,TraderPos(),.25f);
+            if(Rules.Buyer(R.room)!=null)merchant=BuildOriginalMerchant();
             SyncArt(0);
         }
         MeshInstance3D Primitive(Node3D parent,Vector3 position,Vector3 scale,Color color){
@@ -181,10 +182,11 @@ namespace Overstack {
             // No separate close-up camera: the original crate opens in the existing arena.
         }
         void OpenCrate(){
-            if(screen!="world"||R.phase!="exit"||Pending||!Near(CratePos(),1.18f))return;
+            if(screen!="world"||R.phase!="exit"||Pending)return;
+            if(!Near(CratePos(),1.18f)){flightTarget="crate";return;}
             bool first=!R.crate.opened;
             if(first&&!Commit(()=>R.crate.opened=true))return;
-            selectedId=selectedHold=null;opening=0;revealClock=.18f;Cue("crate-open");Switch(first?"opening":"cargo");
+            selectedId=selectedHold=null;opening=0;revealClock=.18f;if(first)Cue("crate-open");Switch(first?"opening":"cargo");
         }
         void FinishCrateOpening(){
             if(screen!="opening")return;
@@ -216,7 +218,11 @@ namespace Overstack {
             else if(!ok){message="Нет свободного места.";dirty=true;}
         }
         void All(){Commit(()=>{foreach(var p in R.crate.hold.items.Where(p=>Known("crate",p)).OrderByDescending(p=>p.value/(float)(p.w*p.h)).ToArray())Hold.Transfer(R.crate.hold,R.cargo,p.id);});selectedId=selectedHold=null;}
-        void OpenTrade(){if(screen=="world"&&R.phase=="exit"&&!Pending&&R.trade==null&&Rules.Buyer(R.room)!=null&&R.cargo.items.Count>0&&Near(TraderPos(),1.5f)){selection.Clear();Switch("trade");}}
+        void OpenTrade(){
+            if(screen!="world"||R.phase!="exit"||Pending||R.trade!=null||Rules.Buyer(R.room)==null)return;
+            if(!Near(TraderPos(),1.5f)){flightTarget="merchant";return;}
+            selection.Clear();Switch("trade");
+        }
         void StartTrade(){
             var t=Rules.Quote(R,selection);if(t==null)return;
             if(Commit(()=>{R.trade=t;R.enemies.Clear();R.projectiles.Clear();R.mines.Clear();R.outpost=null;R.reserve.Clear();R.encounter="trade466";
@@ -251,12 +257,23 @@ namespace Overstack {
             if(e is InputEventScreenTouch t){if(t.Pressed&&touch<0&&t.Position.Y>112&&t.Position.Y<657){touch=t.Index;touchStart=touchNow=t.Position;}else if(!t.Pressed&&t.Index==touch)touch=-1;}
             if(e is InputEventScreenDrag d&&d.Index==touch)touchNow=d.Position;
         }
+        // Top-down camera projects -X to screen right and +Z to screen up.
+        static Vector2 ScreenMove(float right,float up)=>new(-right,up);
         public override void _PhysicsProcess(double delta){
             if(smoke||R==null||screen!="world")return;
             float dt=Math.Min((float)delta,.05f);
-            Vector2 move=new((Input.IsPhysicalKeyPressed(Key.D)||Input.IsPhysicalKeyPressed(Key.Right)?1:0)-(Input.IsPhysicalKeyPressed(Key.A)||Input.IsPhysicalKeyPressed(Key.Left)?1:0),(Input.IsPhysicalKeyPressed(Key.W)||Input.IsPhysicalKeyPressed(Key.Up)?1:0)-(Input.IsPhysicalKeyPressed(Key.S)||Input.IsPhysicalKeyPressed(Key.Down)?1:0));
-            if(touch>=0)move=new Vector2(touchNow.X-touchStart.X,touchStart.Y-touchNow.Y)/55;
-            move=move.LimitLength();if(move.LengthSquared()>.01f){var facing=move.Normalized();R.facingX=facing.X;R.facingZ=facing.Y;}
+            Vector2 move=ScreenMove((Input.IsPhysicalKeyPressed(Key.D)||Input.IsPhysicalKeyPressed(Key.Right)?1:0)-(Input.IsPhysicalKeyPressed(Key.A)||Input.IsPhysicalKeyPressed(Key.Left)?1:0),(Input.IsPhysicalKeyPressed(Key.W)||Input.IsPhysicalKeyPressed(Key.Up)?1:0)-(Input.IsPhysicalKeyPressed(Key.S)||Input.IsPhysicalKeyPressed(Key.Down)?1:0));
+            if(touch>=0)move=ScreenMove(touchNow.X-touchStart.X,touchStart.Y-touchNow.Y)/55;
+            move=move.LimitLength();
+            if(move.LengthSquared()>.0144f)flightTarget="";
+            else if(flightTarget!=""&&R.phase=="exit"&&!Pending){
+                bool toMerchant=flightTarget=="merchant";
+                var target=toMerchant?TraderPos():CratePos();
+                if(Near(target,toMerchant?1.4f:1.08f)){flightTarget="";Save();}
+                else move=new Vector2(target.X-R.x,target.Z-R.z).Normalized();
+            }
+            engineMoving=move.LengthSquared()>.01f;
+            if(engineMoving){var facing=move.Normalized();R.facingX=facing.X;R.facingZ=facing.Y;}
             R.dashClock=Math.Max(0,R.dashClock-dt);
             bool dash=Input.IsPhysicalKeyPressed(Key.Space);if(dash&&!dashWas)Dash();dashWas=dash;
             R.x=Math.Clamp(R.x+move.X*CombatRules.Speed(R)*dt,-3.35f,3.35f);R.z=Math.Clamp(R.z+move.Y*CombatRules.Speed(R)*dt,-4.85f,4.85f);
@@ -356,7 +373,7 @@ namespace Overstack {
                     Fill(page,16,532,448,148,Card);
                     Text(page,"Груз "+baseValue+" · Наценка +"+(payout-baseValue)+" · Премия +"+bonus,28,537,424,32,15,Muted);
                     Text(page,"К получению "+(payout+bonus)+" кр.",28,570,424,54,30,Gold);
-                    Text(page,q==null?"Выбери груз":"Погрузка "+q.required.ToString("0.0")+" с · "+(q.relays==0?"без перехвата":q.relays+" реле · риск атаки"),28,628,424,44,16,Muted);
+                    Text(page,q==null?(R.cargo.items.Count==0?"Грузовой отсек пуст":"Выбери груз"):"Погрузка "+q.required.ToString("0.0")+" с · "+(q.relays==0?"без перехвата":q.relays+" реле · риск атаки"),28,628,424,44,16,Muted);
                     Btn(page,"Начать передачу",20,716,440,58,StartTrade,true,q!=null);break;
                 case "receipt":
                     Header("Груз принят","Сделка сохранена");receiptTotal=Text(page,"+"+(R.trade.amount+R.trade.bonus)+" кр.",20,104,440,70,42,Gold);
@@ -408,9 +425,16 @@ namespace Overstack {
                 if(ship.GetNodeOrNull<MeshInstance3D>("OriginalHull")==null||!GodotObject.IsInstanceValid(originalHullShadow))throw new Exception("G1-R original hull not in world");
                 if(crateBody.GetNodeOrNull<MeshInstance3D>("Body")==null||lid.GetNodeOrNull<MeshInstance3D>("Lid")==null)throw new Exception("G1-R original crate art missing");
                 GD.Print("G1_R_ORIGINAL_ART_OK");
+                if(!originalEngineIdle.Visible||originalEngineMoving.Visible)throw new Exception("G1-R idle exhaust");
+                var center=cam.UnprojectPosition(Vector3.Zero);
+                var right=ScreenMove(1,0);var up=ScreenMove(0,1);
+                if(cam.UnprojectPosition(P(right.X,right.Y)).X<=center.X||cam.UnprojectPosition(P(up.X,up.Y)).Y>=center.Y)throw new Exception("G1-R screen input axes");
                 if(OriginalLidPose(.119f)!=0||Math.Abs(OriginalLidPose(.315f)-.5f)>.001f||Math.Abs(OriginalLidPose(.510f)-1)>.001f)throw new Exception("G1-R original opening timeline");
                 // Exercise first wave with ordinary simulation and movement, not a clear-state shortcut.
                 await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);await Capture("arena_original");
+                engineMoving=true;SyncOriginalEngine();
+                if(originalEngineIdle.Visible||!originalEngineMoving.Visible)throw new Exception("G1-R moving exhaust");
+                await Capture("arena_moving_exhaust");engineMoving=false;SyncOriginalEngine();
                 float firstHp=R.hp;
                 for(int tick=0;tick<3600&&R.enemies.Count+R.reserve.Count>0&&R.hp>0;tick++){
                     const float dt=1f/60;
@@ -452,7 +476,14 @@ namespace Overstack {
                 await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);await ToSignal(GetTree().CreateTimer(.45),SceneTreeTimer.SignalName.Timeout);await Capture("cargo");
                 Switch("world");Next();
                 // Remaining scenes are controlled fixtures; not a natural full expedition.
-                R.enemies.Clear();R.reserve.Clear();CombatRules.Clear(R);CombatRules.TakeReward(R,R.offered[0]);R.x=TraderPos().X;R.z=TraderPos().Z;OpenTrade();selection.Add(id);StartTrade();
+                R.enemies.Clear();R.reserve.Clear();CombatRules.Clear(R);CombatRules.TakeReward(R,R.offered[0]);
+                R.x=TraderPos().X;R.z=TraderPos().Z;SyncArt(0);
+                if(merchant.GetNodeOrNull<MeshInstance3D>("Transport")==null||!merchant.Visible)throw new Exception("G1-R original merchant");
+                await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);await Capture("merchant_original");
+                var heldItems=R.cargo.items.ToArray();R.cargo.items.Clear();OpenTrade();
+                if(screen!="trade"||Rules.Quote(R,selection)!=null)throw new Exception("G1-R empty merchant access");
+                R.cargo.items.AddRange(heldItems);Switch("world");OpenTrade();selection.Add(id);StartTrade();
+                GD.Print("G1_R_ENGINE_AND_MERCHANT_OK");
                 R.x=DockPos().X;R.z=DockPos().Z;for(int i=0;i<180&&Pending;i++)AdvanceTrade(.05f);
                 if(R.trade==null||!R.trade.done||profile.credits<=0||R.cargo.items.Count!=1||R.cargo.items[0].id!=keep.id)throw new Exception("partial settlement");
                 int bank=profile.credits;if(Rules.Settle(profile)||profile.credits!=bank)throw new Exception("duplicate payout");

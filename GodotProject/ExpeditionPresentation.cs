@@ -196,8 +196,8 @@ namespace Overstack {
             bool exit=R.phase=="exit"&&!Pending;
             bool available=exit&&Rules.Buyer(R.room)!=null&&R.trade==null;
             bool near=Near(CratePos(),1.18f);
-            if(GodotObject.IsInstanceValid(crateAction)){crateAction.Disabled=!near;crateAction.Text=near?"Открыть контейнер":"Подлети к контейнеру";}
-            if(GodotObject.IsInstanceValid(traderAction)){traderAction.Disabled=!Near(TraderPos(),1.5f)||R.cargo.items.Count==0;}
+            if(GodotObject.IsInstanceValid(crateAction)){crateAction.Disabled=false;crateAction.Text=near?(R.crate.opened?"Груз":"Открыть контейнер"):"Подлететь к контейнеру";}
+            if(GodotObject.IsInstanceValid(traderAction)){traderAction.Disabled=false;traderAction.Text=Near(TraderPos(),1.5f)?"Торговля":"Подлететь к торговцу";}
             if(GodotObject.IsInstanceValid(dashAction)){dashAction.Disabled=R.dashClock>0;dashAction.Text=R.dashClock>0?R.dashClock.ToString("0.0")+" с":"Рывок";}
             if(GodotObject.IsInstanceValid(crateMarker)){crateMarker.Visible=exit&&R.crate.hold.items.Count>0;MarkerAt(crateMarker,CratePos(),R.crate.opened?"КОНТЕЙНЕР":"СИГНАЛ ГРУЗА");}
             if(GodotObject.IsInstanceValid(traderMarker)){traderMarker.Visible=available;MarkerAt(traderMarker,TraderPos(),"ТОРГОВЕЦ");}

@@ -31,13 +31,13 @@ def crop(data,bounds):
     assert len(raw)==stride*ih and all(raw[j*stride]==0 for j in range(ih))
     return png(w,h,b''.join(raw[(y+j)*stride+1+x*4:(y+j)*stride+1+(x+w)*4] for j in range(h)))
 
-def ellipse_shadow():
+def ellipse_shadow(color=(4,8,6,133)):
     # Original paintCrate fill #04080685. Oversampled edge, no added blur.
     n=128; raw=bytearray()
     for y in range(n):
         for x in range(n):
             covered=sum(((2*(x+(i+.5)/4)/n-1)**2+(2*(y+(j+.5)/4)/n-1)**2)<=1 for i in range(4) for j in range(4))
-            raw.extend((4,8,6,round(133*covered/16)))
+            raw.extend((*color[:3],round(color[3]*covered/16)))
     return png(n,n,bytes(raw))
 
 def hull_shadow():
@@ -76,6 +76,9 @@ for kind,c in data['items'].items():
     save('world_item_'+kind+'.png',crop(data_png,c['bounds']))
 save('crate_shadow.png',ellipse_shadow())
 save('hull_shadow.png',hull_shadow())
-assert len(report['assets'])==20
+# Original merchantArt470.top comes from render('top') at default size.
+save('merchant_top.png',render('top'))
+save('merchant_shadow.png',ellipse_shadow((5,9,8,128)))
+assert len(report['assets'])==22
 (OUT/'crate_projection.json').write_text(json.dumps(report,indent=2)+'\n',encoding='utf-8')
 print('Restored original projected crate layers and salvage icons:',len(report['assets']))
