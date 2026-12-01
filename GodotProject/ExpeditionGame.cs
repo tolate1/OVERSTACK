@@ -375,20 +375,55 @@ namespace Overstack {
         async void RunSmoke(){
             try{
                 StartRun();if(R==null||R.enemies.Count!=3||!R.crate.hold.Valid())throw new Exception("native launch");
-                await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
-                // Controlled clearance isolates the actual native interaction path.
-                R.enemies.Clear();R.reserve.Clear();CombatRules.Clear(R);Switch("reward");Commit(()=>CombatRules.TakeReward(R,R.offered[0]));Switch("world");
+                // Exercise first wave with ordinary simulation and movement, not a clear-state shortcut.
+                float firstHp=R.hp;
+                for(int tick=0;tick<3600&&R.enemies.Count+R.reserve.Count>0&&R.hp>0;tick++){
+                    const float dt=1f/60;
+                    var target=R.enemies.OrderBy(e=>CombatRules.Distance(R.x,R.z,e.x,e.z)).FirstOrDefault();
+                    if(target!=null){
+                        var d=new Vector2(target.x-R.x,target.z-R.z);float dist=d.Length();
+                        var dir=d.Normalized();var tangent=new Vector2(-dir.Y,dir.X);
+                        var move=(dir*Mathf.Clamp((dist-2.25f)*1.5f,-1,1)+tangent*.75f).LimitLength();
+                        if(Math.Abs(R.x)>2.8f&&Math.Sign(move.X)==Math.Sign(R.x))move.X=-Math.Sign(R.x)*.8f;
+                        if(Math.Abs(R.z)>4.3f&&Math.Sign(move.Y)==Math.Sign(R.z))move.Y=-Math.Sign(R.z)*.8f;
+                        R.x=Math.Clamp(R.x+move.X*CombatRules.Speed(R)*dt,-3.35f,3.35f);
+                        R.z=Math.Clamp(R.z+move.Y*CombatRules.Speed(R)*dt,-4.85f,4.85f);
+                        R.facingX=move.X;R.facingZ=move.Y;
+                    }
+                    R.dashClock=Math.Max(0,R.dashClock-dt);CombatSimulation.Tick(R,dt,null);
+                    if(tick%30==0){SyncArt(dt);await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);}
+                }
+                if(R.hp<=0||R.enemies.Count+R.reserve.Count!=0||R.kills<6)throw new Exception("first encounter movement policy failed: "+R.hp+" HP, "+R.kills+" kills");
+                GD.Print("G1_NATURAL_DOMAIN_COMBAT_OK kills="+R.kills+" hp="+R.hp+" elapsed="+R.elapsed+" initial="+firstHp);
+                CombatRules.Clear(R);Switch("reward");Commit(()=>CombatRules.TakeReward(R,R.offered[0]));Switch("world");SyncArt(0);
                 R.x=CratePos().X;R.z=CratePos().Z;OpenCrate();
                 await ToSignal(GetTree().CreateTimer(.9),SceneTreeTimer.SignalName.Timeout);
-                if(screen!="cargo")throw new Exception("opening transition");Reveal(true);var id=R.crate.hold.items[0].id;Move("crate",id,"cargo");
-                if(R.cargo.items.Count!=1||!R.cargo.Valid())throw new Exception("transfer");
-                await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
-                await Capture("cargo");
-                Switch("world");Next();R.enemies.Clear();R.reserve.Clear();CombatRules.Clear(R);CombatRules.TakeReward(R,R.offered[0]);R.x=TraderPos().X;R.z=TraderPos().Z;OpenTrade();selection.Add(id);StartTrade();
-                R.x=DockPos().X;R.z=DockPos().Z;for(int i=0;i<180;i++)AdvanceTrade(.05f);
-                if(R.trade==null||!R.trade.done||profile.credits<=0||R.cargo.items.Count!=0)throw new Exception("partial settlement");
-                await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);await Capture("receipt");Hangar();
-                await ToSignal(GetTree().CreateTimer(.4),SceneTreeTimer.SignalName.Timeout);await Capture("hangar");
+                if(screen!="cargo")throw new Exception("opening transition");Reveal(true);
+                var id=R.crate.hold.items[0].id;var second=R.crate.hold.items[1].id;
+                Move("crate",id,"cargo");Move("crate",second,"cargo");
+                if(R.cargo.items.Count!=2||!R.cargo.Valid())throw new Exception("transfer");
+                var keep=R.cargo.items.Find(p=>p.id==second).Copy();
+                if(CanMove("cargo",second,"cargo",-1,0,false))throw new Exception("out of bounds footprint accepted");
+                await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);await ToSignal(GetTree().CreateTimer(.45),SceneTreeTimer.SignalName.Timeout);await Capture("cargo");
+                Switch("world");Next();
+                // Remaining scenes are controlled fixtures; not a natural full expedition.
+                R.enemies.Clear();R.reserve.Clear();CombatRules.Clear(R);CombatRules.TakeReward(R,R.offered[0]);R.x=TraderPos().X;R.z=TraderPos().Z;OpenTrade();selection.Add(id);StartTrade();
+                R.x=DockPos().X;R.z=DockPos().Z;for(int i=0;i<180&&Pending;i++)AdvanceTrade(.05f);
+                if(R.trade==null||!R.trade.done||profile.credits<=0||R.cargo.items.Count!=1||R.cargo.items[0].id!=keep.id)throw new Exception("partial settlement");
+                int bank=profile.credits;if(Rules.Settle(profile)||profile.credits!=bank)throw new Exception("duplicate payout");
+                await ToSignal(GetTree().CreateTimer(.8),SceneTreeTimer.SignalName.Timeout);await Capture("receipt");
+                // Verify all mounted weapons on an actual imported craft, including locked previews.
+                for(int i=0;i<3;i++){
+                    viewGun=i;Hangar();await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+                    int n=Discharge(preview,showroom,preview.GlobalPosition+preview.GlobalTransform.Basis.Z.Normalized()*3.2f+Vector3.Up*.55f,Rules.Weapons[i]);
+                    if(n!=(i==1?1:2))throw new Exception("muzzle count "+Rules.Weapons[i]);
+                    await Capture("hangar_"+Rules.Weapons[i]);await ToSignal(GetTree().CreateTimer(.25),SceneTreeTimer.SignalName.Timeout);
+                }
+                await Capture("hangar");
+                viewGun=0;Switch("world");Enter(8);Rebuild();
+                var boss=R.enemies.First(e=>e.kind=="boss");boss.attackPattern="prism";boss.aimX=R.x;boss.aimZ=R.z;boss.wind=boss.windTotal=1.2f;SyncArt(0);
+                if(!warnings.ContainsKey(boss.id)||warnings[boss.id].Mesh==null)throw new Exception("boss warning mesh");
+                await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);await Capture("boss_warning");
                 GD.Print("OVERSTACK_GODOT_SMOKE_OK");GetTree().Quit();
             }catch(Exception e){GD.PushError(e.ToString());GetTree().Quit(1);}
         }
