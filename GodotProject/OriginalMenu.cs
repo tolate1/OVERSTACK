@@ -59,7 +59,7 @@ namespace Overstack {
             FrontPanel(16,490,448,216);
             Text(page,R==null?"Новый забег":"Экспедиция",28,505,310,38,27,Ink);
             Text(page,R==null?"16 секторов · 4 босса":Rules.Hull(R.hull).name,28,546,300,28,16,Muted);
-            Text(page,(R?.room??1).ToString("00")+" / 16",338,515,112,38,20,Gold);
+            Text(page,(R?.room??1).ToString("00")+(R?.room>16?" · Цикл":" / 16"),338,515,112,38,20,Gold);
             RouteTrack(583,R?.room??1);
             FrontButton(R==null?"Играть  →":"Продолжить  →",28,607,424,54,()=>{if(R==null)Switch("contracts");else Resume();},true);
             if(R!=null)FrontButton("Новый забег  ›",28,666,424,34,()=>{restartReturn="home";Switch("restart");});

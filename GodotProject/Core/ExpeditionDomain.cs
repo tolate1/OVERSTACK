@@ -54,7 +54,8 @@ namespace Overstack {
     [Serializable] public sealed class EnemyState {
         public string kind,attackPattern; public int id,bossIndex,charges=3,sequence;
         public bool phase2,attackPhase2;
-        public float windTotal,damageScale=1;
+        public float windTotal,damageScale=1,speedScale=1,radiusOverride;
+        public bool cryo;
         public float x,z,hp,maxHp,attack,slow,wind,aimX,aimZ;
     }
     [Serializable] public sealed class ProjectileState { public float x,z,vx,vz,damage,life,radius=.13f; }
@@ -66,6 +67,7 @@ namespace Overstack {
         public string id,hull="scout",weapon="pulse",contract="free",phase="combat";
         public int seed,room=1,shards;
         public float hp=100,x=0,z=-3,shotClock,weaponClock,dashClock;
+        public float activeTime;
         public float elapsed,roomTime,reserveAt,invulnerability,surge,orbitClock,medicClock,lanceClock,rocketClock,reflectClock,escortClock,inverterClock;
         public float facingX,facingZ=1,counterClock,outpostClock;
         public bool damperArmed;
@@ -74,6 +76,8 @@ namespace Overstack {
         public uint combatRng,lootRng,spawnRng; public bool combatInitialized,bonusActive,bonusUsed,supplyVisited,repaired;
         public int nextEnemyId=1,focusId,focusHits,kills;
         public string encounter;
+        public int routeRoom,routeVariant;
+        public bool rerolled,recordsCommitted;
         public List<string> reserve=new List<string>(), offered=new List<string>();
         public List<ProjectileState> projectiles=new List<ProjectileState>();
         public List<ArtifactStack> artifacts=new List<ArtifactStack>();
@@ -121,8 +125,14 @@ namespace Overstack {
         static readonly Item[] Extras={Def("fastener507","Крепёж",1,1,8,0),Def("fuse507","Предохранитель",1,1,12,0),Def("connector507","Разъём",1,1,16,0),Def("cable507","Кабельный жгут",1,2,18,0)};
         static readonly HashSet<string> Technical=new HashSet<string>{"microchip","power","drive","bearing","fastener507","fuse507","connector507","cable507"};
         public static HullDef Hull(string id)=>Hulls.FirstOrDefault(h=>h.id==id)??Hulls[0];
-        public static BuyerDef Buyer(int room)=>Buyers.FirstOrDefault(b=>b.room==room);
-        public static int NextRoom(int r)=>r>=16?0:((r+1)%4==3?r+2:r+1);
+        public static int Biome(int room)=>((Math.Max(1,room)-1)/4)%5;
+        public static int CycleSlot(int room)=>(Math.Max(1,room)-1)%16+1;
+        public static bool FightRoom(int room)=>room%4==1||room%4==2;
+        public static bool ShopRoom(int room)=>room%4==3;
+        // Exact 5.08 salvage507.trader repeats every 16 sectors; trade508.buyer
+        // selects the broker fallback for later cycles, not the first-cycle premiums.
+        public static BuyerDef Buyer(int room)=>room>0&&new[]{2,6,10,14}.Contains(CycleSlot(room))?(Buyers.FirstOrDefault(b=>b.room==room)??Buyers[0]):null;
+        public static int NextRoom(int r)=>r==16?0:checked(r+(ShopRoom(r+1)?2:1));
         public static Item Roll(int seed,int room) {
             uint r=unchecked((uint)(seed^room)*1664525u+1013904223u);r^=r>>16;
             uint n=r%100;int k=n<55?0:n<85?1:n<97?2:3;

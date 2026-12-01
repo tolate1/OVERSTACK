@@ -96,7 +96,7 @@ namespace Overstack {
             Btn(page,R.room==16?"К эвакуации ↑":"Взять и продолжить ↑",16,774,448,60,()=>AcquireReward(true),true,rewardChoice!=null);
         }
         void RenderSupply(){
-            Header("Снабжение","Осколки  "+R.shards,()=>Switch("world"));
+            Header("Снабжение","Сектор "+R.room+" · Осколки "+R.shards,R.phase=="supply"?null:()=>Switch("world"));
             float y=104;
             foreach(var offer in R.supply){
                 var a=CombatRules.Artifact(offer.id);
@@ -116,7 +116,7 @@ namespace Overstack {
             Btn(page,"",16,490,448,108,()=>{if(Commit(()=>CombatRules.Repair(R)))Cue("ui-confirm");},false,repair);
             MenuArt(ArtifactImage("patch"),26,500,83,85);Text(page,"Ремонт корпуса",120,502,330,32,21);
             Text(page,R.repaired?"Уже выполнен":R.hp>=max?"Корпус цел":Mathf.CeilToInt(R.hp)+" → "+Mathf.CeilToInt(target)+" HP · "+cost+" ◇",120,540,330,38,16,Muted);
-            Btn(page,"Продолжить экспедицию  →",16,774,448,60,()=>{Switch("world");Next();},true);
+            Btn(page,"Продолжить экспедицию  →",16,774,448,60,()=>{Next();},true);
         }
         void VerifyRewardAssets(){
             foreach(var a in CombatRules.Catalog)ArtifactImage(a.id);

@@ -112,24 +112,30 @@ namespace Overstack {
         void Switch(string next){if(screen!=next){ClearCargoInteraction();tradeAbortConfirm=false;if(next=="reward"){rewardChoice=null;rewardDetails=false;}}screen=next;touch=-1;flightTarget="";engineMoving=false;mousePilot=false;dirty=true;if(next=="receipt")receiptAt=0;SetCamera();SyncAudioLoops();}
         void Enter(int room){
             R.room=room;R.trade=null;R.x=0;R.z=-3.4f;R.crate=Rules.Generate(R.seed,room);
-            R.bonusUsed=false;R.supplyVisited=false;R.repaired=false;R.supply.Clear();R.offered.Clear();CombatRules.Begin(R,false);
+            R.bonusUsed=false;R.supplyVisited=false;R.repaired=false;R.rerolled=false;R.supply.Clear();R.offered.Clear();R.shotClock=.12f;CombatRules.Begin(R,false);
         }
         void StartRun(){
             if(R!=null)return;
             if(Commit(()=>{profile.run=new Expedition{id=Guid.NewGuid().ToString("N"),seed=smoke?12345:System.Environment.TickCount,hull=profile.hull,weapon=profile.weapon,contract=Contracts[contract],hp=Rules.Hull(profile.hull).hp};Enter(1); })){Switch("world");Rebuild();}
         }
-        void Resume(){Switch(R.phase=="reward"?"reward":R.phase=="dead"||R.phase=="complete"?"debrief":"world");Rebuild();}
+        void Resume(){
+            if(R==null)return;
+            Switch(R.phase=="reward"?"reward":R.phase=="dead"||R.phase=="complete"?"debrief":R.phase=="evac"?"evac":R.phase=="supply"?"supply":"world");
+            if(R.phase!="supply")Rebuild();
+        }
         void Next(){
-            if(R.phase!="exit"||Pending)return;
-            if(Commit(()=>{int next=Rules.NextRoom(R.room);if(next==0)R.phase="complete";else Enter(next);})){Switch(R.phase=="complete"?"debrief":"world");Rebuild();}
+            if(R.phase!="exit"&&R.phase!="supply"||Pending)return;
+            if(Commit(()=>{int next=Rules.NextRoom(R.room);if(next==0)R.phase="evac";else Enter(next);})){
+                Switch(R.phase=="evac"?"evac":"world");if(R.phase!="evac")Rebuild();
+            }
         }
         void Rebuild(){
             foreach(var n in world.GetChildren())Remove(n);
             ResetPresentation();ResetNativeFX();ResetTradePresentation();enemies.Clear();originalEnemyVisuals.Clear();bullets.Clear();crateItems.Clear();merchant=null;currentDeck="";
             if(GodotObject.IsInstanceValid(showroom))showroom.Visible=false;
             if(R==null)return;
-            world.Visible=true;currentDeck=Biomes[Math.Clamp((R.room-1)/4,0,4)];
-            deck=OriginalGround(Math.Clamp((R.room-1)/4,0,4));
+            world.Visible=true;currentDeck=Biomes[Rules.Biome(R.room)];
+            deck=OriginalGround(Rules.Biome(R.room));
             ship=Ship(world,R.hull,R.weapon);ship.Position=P(R.x,R.z);
             BuildOriginalCrate();
             lidPose=R.crate.opened?1:0;
@@ -158,6 +164,7 @@ namespace Overstack {
                 OriginalKill(a,r,boss);Cue(boss?"boss-impact":"enemy-break");return;
             }
             if(kind=="dash"){OriginalDash(a,b);Cue("dash-burst");return;}
+            if(kind=="cryo-ring"){Cue("enemy-break");ImpactRing(x,z,tx,new Color("#b4e2eb"),tz);return;}
             if(kind=="boss-disk"||kind=="boss-ring"){Cue("boss-impact");ImpactRing(x,z,tx,Threat,kind=="boss-ring"?tz:0);return;}
             if(kind=="phase"||kind=="mine"||kind=="mortar"||kind=="heal"){
                 ImpactRing(x,z,kind=="phase"?1.3f:kind=="mine"?1.12f:kind=="mortar"?.82f:.32f,new Color("#e0c47c"));
@@ -383,7 +390,7 @@ namespace Overstack {
             if(GodotObject.IsInstanceValid(ship)){ship.Position=P(R.x,R.z);ship.Rotation=new Vector3(0,Mathf.Atan2(R.facingX,R.facingZ),0);}
             if(R.phase=="combat"||Pending){
                 CombatSimulation.Tick(R,dt,FX);
-                if(R.hp<=0){R.phase="dead";Save();Switch("debrief");}
+                if(R.hp<=0){if(Commit(()=>FinishExpedition(false)))Switch("debrief");}
                 else if(R.phase=="combat"&&R.enemies.Count==0&&R.reserve.Count==0){if(Commit(()=>CombatRules.Clear(R)))Switch("reward");}
                 else if(Pending)AdvanceTrade(dt);
             }
@@ -461,8 +468,9 @@ namespace Overstack {
                         crateAction=Btn(page,"Контейнер",16,620,218,43,OpenCrate,false);
                         if(Rules.Buyer(R.room)!=null&&R.trade==null)traderAction=Btn(page,"Торговля",246,620,218,43,OpenTrade,false);
                         Btn(page,R.room==16?"К эвакуации":"↑ Следующий бой",16,669,448,48,Next,true);
-                        if(!R.bonusUsed&&R.room!=16)Btn(page,"Ещё волна",16,722,218,29,()=>{if(Commit(()=>{R.bonusUsed=true;CombatRules.Begin(R,true);}))Rebuild();});
-                        if(R.room%4==2)Btn(page,"Снабжение",246,722,218,29,()=>{if(Commit(()=>CombatRules.PrepareSupply(R)))Switch("supply");});
+                        if(CombatRules.CanTrial(R))Btn(page,"Испытание +12 с",16,722,218,29,()=>Switch("trial"));
+                        if(Rules.ShopRoom(R.room+1)&&R.room!=16)Btn(page,"Снабжение",246,722,218,29,VisitSupply);
+                        else if(CombatRules.CanReroute(R))Btn(page,"Другой маршрут +4 с",246,722,218,29,()=>{if(Commit(()=>CombatRules.Reroute(R)))Cue("ui-confirm");});
                     }
                     dashAction=Btn(page,"Рывок",340,770,124,70,Dash,false,screen=="world"&&(R.phase=="combat"||Pending));
                     crateMarker=WorldMarker("СИГНАЛ ГРУЗА");traderMarker=WorldMarker("ТОРГОВЕЦ");objectiveMarker=WorldMarker("ПОГРУЗКА");
@@ -554,11 +562,9 @@ namespace Overstack {
                     Text(page,owned?(profile.weapon==weapon&&profile.hull==h.id?"Установлено":"В собственности"):"Цена "+price+" кр.",20,635,440,32,20,Gold);Text(page,weapon=="rail"?"Пробивающий импульс · 5 с":weapon=="tesla"?"Цепной разряд · 6 с":"Парные импульсные стволы",20,669,440,28,15,Muted);
                     Btn(page,"Испытать",16,708,150,56,()=>PreviewFire(weapon));
                     Btn(page,owned?"Установить":"Купить",180,708,284,56,()=>Commit(()=>{if(!owned){profile.credits-=price;profile.owned.Add(weapon);}profile.hull=h.id;profile.weapon=weapon;}),true,owned||profile.credits>=price);break;
-                case "debrief":
-                    Header(R.phase=="dead"?"Экспедиция потеряна":"Экспедиция завершена","Сектор "+R.room);
-                    Text(page,"Продано "+R.sales.Sum(s=>s.amount+s.bonus)+" кр.",20,140,440,65,32,Gold);
-                    Text(page,"Несданный груз "+R.cargo.Value+" кр.",20,220,440,50,20);
-                    Btn(page,"В главное меню",20,720,440,60,()=>{if(Commit(()=>{profile.runs++;if(R.phase=="complete")profile.wins++;profile.best=Math.Max(profile.best,R.room);profile.kills+=R.kills;profile.run=null;}))Switch("home");},true);break;
+                case "evac":RenderEvacuation();break;
+                case "trial":RenderTrial();break;
+                case "debrief":RenderDebrief();break;
                 case "settleError":Header("Расчёт приостановлен",message);Btn(page,"Повторить",20,720,440,60,()=>Switch("world"),true);break;
             }
             if(!string.IsNullOrEmpty(message))Text(page,message,20,790,440,50,14,new Color("#f28c6f"));
@@ -566,7 +572,7 @@ namespace Overstack {
         void UpdateHUD(){
             if(R==null||hp==null)return;
             hp.Text=Mathf.CeilToInt(R.hp)+" / "+Mathf.CeilToInt(CombatRules.MaxHp(R));health.Value=R.hp/CombatRules.MaxHp(R);
-            sectorHud.Text=R.room.ToString("00")+" / 16";
+            sectorHud.Text=R.room.ToString("00")+(R.room>16?" · Цикл":" / 16");
             cargo.Text="◆ "+R.shards;
             int seconds=Math.Max(0,Mathf.FloorToInt(R.elapsed));clockHud.Text=(seconds/60).ToString("00")+":"+(seconds%60).ToString("00");
             difficultyHud.Text="× "+CombatRules.Difficulty(R).ToString("0.00",System.Globalization.CultureInfo.InvariantCulture);
@@ -745,6 +751,7 @@ namespace Overstack {
                 await Capture("original_combat_fx");
                 AdvanceNativeFX(2);
                 if(nativeFX.Count!=0)throw new Exception("Original FX cleanup");
+                await VerifyExpeditionRoute();
                 GD.Print("OVERSTACK_GODOT_SMOKE_OK");GetTree().Quit();
             }catch(Exception e){GD.PushError(e.ToString());GetTree().Quit(1);}
         }

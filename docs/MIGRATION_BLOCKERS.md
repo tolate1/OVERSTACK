@@ -15,3 +15,5 @@
 - R7.1 compiled, smoke failed line 584 (HUD not built); fix explicit synchronous test build in R7.2/R8.1, verify CI. WebKit failed in 46669525103; Firefox passed. Exact native audio/visual/input acceptance open.
 
 - R8.1 native successful (46687520537), previous HUD/risk failure resolved. Visual review: home craft and thumbnail oversized due to TextureRect min-size ordering; missing physical launch diorama; R8.2 fixes candidate. Reward UI visual, source full game parity, audio listening, actual touch, save-resume, browser WebKit remain open.
+
+- R8.2 native CI passed. R9.1 candidate fixes missing evacuation/continuation and real route persistence; natural full combat remains unverified. Cryo chassis, ambient particles, exact transition/gesture motion, full mobile and sound listening remain open.

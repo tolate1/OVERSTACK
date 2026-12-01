@@ -14,3 +14,5 @@ R7.1: exact last successful native SHA is R6.1 5321893f5817397be084b73a395b855aa
 R7.2/R8.1: fix HUD test lifecycle (ProcessFrame before _Process), verify new markers G1_R_AUDIO_ROUTING_OK/G1_R_ORIGINAL_MENU_ART_OK and previous trade gates. Inspect home/settings captures, listen to original and native audio, test pointer on actual UI. Source 5.08 unchanged. Last passed exact native R6.1 5321893f5817397be084b73a395b855aaf23d674.
 
 R8.2: last verified native SHA 08a670e2a18957487f947c329ea2a1bff40090d1, run 46687520537. 46% rubric. Download R8.2 evidence, verify G1_R_REWARD_ASSETS_OK/G1_R_REWARD_SELECTION_OK, compare home, reward and supply with original. Continue actual pointer/resize/phone, full hangar, original animation, complete campaign including optional cryo loop and evacuation, all save-resume paths. No G2 until all gates pass.
+
+R9.1 candidate: check G1_R_EXPEDITION_ROUTE_OK and G1_R_DISK_RESTORE_OK and screenshots supply_route/evacuation/cryo_sector/cryo_warning/debrief_success. Last verified R8.2 434ab881448897eb4efa2426f6ef5a64d7c72e9f. Continue exact original cryo artwork, natural full run, visual comparisons and pointer tests; no G2.

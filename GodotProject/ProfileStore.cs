@@ -11,22 +11,24 @@ namespace Overstack {
         public static bool Valid(Profile p){
             if(p==null||p.version!=1||p.credits<0||p.owned==null||p.receipts==null||!p.owned.Contains(p.weapon)||!p.owned.Contains("pulse"))return false;
             if(p.receipts.Any(x=>x==null||string.IsNullOrEmpty(x.id)||x.amount<=0||x.bonus<0)||p.receipts.Select(x=>x.id).Distinct().Count()!=p.receipts.Count)return false;
-            var r=p.run;return r==null||(r.cargo!=null&&r.cargo.Valid()&&r.crate?.hold!=null&&r.crate.hold.Valid()&&r.crate.room==r.room&&r.crate.spot>=0&&r.crate.spot<5&&r.enemies!=null&&r.artifacts!=null&&r.projectiles!=null&&r.reserve!=null&&r.offered!=null&&r.sales!=null&&r.mines!=null&&r.supply!=null&&r.crate.revealed!=null&&!r.cargo.items.Any(p=>r.crate.hold.items.Any(q=>q.id==p.id)));
+            var r=p.run;return r==null||(r.room>=1&&r.cargo!=null&&r.cargo.Valid()&&(r.phase=="supply"?r.crate==null&&Rules.ShopRoom(r.room):r.crate?.hold!=null&&r.crate.hold.Valid()&&r.crate.room==r.room&&r.crate.spot>=0&&r.crate.spot<5)&&r.enemies!=null&&r.artifacts!=null&&r.projectiles!=null&&r.reserve!=null&&r.offered!=null&&r.sales!=null&&r.mines!=null&&r.supply!=null&&(r.phase=="supply"||r.crate.revealed!=null&&!r.cargo.items.Any(p=>r.crate.hold.items.Any(q=>q.id==p.id))));
         }
         public static Profile Copy(Profile p)=>JsonSerializer.Deserialize<Profile>(JsonSerializer.Serialize(p,Options),Options);
-        public static Profile Load(){
+        public static Profile Load()=>LoadAt(PathName);
+        internal static Profile LoadAt(string file){
             Error="";
-            foreach(var path in new[]{PathName,PathName+".bak"}){
+            foreach(var path in new[]{file,file+".bak"}){
                 if(!File.Exists(path))continue;
                 try{var p=JsonSerializer.Deserialize<Profile>(File.ReadAllText(path),Options);if(Valid(p))return p;}catch(Exception e){Error=e.Message;}
             }
-            if(File.Exists(PathName)||File.Exists(PathName+".bak")){Error="Сохранение не читается. Исходные файлы оставлены без изменений.";return null;}
+            if(File.Exists(file)||File.Exists(file+".bak")){Error="Сохранение не читается. Исходные файлы оставлены без изменений.";return null;}
             return new Profile();
         }
-        public static bool Write(Profile p){
+        public static bool Write(Profile p)=>WriteAt(p,PathName);
+        internal static bool WriteAt(Profile p,string file){
             try{
                 if(!Valid(p))throw new InvalidDataException("Invalid profile");
-                string path=PathName,tmp=path+".tmp";Directory.CreateDirectory(Path.GetDirectoryName(path));
+                string path=file,tmp=path+".tmp";Directory.CreateDirectory(Path.GetDirectoryName(path));
                 using(var stream=new FileStream(tmp,FileMode.Create,System.IO.FileAccess.Write,FileShare.None)){JsonSerializer.Serialize(stream,p,Options);stream.Flush(true);}
                 if(File.Exists(path))File.Replace(tmp,path,path+".bak");else File.Move(tmp,path);
                 Error="";return true;

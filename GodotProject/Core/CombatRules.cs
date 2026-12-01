@@ -103,7 +103,7 @@ namespace Overstack {
             r.shards+=r.bonusActive?6:4;r.projectiles.Clear();r.mines.Clear();r.outpost=null;
             if(r.room%4==0&&!r.bonusActive)r.hp=Math.Min(MaxHp(r),r.hp+MaxHp(r)*.12f);
             int count=(r.room==1||r.room%4==0)&&!r.bonusActive?3:2;
-            if((r.room==6||r.room==14)&&!r.bonusActive)count=3;
+            if((Rules.CycleSlot(r.room)==6||Rules.CycleSlot(r.room)==14)&&!r.bonusActive)count=3;
             r.offered=Choose(r,count);r.phase="reward";
         }
         public static void PrepareSupply(Expedition r){
@@ -119,15 +119,36 @@ namespace Overstack {
             int cost=Price(r,8);if(r.repaired||r.shards<cost||r.hp>=MaxHp(r))return false;
             r.repaired=true;r.shards-=cost;r.hp=Math.Min(MaxHp(r),r.hp+MaxHp(r)*.25f);return true;
         }
-        public static EncounterDef Plan(int seed,int room,bool bonus=false){
+        public static int Variant(int seed,int room){
+            int i=Array.IndexOf(new[]{1,2,5,6,9,10,13,14},room);
+            return i==0?0:i==1?1:i>=2?(new[]{2,3,4,0,1,2}[i-2]+(i>=5?(int)((uint)seed%3):0))%5:(int)(unchecked((uint)(seed^room)*2654435761u)%5);
+        }
+        public static bool CanReroute(Expedition r)=>r.phase=="exit"&&!r.rerolled&&r.room!=16&&Rules.FightRoom(r.room+1)&&(r.trade==null||r.trade.done);
+        public static bool Reroute(Expedition r){
+            if(!CanReroute(r))return false;
+            Initialize(r);r.routeRoom=r.room+1;r.routeVariant=(Variant(r.seed,r.routeRoom)+1+(int)(Next(ref r.lootRng)*4))%5;r.rerolled=true;r.elapsed+=4;return true;
+        }
+        public static bool CanTrial(Expedition r)=>r.phase=="exit"&&!r.bonusUsed&&Rules.FightRoom(r.room)&&(r.trade==null||r.trade.done);
+        public static bool TrialElite(int seed,int room)=>unchecked((uint)(seed^(int)((uint)room*0x9e3779b9u))*0x85ebca6bu)%100<35;
+        public static float EnemyRadius(EnemyState e)=>e.radiusOverride>0?e.radiusOverride:Enemies[e.kind].radius;
+        public static bool StartTrial(Expedition r){
+            if(!CanTrial(r))return false;
+            r.bonusUsed=true;r.elapsed+=12;Begin(r,true);
+            if(TrialElite(r.seed,r.room)){
+                var e=r.enemies.FirstOrDefault(e=>e.kind=="ram");
+                if(e!=null){e.hp*=1.45f;e.maxHp=e.hp;e.radiusOverride=17;e.damageScale*=1.08f;}
+            }
+            return true;
+        }
+        public static EncounterDef Plan(int seed,int room,bool bonus=false,int routeVariant=-1){
             if(bonus)return new EncounterDef{id="bonus",name="Подкрепление",first=new[]{"ram","mortar"}.Concat(Enumerable.Repeat("mite",Math.Min(5,2+room/5))).ToArray(),reserve=Array.Empty<string>(),at=3.1f};
             int boss=-1;
-            if(room==6)boss=10;else if(room==14)boss=11;
-            else if(room%4==0){int slot=(room-1)/4;uint s=(uint)seed;
-                boss=slot==2&&s%5==0?8:slot==3&&s%5==2?9:slot==1&&(s&1)!=0?4:slot==3&&((s>>1)&1)!=0?5:slot==2?new[]{2,6,7}[(int)((s>>2)%3)]:slot;}
+            int cycleSlot=Rules.CycleSlot(room),cycle=(room-1)/16;
+            if(cycleSlot==6)boss=10;else if(cycleSlot==14)boss=11;
+            else if(room%4==0){int slot=(room-1)/4%4;uint s=(uint)seed,c=(uint)cycle;
+                boss=slot==2&&unchecked(s+c)%5==0?8:slot==3&&unchecked(s+c)%5==2?9:slot==1&&(unchecked(s+c)&1)!=0?4:slot==3&&(unchecked((s>>1)+c)&1)!=0?5:slot==0&&(unchecked((s>>2)+c)&1)!=0&&room>4?6:slot==2?new[]{2,6,7}[(int)(unchecked((s>>2)+c)%3)]:slot;}
             if(boss>=0)return new EncounterDef{id=boss>=10?"mini424":"boss",name=BossNames[boss],bossIndex=boss,first=new[]{"boss"},reserve=Array.Empty<string>(),at=3.1f};
-            int i=Array.IndexOf(new[]{1,2,5,6,9,10,13,14},room);
-            int v=i==0?0:i==1?1:i>=2?(new[]{2,3,4,0,1,2}[i-2]+(i>=5?(int)((uint)seed%3):0))%5:0;
+            int v=routeVariant>=0?routeVariant%5:Variant(seed,room);
             var plans=new[]{
                 new EncounterDef{id="intercept",name="Перехват",first=new[]{"dart","mite","mite"},reserve=new[]{"ram","mite","mite"},at=3.7f},
                 new EncounterDef{id="crossfire",name="Перекрёстный огонь",first=new[]{"dart","mortar","mite"},reserve=new[]{"ram","dart","mite"},at=4},
@@ -139,6 +160,7 @@ namespace Overstack {
             Action<List<string>,string> replace=(a,k)=>{int j=a.LastIndexOf("mite");a[j<0?a.Count-1:j]=k;};
             if(room>=5){int slot=(room-1)%4;replace(first,slot==0?"sniper":"repair");if(room>=9){replace(reserve,slot==0?"repair":"sniper");replace(room>=13?first:reserve,slot==0?"interceptor":"splitter");}}
             if(room>=9){var pool=room%4==1?first:reserve;int j=pool.LastIndexOf("mite");if(j<0){pool=pool==first?reserve:first;j=pool.LastIndexOf("mite");}if(j>=0)pool[j]=room%4==1?"engineer":"chameleon";}
+            if(Rules.Biome(room)==4){int j=first.IndexOf("mite");first[j<0?0:j]="mortar";}
             p.first=first.ToArray();p.reserve=reserve.ToArray();return p;
         }
         public static EnemyState Spawn(Expedition r,string kind,float x,float z,int bossIndex=-1,bool mini=false){
@@ -146,11 +168,15 @@ namespace Overstack {
             if(r.encounter=="swarm"&&kind=="mite")hp*=.52f;
             if(r.encounter=="crossfire"&&kind=="dart")hp*=.86f;
             var e=new EnemyState{id=r.nextEnemyId++,kind=kind,x=x,z=z,hp=hp,maxHp=hp,bossIndex=bossIndex,attack=kind=="boss"?1.5f:.65f+(float)Next(ref r.spawnRng)*.7f};
+            e.cryo=kind=="mortar"&&Rules.Biome(r.room)==4;
+            if(r.encounter=="swarm"&&kind=="mite"){e.damageScale=.75f;e.speedScale=1.13f;e.radiusOverride=8;}
+            if(r.encounter=="crossfire"&&kind=="dart")e.damageScale=.85f;
+            if(mini)e.radiusOverride=19;
             r.enemies.Add(e);return e;
         }
         public static void Begin(Expedition r,bool bonus){
             Initialize(r);r.bonusActive=bonus;r.roomTime=0;r.enemies.Clear();r.projectiles.Clear();r.mines.Clear();r.outpost=null;r.counterClock=0;r.invulnerability=.6f;r.focusId=0;r.focusHits=0;
-            var p=Plan(r.seed,r.room,bonus);r.encounter=p.id;r.reserve=p.reserve.ToList();r.reserveAt=p.at;r.phase="combat";
+            var p=Plan(r.seed,r.room,bonus,r.routeRoom==r.room?r.routeVariant:-1);r.encounter=p.id;r.reserve=p.reserve.ToList();r.reserveAt=p.at;r.phase="combat";
             for(int i=0;i<p.first.Length;i++){string kind=p.first[i];float x=(i%3-1)*2.1f,z=3.2f-(i/3)*1.65f;
                 if(kind=="boss"){x=0;z=2.68f;}
                 var e=Spawn(r,kind,x,z,p.bossIndex,p.id=="mini424");if(kind!="boss")e.attack+=i*.22f;

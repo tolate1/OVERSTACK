@@ -18,3 +18,5 @@ Reference 838342490bbaffc9f954369a7e127081cc0262d9. 100 points across ten domain
 Prior 25% was an unweighted estimate before successful R5 CI. 43% is the first coarse weighted estimate; the difference is not a measured like-for-like improvement. Keep it fixed until new evidence changes domain factors. R6 is a candidate.
 
 2026-12-01: 46% (+3 points compared with the same 43% rubric) after successful R8.1 native run 46687520537. Only trade factor raised; no accepted visual domains. R8.2 candidate not yet scored.
+
+R8.2 reward assets/selection smoke passed 46689207953; R9.1 controlled route/disk restore candidate not yet scored. 46% remains current.

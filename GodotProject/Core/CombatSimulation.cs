@@ -40,16 +40,40 @@ namespace Overstack {
             }else Fire(r,e,angle,3.6f,damage);
         }
         static void EnemyTick(Expedition r,EnemyState e,float dt,CombatRules.Effect fx){
-            if(e.hp<=0)return;if(e.kind=="boss"){BossTactics.Tick(r,e,dt,fx);return;}var def=CombatRules.Enemies[e.kind];
+            if(e.hp<=0)return;
+            if(e.cryo&&e.kind=="mortar"){CryoTick(r,e,dt,fx);return;}
+            if(e.kind=="boss"){BossTactics.Tick(r,e,dt,fx);return;}var def=CombatRules.Enemies[e.kind];
             e.slow=Math.Max(0,e.slow-dt);
             if(e.wind>0){e.wind-=dt;if(e.wind<=0){e.wind=0;Attack(r,e,fx);e.attack=e.kind=="boss"?1.5f:e.kind=="sniper"?2.4f:e.kind=="mortar"?2.1f:e.kind=="ram"?1.65f:1.15f;}return;}
             float dist=Dist(r,e),dx=r.x-e.x,dz=r.z-e.z;
             float range=e.kind=="mite"?.54f:e.kind=="ram"?1.9f:e.kind=="interceptor"?.66f:e.kind=="chameleon"?.9f:e.kind=="boss"?2.45f:e.kind=="mortar"||e.kind=="sniper"?3.6f:2.5f;
-            float speed=def.speed/50f*(e.kind=="mite"?1.55f:e.kind=="ram"?1.18f:e.kind=="dart"?1.12f:1)*Math.Min(1.35f,(float)Math.Pow(CombatRules.Difficulty(r),.15))*(e.slow>0?.6f:1);
+            float speed=def.speed/50f*(e.kind=="mite"?1.55f:e.kind=="ram"?1.18f:e.kind=="dart"?1.12f:1)*Math.Min(1.35f,(float)Math.Pow(CombatRules.Difficulty(r),.15))*(e.slow>0?.6f:1)*e.speedScale;
             if(dist>range&&dist>.001f){e.x=Clamp(e.x+dx/dist*speed*dt,-3.3f,3.3f);e.z=Clamp(e.z+dz/dist*speed*dt,-4.8f,4.8f);}
             else if(dist<range*.60f&&e.kind!="ram"&&e.kind!="mite"&&e.kind!="interceptor"&&e.kind!="chameleon"&&dist>.001f){e.x=Clamp(e.x-dx/dist*speed*.45f*dt,-3.3f,3.3f);e.z=Clamp(e.z-dz/dist*speed*.45f*dt,-4.8f,4.8f);}
             e.attack-=dt;
             if(e.attack<=0&&dist<=range+.22f){e.aimX=r.x;e.aimZ=r.z;e.wind=e.kind=="boss"?.85f:e.kind=="mortar"?.78f:e.kind=="sniper"?.65f:e.kind=="ram"?.48f:.28f;e.windTotal=e.wind;}
+        }
+        // Original cryo462: 1.35s wind-up, annulus 24..58 source pixels,
+        // 8px player padding, 3.1s recovery and 148px stand-off.
+        public static AttackZone CryoZone(EnemyState e)=>new AttackZone{kind="annulus",x=e.aimX,z=e.aimZ,inner=.48f,outer=1.16f};
+        static void CryoTick(Expedition r,EnemyState e,float dt,CombatRules.Effect fx){
+            e.slow=Math.Max(0,e.slow-dt);
+            if(e.wind>0){
+                e.wind=Math.Max(0,e.wind-dt);
+                if(e.wind<=0){
+                    fx?.Invoke(e.aimX,e.aimZ,1.16f,.48f,"cryo-ring");
+                    if(CryoZone(e).Hits(r.x,r.z,.16f))CombatRules.Hurt(r,CombatRules.Enemies["mortar"].damage*(float)Math.Pow(CombatRules.Difficulty(r),.65)*e.damageScale,fx);
+                    e.attack=3.1f;
+                }
+                return;
+            }
+            float d=Dist(r,e);
+            if(d>2.96f){
+                float speed=CombatRules.Enemies["mortar"].speed/50f*Math.Min(1.35f,(float)Math.Pow(CombatRules.Difficulty(r),.15))*(e.slow>0?.6f:1);
+                e.x=Clamp(e.x+(r.x-e.x)/d*speed*dt,-3.24f,3.24f);e.z=Clamp(e.z+(r.z-e.z)/d*speed*dt,-4.84f,4.84f);
+            }
+            e.attack-=dt;
+            if(e.attack<=0&&d<4.4f){e.wind=e.windTotal=1.35f;e.aimX=Clamp(r.x,-2.44f,2.44f);e.aimZ=Clamp(r.z,-4.04f,4.04f);}
         }
         static float Closest(float x,float z,ProjectileState p,float window){
             float vv=p.vx*p.vx+p.vz*p.vz,t=vv<=.0001f?0:Clamp(((x-p.x)*p.vx+(z-p.z)*p.vz)/vv,0,Math.Min(window,p.life));
@@ -59,7 +83,7 @@ namespace Overstack {
             if(r.invulnerability>0||CombatRules.Distance(ox,oz,r.x,r.z)<.7f)return false;
             if(r.projectiles.Any(p=>p.life>0&&Closest(ox,oz,p,.2f)<.28f+p.radius&&Closest(r.x,r.z,p,.4f)>.38f+p.radius))return true;
             if(r.enemies.Any(e=>e.hp>0&&e.kind=="boss"&&e.wind>0&&e.wind<=.30f&&e.attackPattern!="volley"&&BossTactics.Zones(r,e).Any(zone=>zone.Hits(ox,oz,.16f))&&!BossTactics.Zones(r,e).Any(zone=>zone.Hits(r.x,r.z,.26f))))return true;
-            return r.enemies.Any(e=>e.hp>0&&e.wind>0&&e.wind<=.30f&&e.kind=="mortar"&&CombatRules.Distance(ox,oz,e.aimX,e.aimZ)<.98f&&CombatRules.Distance(r.x,r.z,e.aimX,e.aimZ)>1.08f);
+            return r.enemies.Any(e=>e.hp>0&&e.wind>0&&e.wind<=.30f&&e.kind=="mortar"&&(e.cryo?CryoZone(e).Hits(ox,oz,.16f)&&!CryoZone(e).Hits(r.x,r.z,.26f):CombatRules.Distance(ox,oz,e.aimX,e.aimZ)<.98f&&CombatRules.Distance(r.x,r.z,e.aimX,e.aimZ)>1.08f));
         }
         public static void Dash(Expedition r,CombatRules.Effect fx){
             if(r.dashClock>0||r.hp<=0)return;
@@ -80,7 +104,7 @@ namespace Overstack {
         }
         public static void Tick(Expedition r,float dt,CombatRules.Effect fx){
             CombatRules.Initialize(r);
-            r.elapsed+=dt;r.roomTime+=dt;r.invulnerability=Math.Max(0,r.invulnerability-dt);r.surge=Math.Max(0,r.surge-dt);r.shotClock-=dt;r.weaponClock-=dt;
+            r.elapsed+=dt;r.activeTime+=dt;r.roomTime+=dt;r.invulnerability=Math.Max(0,r.invulnerability-dt);r.surge=Math.Max(0,r.surge-dt);r.shotClock-=dt;r.weaponClock-=dt;
             r.orbitClock-=dt;r.medicClock-=dt;r.lanceClock-=dt;r.rocketClock-=dt;r.reflectClock-=dt;r.inverterClock-=dt;r.escortClock-=dt;r.outpostClock-=dt;r.counterClock=Math.Max(0,r.counterClock-dt);
             float damage=CombatRules.Damage(r);var target=Target(r,3.44f);
             if(target!=null&&r.shotClock<=0){
@@ -129,7 +153,7 @@ namespace Overstack {
             // Separate actors without frame-dependent overlap or clipping.
             for(int i=0;i<r.enemies.Count;i++)for(int j=i+1;j<r.enemies.Count;j++){
                 var a=r.enemies[i];var b=r.enemies[j];if(a.hp<=0||b.hp<=0||a.kind=="boss"||b.kind=="boss"||a.kind=="turret"||b.kind=="turret")continue;
-                float dx=b.x-a.x,dz=b.z-a.z,l=CombatRules.Distance(a.x,a.z,b.x,b.z),gap=(CombatRules.Enemies[a.kind].radius+CombatRules.Enemies[b.kind].radius+3)/50;
+                float dx=b.x-a.x,dz=b.z-a.z,l=CombatRules.Distance(a.x,a.z,b.x,b.z),gap=(CombatRules.EnemyRadius(a)+CombatRules.EnemyRadius(b)+3)/50;
                 if(l>.001f&&l<gap){float push=Math.Min((gap-l)*.5f,.7f*dt);a.x=Clamp(a.x-dx/l*push,-3.3f,3.3f);a.z=Clamp(a.z-dz/l*push,-4.8f,4.8f);b.x=Clamp(b.x+dx/l*push,-3.3f,3.3f);b.z=Clamp(b.z+dz/l*push,-4.8f,4.8f);}
             }
             foreach(var p in r.projectiles){
