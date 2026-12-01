@@ -1,0 +1,15 @@
+# U1.1 — native combat and expedition progression
+
+Baseline U0: d36de9ef3eb972a712ccb1f4757e58d86956d6dc. Source package run 46636843920 completed successfully (not an Editor build).
+
+## Gameplay implementation
+- CombatRules and CombatSimulation now own the native combat domain. Ported all 30 original artifact definitions, rarity weights and initial working effects, all 12 enemy stat definitions, five regular encounter rosters, boss identities including two minibosses, reserve formations and original difficulty formulas. Includes critical shots, stacking damage/rate/armor/HP/speed, proc effects, lifesteal-like kill repair, cooldown attacks, mine, turret, escort, reflection, absorption, precise dodge/counterattack.
+- Native enemy attacks use projectiles, swept collision, windups, area mortar impacts, line sniper shots, ram charge, repairs, splitter children, engineer turrets, four boss pattern families. Original individual 12 boss attack choreography, advanced actor behavior, exact proc recursion/synergy tree, projectile cells, original hull-specific mechanics and animation parity remain open. No claim of identical combat balance.
+- Native scene integrates enemies, projectiles, attack telegraphs and deployable geometry. Scene presentation still a blockout for hulls/enemies/biomes and some FX. Original 22 exported meshes and 14 sound files remain.
+- Reward selection after clear (first sector/main bosses/minibosses three; other sectors two), persistent artifact stacks, additional optional wave, supply purchase and one repair. Supply is currently an optional overlay in the previous cleared sector rather than a separate original shop-sector scene. Loot stream independent from combat. Existing cargo/trade/contract profile remains.
+- Native two-grid pointer interaction with source grab offset, target footprint preview, move/return/in-grid placement, rotate while dragging, cancel and selection/transfer fallback. Uses temporary IMGUI coordinate conversion. Real Editor and device pointer behavior not yet verified.
+- Serialized state expanded; older U0 profiles initialized without deleting prior cargo or banked funds. Web active-run import still unavailable.
+
+## Evidence
+Exact commit 93016aa6b4968234f839ce468eb4013b9635cdf1, Actions run 46638503760, job 142611210585: standalone .NET C# domain compiled and executed; 6000-crate distribution matches web (1,108,215 primary / 1,397,555 gross); partial sale, duplicate guard, placement; 30 catalog entries, 12 enemy definitions, original first encounter, deployables, swept projectile collision, reward choice and supply purchase checks passed. Model export: 22 meshes, 36,468 triangles; 14 WAVs. Artifact 15483916099 generated. Later drag and save-validation changes require exact package check and actual Editor validation.
+No Unity Editor or native player run available in this environment; source package success is not Unity compilation. No new AAA approval or main merge. Next U1 priority: exact combat/biome/hull visual parity, native responsive UI and real Editor build, then Hangar 2.0 from master roadmap.
