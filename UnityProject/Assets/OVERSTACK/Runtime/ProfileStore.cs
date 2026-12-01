@@ -4,12 +4,14 @@ using UnityEngine;
 
 namespace Overstack {
     public static class ProfileStore {
-        static string PathName=>Path.Combine(Application.persistentDataPath,"overstack-unity-v1.json");
+        public static string PathName=>Path.Combine(Application.persistentDataPath,"overstack-unity-v1.json");
         public static string Error { get; private set; }
         static bool Valid(Profile p) {
-            if(p==null||p.version!=1||p.credits<0||p.owned==null||p.receipts==null)return false;
+            if(p==null||p.version!=1||p.credits<0||p.owned==null||p.receipts==null||!p.owned.Contains("pulse")||!p.owned.Contains(p.weapon)||!Array.Exists(Rules.Hulls,h=>h.id==p.hull))return false;
+            if(p.receipts.Exists(x=>x==null||string.IsNullOrEmpty(x.id)||x.amount<=0||x.bonus<0))return false;
+            var ids=new System.Collections.Generic.HashSet<string>();foreach(var x in p.receipts)if(!ids.Add(x.id))return false;
             var r=p.run;
-            return r==null || (r.cargo!=null&&r.cargo.Valid()&&r.enemies!=null&&r.sales!=null&&r.crate!=null&&r.crate.hold!=null&&r.crate.hold.Valid()
+            return r==null || (r.cargo!=null&&r.cargo.Valid()&&r.enemies!=null&&r.sales!=null&&r.crate!=null&&r.crate.hold!=null&&r.crate.hold.Valid()&&r.crate.spot>=0&&r.crate.spot<5&&r.crate.room==r.room&&r.crate.revealed!=null&&Array.Exists(Rules.Hulls,h=>h.id==r.hull)&&Array.Exists(Rules.Weapons,w=>w==r.weapon)
                 && !r.cargo.items.Exists(i=>r.crate.hold.items.Exists(q=>q.id==i.id)));
         }
         public static Profile Load() {
