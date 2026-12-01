@@ -1411,6 +1411,64 @@ def crate_scene_485(page, ctx, size):
     shot(page,'crate-scene-settled-485')
     assert page.evaluate("S.loot474.cursor===0&&S.cargo465.items.length===0&&validSave(read(STORE))")
 
+def loot_identification_508(page, ctx, size):
+    # Test the actual encounter and sealed contents, not a mock rarity card.
+    page.emulate_media(reduced_motion='no-preference')
+    page.evaluate("__test.reset(47533);__test.clear();__test.debugOff();take(S.offered[0])")
+    p=page.locator('.worldLoot474')
+    if not page.evaluate('__test.worldLoot474().near'):
+        p.click()
+        page.wait_for_function('__test.worldLoot474().near&&!__test.worldLoot474().flight')
+    # Opening and skip-opening in the same browser task avoids a timing
+    # assumption about the world hinge, but identification remains live.
+    hidden=page.evaluate("""()=>{const b=document.querySelector('.worldLoot474');b.click();b.click();
+      const slots=[...document.querySelectorAll('.lootSlot475')];
+      const tray=document.querySelector('.lootTray475');
+      return {count:slots.length,neutral:slots.every(e=>e.dataset.state==='hidden'&&!e.dataset.tier489&&e.style.getPropertyValue('--slot-rare')==='#95a19a'&&e.getAttribute('aria-label')==='Неизвестный предмет'),
+      marks:[...tray.querySelectorAll('.lootScan508 i')].map(e=>e.dataset.state),
+      locked:document.querySelector('#cargoAccept').disabled,
+      state:JSON.stringify(S.loot474.contents),cursor:S.loot474.cursor,
+      credits:meta466().credits,rng:JSON.stringify([spawnState,combatState,lootState])}
+    }""")
+    assert hidden['count']==3 and hidden['neutral'] and hidden['locked'] and hidden['marks']==['scanning','unknown','unknown'],hidden
+    assert hidden['cursor']==0
+    # Enabling reduced motion mid-identification must complete immediately
+    # without additional reveal timers or changing the saved contents.
+    page.emulate_media(reduced_motion='reduce')
+    page.wait_for_function("document.querySelector('.lootTray475')?.dataset.identifying508==='false'")
+    assert page.locator('#cargoAccept').is_enabled()
+    assert page.locator('.lootSkip476').is_hidden()
+    assert page.locator('.lootSlot475 .lootTier477').all_text_contents()==['I','II','IV']
+    assert page.locator('.lootScan508 i[data-state=identified]').count()==3
+    assert page.locator('.cargoReveal .lootGrade508').inner_text()=='Обычный · I'
+    assert page.evaluate("JSON.stringify(S.loot474.contents)")==hidden['state']
+    assert page.evaluate("JSON.stringify([spawnState,combatState,lootState])")==hidden['rng']
+    assert page.evaluate('meta466().credits')==hidden['credits']
+    assert page.evaluate("S.loot474.cursor===0&&validSave(read(STORE))")
+    # Quiet reopening, no reroll and no second identification sequence.
+    page.emulate_media(reduced_motion='no-preference')
+    page.evaluate('openCargo()')
+    assert page.locator('.lootTray475').get_attribute('data-identifying508')=='false'
+    assert page.locator('.lootSlot475[data-fresh477]').count()==0
+    assert page.locator('#cargoAccept').is_enabled()
+    page.click('#cargoReject')
+    assert page.locator('.cargoReveal .lootGrade508').inner_text()=='Необычный · II'
+    page.click('#cargoReject')
+    assert page.locator('.cargoReveal .lootGrade508').inner_text()=='Легендарный · IV'
+    assert page.locator('.lootSlot475[data-tier489="3"] .lootTier477').evaluate("e=>getComputedStyle(e,':after').width")=='22px'
+    for selector in ('#cargoAccept','#cargoReject','#lootRotate480'):
+        control=page.locator(selector)
+        control.scroll_into_view_if_needed()
+        assert control.evaluate("""e=>{const r=e.getBoundingClientRect(),at=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return r.height>=44&&r.left>=0&&r.right<=innerWidth+1&&!!at&&(at===e||e.contains(at))}"""),selector
+    assert page.evaluate("""()=>[...document.querySelectorAll('.lootSlot475 small,.lootMeta477,.lootSlot475,.cargoReveal > span')].every(e=>e.scrollWidth<=e.clientWidth+1)""")
+    shot(page,f'loot-legendary-class-508-{size[0]}')
+    assert page.evaluate("JSON.stringify(S.loot474.contents)")==hidden['state']
+    assert page.evaluate('S.loot474.cursor===2&&S.cargo465.items.length===0&&validSave(read(STORE))')
+    page.click('#cargoAccept')
+    assert page.evaluate('S.loot474.cursor===3&&S.cargo465.items.length===1&&validSave(read(STORE))')
+    shot(page,f'loot-legendary-stowed-508-{size[0]}')
+
+
 def rarity_reveal_489(page, ctx, size):
     # Four rarity signatures via actual deterministic encounters. CSS lighting
     # never changes item geometry, timing of storage commits, or control locks.
@@ -1744,7 +1802,7 @@ def check(browser, fn, size):
     options = {'viewport':{'width':size[0],'height':size[1]},'device_scale_factor':1}
     if fn.__name__ in ('trade_touch_tap','world_loot_touch_476'):
         options['has_touch']=True
-    recording = size == (390,844) and fn.__name__ in ('home','cargo','trade','garage','pickup_rearrange','pickup_fragmentation','trade_vfx_capture','natural_combat_capture','evacuation_471','world_loot_474','loot_motion_475','manifest_transfer_478','direct_pickup_479','rotate_pending_480','loaded_hinge_483','rarity_reveal_489','cargo_weight_490','cargo_return_492','physical_full_cargo_493','world_trader_494','trade_cargo_projection_495','settlement_presentation_496')
+    recording = size == (390,844) and fn.__name__ in ('home','cargo','trade','garage','pickup_rearrange','pickup_fragmentation','trade_vfx_capture','natural_combat_capture','evacuation_471','world_loot_474','loot_motion_475','manifest_transfer_478','direct_pickup_479','rotate_pending_480','loaded_hinge_483','rarity_reveal_489','loot_identification_508','cargo_weight_490','cargo_return_492','physical_full_cargo_493','world_trader_494','trade_cargo_projection_495','settlement_presentation_496')
     if recording:
         options.update(record_video_dir=str(folder/'motion'),record_video_size={'width':390,'height':844})
     context = browser.new_context(**options)
@@ -1792,8 +1850,9 @@ for size in [(320,568),(390,844),(430,932),(1100,820)]:
     suite.extend((fn,size) for fn in (home,combat,home_hulls))
 for size in [(320,568),(390,844),(430,932)]:
     suite.extend((fn,size) for fn in (cargo,cargo_rarity,trade,garage,pickup_overflow_retry,cargo_stability_473,cargo_repeat_473,world_loot_474,world_loot_press_476,manifest_layout_477,valuable_discard_481))
+suite.extend((loot_identification_508,size) for size in [(320,568),(390,844),(430,932),(1100,820)])
 suite.extend((fn,(390,844)) for fn in (lab_cargo,reduced_cargo,packing_stress,cargo_cancel,cargo_audio,trade_gestures,trade_touch_tap,catalog_identity,pickup_fragmentation,sale_navigation,pickup_rearrange,pickup_budget,sale_persistence,trade_scaling,trade_vfx_capture,natural_combat_capture,audio_live,performance_probe,trade_transfer_restore,lab_meta,evacuation_471,weapon_vfx_472,expedition_policy_472,trade_write_failure_473,multi_loot_475,loot_motion_475,world_loot_touch_476,loot_skip_476,manifest_transfer_478,direct_pickup_479,rotate_pending_480,physical_crate_contents_482,loaded_hinge_483,crate_scene_485,rarity_reveal_489,cargo_weight_490,cargo_return_492,physical_full_cargo_493,world_trader_494,trade_cargo_projection_495,settlement_presentation_496))
-priority={'world_trader_494':0,'trade_cargo_projection_495':1,'settlement_presentation_496':2,'manifest_layout_477':3,'world_loot_474':4,'trade':5}
+priority={'loot_identification_508':-1,'world_trader_494':0,'trade_cargo_projection_495':1,'settlement_presentation_496':2,'manifest_layout_477':3,'world_loot_474':4,'trade':5}
 suite.sort(key=lambda pair:priority.get(pair[0].__name__,6))
 known={f'{fn.__name__}-{size[0]}' for fn,size in suite}
 assert len(known)==len(suite), 'Duplicate QA case identity'
