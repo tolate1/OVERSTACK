@@ -104,7 +104,7 @@ function drawCargo495(z,mx,my,near,reduce){
   }
   if(sprite?.image.complete&&sprite.image.naturalWidth&&sprite.bounds){
    const [bx,by,bw,bh]=sprite.bounds,size=Math.min(34,21+Math.sqrt(item.w*item.h)*5),scale=size/Math.max(bw,bh);
-   ctx.fillStyle='#03090699';ctx.beginPath();ctx.ellipse(x,y+7,15,4,0,TAU);ctx.fill();
+   ctx.fillStyle='#03090699';ctx.beginPath();ctx.ellipse(x,y+7,15,4,0,0,TAU);ctx.fill();
    ctx.drawImage(sprite.image,bx,by,bw,bh,x-bw*scale/2,y-bh*scale/2,bw*scale,bh*scale)
   }
   if(q.phase==='scan'&&!reduce&&near){

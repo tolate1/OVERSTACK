@@ -8,8 +8,11 @@ from playwright.sync_api import sync_playwright
 root = Path(__file__).resolve().parent
 parser = argparse.ArgumentParser()
 parser.add_argument('--browser', choices=['firefox', 'webkit'], required=True)
+parser.add_argument('--case', action='append', default=[], help='Exact case name, e.g. world_trader_494-390; repeat for multiple cases. Omit for full suite.')
 args = parser.parse_args()
 folder = root / 'qa-results' / args.browser
+if args.case:
+    folder = folder / 'focused'
 folder.mkdir(parents=True, exist_ok=True)
 class QAHandler(SimpleHTTPRequestHandler):
     def end_headers(self):
@@ -1765,19 +1768,30 @@ def check(browser, fn, size):
     print(name, result['status'], flush=True)
     return result
 
-report = {'browser':args.browser,'status':'blocked','cases':[], 'aaa_visual_score':None}
+# Build the same complete suite once; prioritize the current R3 regression
+# cases, but do not drop any existing cases or count focused runs as full QA.
+suite=[]
+for size in [(320,568),(390,844),(430,932),(1100,820)]:
+    suite.extend((fn,size) for fn in (home,combat,home_hulls))
+for size in [(320,568),(390,844),(430,932)]:
+    suite.extend((fn,size) for fn in (cargo,cargo_rarity,trade,garage,pickup_overflow_retry,cargo_stability_473,cargo_repeat_473,world_loot_474,world_loot_press_476,manifest_layout_477,valuable_discard_481))
+suite.extend((fn,(390,844)) for fn in (lab_cargo,reduced_cargo,packing_stress,cargo_cancel,cargo_audio,trade_gestures,trade_touch_tap,catalog_identity,pickup_fragmentation,sale_navigation,pickup_rearrange,pickup_budget,sale_persistence,trade_scaling,trade_vfx_capture,natural_combat_capture,audio_live,performance_probe,trade_transfer_restore,lab_meta,evacuation_471,weapon_vfx_472,expedition_policy_472,trade_write_failure_473,multi_loot_475,loot_motion_475,world_loot_touch_476,loot_skip_476,manifest_transfer_478,direct_pickup_479,rotate_pending_480,physical_crate_contents_482,loaded_hinge_483,crate_scene_485,rarity_reveal_489,cargo_weight_490,cargo_return_492,physical_full_cargo_493,world_trader_494,trade_cargo_projection_495,settlement_presentation_496))
+priority={'world_trader_494':0,'trade_cargo_projection_495':1,'settlement_presentation_496':2,'manifest_layout_477':3,'world_loot_474':4,'trade':5}
+suite.sort(key=lambda pair:priority.get(pair[0].__name__,6))
+known={f'{fn.__name__}-{size[0]}' for fn,size in suite}
+assert len(known)==len(suite), 'Duplicate QA case identity'
+unknown=set(args.case)-known
+report = {'browser':args.browser,'scope':'focused' if args.case else 'full','requested_cases':args.case,'full_case_count':len(suite),'status':'blocked','cases':[], 'aaa_visual_score':None}
 try:
+    if unknown:
+        raise ValueError(f'Unknown focused QA cases: {sorted(unknown)}')
+    selected=[(fn,size) for fn,size in suite if not args.case or f'{fn.__name__}-{size[0]}' in args.case]
+    assert selected, 'Empty QA selection'
     with sync_playwright() as pw:
         browser = getattr(pw,args.browser).launch(timeout=20000)
         try:
-            for size in [(320,568),(390,844),(430,932),(1100,820)]:
-                for fn in (home,combat,home_hulls):
-                    report['cases'].append(check(browser,fn,size))
-            for size in [(320,568),(390,844),(430,932)]:
-                for fn in (cargo,cargo_rarity,trade,garage,pickup_overflow_retry,cargo_stability_473,cargo_repeat_473,world_loot_474,world_loot_press_476,manifest_layout_477,valuable_discard_481):
-                    report['cases'].append(check(browser,fn,size))
-            for fn in (lab_cargo,reduced_cargo,packing_stress,cargo_cancel,cargo_audio,trade_gestures,trade_touch_tap,catalog_identity,pickup_fragmentation,sale_navigation,pickup_rearrange,pickup_budget,sale_persistence,trade_scaling,trade_vfx_capture,natural_combat_capture,audio_live,performance_probe,trade_transfer_restore,lab_meta,evacuation_471,weapon_vfx_472,expedition_policy_472,trade_write_failure_473,multi_loot_475,loot_motion_475,world_loot_touch_476,loot_skip_476,manifest_transfer_478,direct_pickup_479,rotate_pending_480,physical_crate_contents_482,loaded_hinge_483,crate_scene_485,rarity_reveal_489,cargo_weight_490,cargo_return_492,physical_full_cargo_493,world_trader_494,trade_cargo_projection_495,settlement_presentation_496):
-                report['cases'].append(check(browser,fn,(390,844)))
+            for fn,size in selected:
+                report['cases'].append(check(browser,fn,size))
         finally:
             browser.close()
         report['status'] = 'passed' if all(c['status']=='passed' for c in report['cases']) else 'failed'

@@ -33,3 +33,4 @@ for file in ('OVERSTACK.html','baseline.html','Component_Lab_4.67.html'):
             tmp.flush()
             print(f'Checking {file}: {name}', flush=True)
             subprocess.run(['node','--check',tmp.name],check=True)
+            subprocess.run(['node','--expose-internals',str(root/'canvas_arity_check.cjs'),tmp.name,'module' if module else 'script'],check=True)
