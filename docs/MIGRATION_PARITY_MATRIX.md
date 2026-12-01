@@ -7,12 +7,14 @@ Reference 838342490bbaffc9f954369a7e127081cc0262d9. 100 points across ten domain
 | Environment, camera and movement | 10 | 0.50 | 5.00 | R2/R3 asset and camera checks passed; mobile and reference comparison open. |
 | Player/enemy/boss art and motion | 12 | 0.50 | 6.00 | 767 baked poses and basic runtime pose/armor checks passed; dynamic modules, rotors, exact motion open. |
 | Combat, AI, weapons and artifacts | 10 | 0.50 | 5.00 | First encounter simulation and controlled boss warning tested; full roster/tactics parity open. |
-| Combat VFX and audio | 10 | 0.50 | 5.00 | R5 smoke passed; full authored FX and audio parity open. |
-| Crates, loot and inventory | 10 | 0.50 | 5.00 | R1–R5 opening/transfer smoke passed; R6 candidate not yet tested. |
-| Trading, contracts and economy | 12 | 0.25 | 3.00 | Partial sale smoke exists; original choreography and complete parity not demonstrated. |
-| Main UI, hangar and screen motion | 8 | 0.25 | 2.00 | Basic native implementation; no original appearance/motion acceptance. |
+| Combat VFX and audio | 10 | 0.50 | 5.00 | R8.1 13 source cargo cues baked and routing passed; listening, limiter, exact FX and motion parity remain open. |
+| Crates, loot and inventory | 10 | 0.50 | 5.00 | R8.1 opening, grid clamp, transfer and large crate smoke passed; real drag/touch and exact visual comparison still open. |
+| Trading, contracts and economy | 12 | 0.50 | 6.00 | R8.1 exact native smoke passed safe partial sale, original pose and all three risky relay/abort fixtures. Full natural run, save-resume and visual motion still open. |
+| Main UI, hangar and screen motion | 8 | 0.25 | 2.00 | R8.1 menu art/settings smoke passed; actual home screenshot shows texture clipping, fixed in R8.2 candidate. Reward/supply and hangar acceptance open. |
 | Responsive input and mobile | 8 | 0.25 | 2.00 | Keyboard axes checked; real touch and safe areas open. |
 | Build, regression and optimization | 8 | 0.50 | 4.00 | Native build/smoke/Windows export passed; full expedition, platform and benchmark acceptance open. |
-| **Total** | **100** | | **43.00** | |
+| **Total** | **100** | | **46.00** | |
 
 Prior 25% was an unweighted estimate before successful R5 CI. 43% is the first coarse weighted estimate; the difference is not a measured like-for-like improvement. Keep it fixed until new evidence changes domain factors. R6 is a candidate.
+
+2026-12-01: 46% (+3 points compared with the same 43% rubric) after successful R8.1 native run 46687520537. Only trade factor raised; no accepted visual domains. R8.2 candidate not yet scored.

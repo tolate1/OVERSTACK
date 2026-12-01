@@ -109,7 +109,7 @@ namespace Overstack {
             profile=old;message=ProfileStoreGodot.Error;dirty=true;if(R!=null)Rebuild();return false;
         }
         string flightTarget="";
-        void Switch(string next){if(screen!=next){ClearCargoInteraction();tradeAbortConfirm=false;}screen=next;touch=-1;flightTarget="";engineMoving=false;mousePilot=false;dirty=true;if(next=="receipt")receiptAt=0;SetCamera();SyncAudioLoops();}
+        void Switch(string next){if(screen!=next){ClearCargoInteraction();tradeAbortConfirm=false;if(next=="reward"){rewardChoice=null;rewardDetails=false;}}screen=next;touch=-1;flightTarget="";engineMoving=false;mousePilot=false;dirty=true;if(next=="receipt")receiptAt=0;SetCamera();SyncAudioLoops();}
         void Enter(int room){
             R.room=room;R.trade=null;R.x=0;R.z=-3.4f;R.crate=Rules.Generate(R.seed,room);
             R.bonusUsed=false;R.supplyVisited=false;R.repaired=false;R.supply.Clear();R.offered.Clear();CombatRules.Begin(R,false);
@@ -496,14 +496,8 @@ namespace Overstack {
                     }else Btn(page,discardId!=""?"Подтвердить удаление":"Выбросить",170,720,294,52,DiscardSelected,false,item!=null);
                     Btn(page,"Закрыть отсек",16,786,448,52,()=>Switch(both?"world":"pause"));
                     break;}
-                case "reward":
-                    Header("Сектор зачищен","Выбери один артефакт");int i=0;
-                    foreach(var id in R.offered){var a=CombatRules.Artifact(id);int y=105+i++*150;Fill(page,16,y,448,140,Card);Text(page,a.name+" ×"+(R.Stacks(id)+1),28,y+8,420,34,25);Text(page,a.description,28,y+44,420,34,17,Muted);Btn(page,"Выбрать",28,y+85,424,45,()=>{if(Commit(()=>CombatRules.TakeReward(R,id)))Switch("world");},true);}
-                    Text(page,string.Join(" · ",R.artifacts.Select(a=>CombatRules.Artifact(a.id).name+" ×"+a.count)),20,580,440,220,16,Muted);break;
-                case "supply":
-                    Header("Снабжение",R.shards+" осколков",()=>Switch("world"));int k=0;
-                    foreach(var o in R.supply){var a=CombatRules.Artifact(o.id);int y=110+k++*145;Text(page,a.name,20,y,440,35,25);Text(page,a.description,20,y+35,440,32,17,Muted);Btn(page,o.bought?"Куплено":"Купить "+o.price,20,y+72,440,52,()=>Commit(()=>CombatRules.BuySupply(R,o.id)),true,!o.bought&&R.shards>=o.price);}
-                    Btn(page,"Ремонт +25% HP · "+CombatRules.Price(R,8),20,500,440,58,()=>Commit(()=>CombatRules.Repair(R)),false,!R.repaired&&R.shards>=CombatRules.Price(R,8));break;
+                case "reward":RenderReward();break;
+                case "supply":RenderSupply();break;
                 case "trade":{
                     var buyer=Rules.Buyer(R.room);
                     Header(buyer.name,"ТОРГОВАЯ ТОЧКА "+R.room,()=>Switch("world"));
@@ -583,7 +577,7 @@ namespace Overstack {
         }
         async void RunSmoke(){
             try{
-                VerifyOriginalMenu();VerifyOriginalAudio();
+                VerifyOriginalMenu();VerifyOriginalAudio();VerifyRewardAssets();
                 await Capture("home_original");
                 Switch("settings");dirty=false;BuildPage();await Capture("settings_audio");
                 Switch("home");dirty=false;BuildPage();
@@ -637,7 +631,12 @@ namespace Overstack {
                 }
                 if(R.hp<=0||R.enemies.Count+R.reserve.Count!=0||R.kills<6)throw new Exception("first encounter movement policy failed: "+R.hp+" HP, "+R.kills+" kills");
                 GD.Print("G1_NATURAL_DOMAIN_COMBAT_OK kills="+R.kills+" hp="+R.hp+" elapsed="+R.elapsed+" initial="+firstHp);
-                CombatRules.Clear(R);Switch("reward");Commit(()=>CombatRules.TakeReward(R,R.offered[0]));Switch("world");SyncArt(0);
+                CombatRules.Clear(R);Switch("reward");dirty=false;BuildPage();await Capture("reward_original");
+                int oldStacks=R.artifacts.Sum(p=>p.count);string chosen=R.offered[0];SelectReward(chosen);
+                if(R.artifacts.Sum(p=>p.count)!=oldStacks||R.phase!="reward")throw new Exception("Reward selection changed ownership");
+                AcquireReward(false);
+                if(R.phase!="exit"||R.artifacts.Sum(p=>p.count)!=oldStacks+1||R.offered.Count!=0)throw new Exception("Reward commit");
+                GD.Print("G1_R_REWARD_SELECTION_OK");SyncArt(0);
                 R.x=CratePos().X;R.z=CratePos().Z;// Capture from the authored automatic-approach standoff, not on top of the crate.
                 R.z=Mathf.Clamp(CratePos().Z-1.08f,-4.85f,4.85f);SyncArt(0);
                 var originalCamera=cam.Position;float originalSize=cam.Size;OpenCrate();
@@ -694,6 +693,7 @@ namespace Overstack {
                 if(R.trade==null||!R.trade.done||profile.credits<=0||R.cargo.items.Count!=1||R.cargo.items[0].id!=keep.id)throw new Exception("partial settlement");
                 int bank=profile.credits;if(Rules.Settle(profile)||profile.credits!=bank)throw new Exception("duplicate payout");
                 await ToSignal(GetTree().CreateTimer(.8),SceneTreeTimer.SignalName.Timeout);await Capture("receipt");
+                CombatRules.PrepareSupply(R);Switch("supply");dirty=false;BuildPage();await Capture("supply_original");Switch("receipt");
                 // Controlled risky route fixtures: interruption, retained relay progress, abort and immutable quote.
                 var checkpoint=ProfileStoreGodot.Copy(profile);
                 foreach(int room in new[]{6,10,14}){

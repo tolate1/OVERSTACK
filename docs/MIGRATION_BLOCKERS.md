@@ -13,3 +13,5 @@
 - R7 compile failed CS0136 price; R7.1 renamed linePrice. New exact CI must pass all prior and risk gates before declaring stable.
 
 - R7.1 compiled, smoke failed line 584 (HUD not built); fix explicit synchronous test build in R7.2/R8.1, verify CI. WebKit failed in 46669525103; Firefox passed. Exact native audio/visual/input acceptance open.
+
+- R8.1 native successful (46687520537), previous HUD/risk failure resolved. Visual review: home craft and thumbnail oversized due to TextureRect min-size ordering; missing physical launch diorama; R8.2 fixes candidate. Reward UI visual, source full game parity, audio listening, actual touch, save-resume, browser WebKit remain open.

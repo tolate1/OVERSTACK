@@ -12,8 +12,26 @@ namespace Overstack {
         }
         Texture2D HomeLandscape()=>GD.Load<Texture2D>("res://Assets/OriginalArt/home_landscape.jpg");
         TextureRect MenuArt(Texture2D tex,float x,float y,float w,float h,bool cover=false){
-            var n=new TextureRect{Texture=tex,Position=new Vector2(x,y),Size=new Vector2(w,h),ExpandMode=TextureRect.ExpandModeEnum.IgnoreSize,StretchMode=cover?TextureRect.StretchModeEnum.KeepAspectCovered:TextureRect.StretchModeEnum.KeepAspectCentered,MouseFilter=Control.MouseFilterEnum.Ignore};
-            page.AddChild(n);return n;
+            // Set IgnoreSize before assigning the texture. Otherwise its intrinsic
+            // minimum size clamps Size and Godot does not shrink it afterward.
+            var n=new TextureRect{ExpandMode=TextureRect.ExpandModeEnum.IgnoreSize,StretchMode=cover?TextureRect.StretchModeEnum.KeepAspectCovered:TextureRect.StretchModeEnum.KeepAspectCentered,MouseFilter=Control.MouseFilterEnum.Ignore,Texture=tex};
+            page.AddChild(n);n.Position=new Vector2(x,y);n.Size=new Vector2(w,h);
+            if(smoke&&(Math.Abs(n.Size.X-w)>.1f||Math.Abs(n.Size.Y-h)>.1f))throw new InvalidOperationException("Menu art size clamped");
+            return n;
+        }
+        void FrontPanel(float x,float y,float width,float height){
+            var panel=new Panel{Position=new Vector2(x,y),Size=new Vector2(width,height),MouseFilter=Control.MouseFilterEnum.Ignore};
+            var s=new StyleBoxFlat{BgColor=new Color("#202020f5"),BorderColor=new Color("#ffffff25")};s.SetBorderWidthAll(1);s.SetCornerRadiusAll(18);
+            panel.AddThemeStyleboxOverride("panel",s);page.AddChild(panel);
+        }
+        Button FrontButton(string text,float x,float y,float width,float height,Action action,bool primary=false){
+            var b=Btn(page,text,x,y,width,height,action,primary);
+            foreach(var key in new[]{"normal","hover","pressed","disabled"}){
+                Color color=primary?new Color(key=="pressed"?"#d5d5cf":"#eeeee9"):new Color(key=="pressed"?"#363636":"#202020f5");
+                var s=new StyleBoxFlat{BgColor=color,BorderColor=new Color("#ffffff25")};s.SetBorderWidthAll(primary?0:1);s.SetCornerRadiusAll(14);
+                b.AddThemeStyleboxOverride(key,s);
+            }
+            b.AddThemeColorOverride("font_color",primary?new Color("#202020"):new Color("#eeeee9"));return b;
         }
         void RouteTrack(float y,int current){
             for(int i=1;i<=16;i++){float h=i==current||i%4==0?7:4;
@@ -26,22 +44,30 @@ namespace Overstack {
             grad.Colors=new[]{new Color("#0b141a8a"),new Color("#10181b00"),new Color("#10181b00"),new Color("#0b1115cc"),new Color("#0b1115")};
             var tex=new GradientTexture2D{Gradient=grad,Width=1,Height=854,FillFrom=Vector2.Zero,FillTo=new Vector2(0,1)};
             var shade=new TextureRect{Texture=tex,Position=Vector2.Zero,Size=new Vector2(480,854),ExpandMode=TextureRect.ExpandModeEnum.IgnoreSize,StretchMode=TextureRect.StretchModeEnum.Scale,MouseFilter=Control.MouseFilterEnum.Ignore};page.AddChild(shade);
-            Text(page,"OVERSTACK",20,22,360,50,37,Colors.White);
-            Text(page,"Экспедиция в неизвестность",22,73,340,26,15,new Color("#c1c6c4"));
+            // Original mark() two angled silhouettes.
+            var mark=new Polygon2D{Polygon=new[]{new Vector2(2,25),new Vector2(15,3),new Vector2(27,3),new Vector2(14,25)},Color=new Color("#eeeee9"),Position=new Vector2(20,25)};page.AddChild(mark);
+            var mark2=new Polygon2D{Polygon=new[]{new Vector2(15,32),new Vector2(28,10),new Vector2(40,10),new Vector2(27,32)},Color=new Color("#eeeee9"),Position=new Vector2(20,25)};page.AddChild(mark2);
+            Text(page,"OVERSTACK",68,22,330,40,31,Colors.White);
+            Text(page,"Экспедиция в неизвестность",68,61,340,23,14,new Color("#c1c6c4"));
             Btn(page,"⚙",410,24,50,50,()=>{settingsReturn="home";Switch("settings");});
-            var craft=MenuArt(BayImage(R?.hull??profile.hull,"hangar"),44,138,392,330);
-            var tween=craft.CreateTween().SetLoops();
-            tween.TweenProperty(craft,"position:y",130f,3.5f).SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
-            tween.TweenProperty(craft,"position:y",138f,3.5f).SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
-            Fill(page,16,490,448,216,new Color("#18211eeb"));
+            // 5.08 uses the stationary hull at 8% / 3%, 84% / 66% of
+            // a 760:460 diorama, with exact deck and support artwork.
+            const float dx=27,dy=184,dw=426,dh=426f*460/760;
+            MenuArt(GD.Load<Texture2D>("res://Assets/OriginalArt/launch-support.svg"),dx,dy+dh*.74f,dw,dh);
+            MenuArt(GD.Load<Texture2D>("res://Assets/OriginalArt/launch-deck.svg"),dx,dy,dw,dh);
+            MenuArt(BayImage(R?.hull??profile.hull,"hangar"),dx+dw*.08f,dy+dh*.03f,dw*.84f,dh*.66f);
+            FrontPanel(16,490,448,216);
             Text(page,R==null?"Новый забег":"Экспедиция",28,505,310,38,27,Ink);
             Text(page,R==null?"16 секторов · 4 босса":Rules.Hull(R.hull).name,28,546,300,28,16,Muted);
             Text(page,(R?.room??1).ToString("00")+" / 16",338,515,112,38,20,Gold);
             RouteTrack(583,R?.room??1);
-            Btn(page,R==null?"Играть  →":"Продолжить  →",28,607,424,54,()=>{if(R==null)Switch("contracts");else Resume();},true);
-            if(R!=null)Btn(page,"Новый забег  ›",28,666,424,34,()=>{restartReturn="home";Switch("restart");});
-            Btn(page,"Ангар",16,722,218,82,Hangar);MenuArt(BayImage(profile.hull,"thumb"),22,732,60,60);
-            Btn(page,"Рекорды",246,722,218,82,()=>Switch("records"));
+            FrontButton(R==null?"Играть  →":"Продолжить  →",28,607,424,54,()=>{if(R==null)Switch("contracts");else Resume();},true);
+            if(R!=null)FrontButton("Новый забег  ›",28,666,424,34,()=>{restartReturn="home";Switch("restart");});
+            else FrontButton("Контракты  ›",28,666,424,34,()=>Switch("contracts"));
+            FrontButton("",16,722,218,82,Hangar);MenuArt(BayImage(profile.hull,"thumb"),24,734,58,58);
+            Text(page,"Ангар",90,732,135,27,17);Text(page,Rules.Hull(profile.hull).name,90,760,135,24,13,Muted);
+            FrontButton("",246,722,218,82,()=>Switch("records"));
+            Text(page,"▥",258,734,48,54,31);Text(page,"Рекорды",314,732,140,27,17);Text(page,profile.runs==0?"Нет забегов":"Сектор "+profile.best,314,760,140,24,13,Muted);
             Text(page,profile.credits+" кр.",24,812,432,26,15,Gold);
         }
         void RenderContracts(){
@@ -85,6 +111,7 @@ namespace Overstack {
         void VerifyOriginalMenu(){
             if(HomeLandscape()==null)throw new InvalidOperationException("Missing original home landscape");
             foreach(var h in Rules.Hulls){BayImage(h.id,"hangar");BayImage(h.id,"thumb");}
+            foreach(var key in new[]{"launch-support","launch-deck"})if(GD.Load<Texture2D>("res://Assets/OriginalArt/"+key+".svg")==null)throw new InvalidOperationException("Original diorama missing "+key);
             GD.Print("G1_R_ORIGINAL_MENU_ART_OK");
         }
     }

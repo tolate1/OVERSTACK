@@ -36,5 +36,25 @@ for hull in ('scout','tank','striker','vector','frontier'):
         prefix,payload=bay[hull][pose].split(',',1)
         ext,sig={'data:image/webp;base64':('webp',b'RIFF'),'data:image/png;base64':('png',b'\x89PNG\r\n\x1a\n'),'data:image/jpeg;base64':('jpg',b'\xff\xd8')}[prefix]
         save('bay_'+hull+'_'+pose+'.'+ext,payload,sig)
+# Restore all 30 original reward/upgrade illustrations, including
+# the 12 later vector assignments. Keep exact source bytes.
+prop,_=json.JSONDecoder().raw_decode(raw.split(b'const PROP_ART=',1)[1].decode('utf-8'))
+for key,kind,payload in re.findall(rb'PROP_ART\.([a-z]+)="data:image/([^;]+);base64,([A-Za-z0-9+/=]+)"',raw):
+    prop[key.decode()]='data:image/'+kind.decode()+';base64,'+payload.decode()
+assert len(prop)==30
+for key,uri in prop.items():
+    prefix,payload=uri.split(',',1)
+    ext,sig={'data:image/png;base64':('png',b'\x89PNG\r\n\x1a\n'),'data:image/svg+xml;base64':('svg',b'<svg')}[prefix]
+    save('artifact_'+key+'.'+ext,payload,sig)
+# Authored launch pad and support from the original CSS, not a new model.
+for key in ('launch-deck','launch-support'):
+    m=re.search(rb'\.'+key.encode()+rb'\s*\{[^}]*?url\([\'"]?data:image/svg\+xml;base64,([A-Za-z0-9+/=]+)',raw)
+    assert m, key
+    original=base64.b64decode(m.group(1),validate=True)
+    data=original.lstrip(b"'") # one stray leading quote in source support SVG
+    assert data.startswith(b'<svg')
+    (out/(key+'.svg')).write_bytes(data)
+    report['assets'][key+'.svg']=hashlib.sha256(data).hexdigest()
+    if data!=original:report.setdefault('normalizations',{})[key]='removed one leading source quote; source sha256 '+hashlib.sha256(original).hexdigest()
 (out/'provenance.json').write_text(json.dumps(report,indent=2)+'\n')
 print('Restored',len(report['assets']),'byte-identical original visual assets')
