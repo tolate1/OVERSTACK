@@ -28,7 +28,7 @@ namespace Overstack {
         static Vector2[] LRect(float x,float y,float w,float h)=>new[]{new Vector2(x,y),new Vector2(x+w,y),new Vector2(x+w,y+h),new Vector2(x,y+h)};
         void BuildLanceMount(){
             lanceMount=new Node3D{Name="DorsalLance452"};world.AddChild(lanceMount);
-            var baseDisc=GradientMesh(lanceMount,"DorsalPivot",t=>Disc(t,Vector3.Zero,8*19*2.45f/272/ArtPixelsPerUnit,new Color("#20343b")), .265f,2);
+            // The fixed dorsal pivot is now part of the exact source-composited hull.
             lanceRecoil=new Node3D{Name="Recoil"};lanceMount.AddChild(lanceRecoil);
             LancePlate(lanceRecoil,"GunHousing",new[]{new Vector2(-5,-3),new Vector2(2,-3),new Vector2(5,-2),new Vector2(5,2),new Vector2(2,3),new Vector2(-5,3),new Vector2(-7,1),new Vector2(-7,-1)},true,Colors.White,.28f);
             foreach(int side in new[]{-1,1})LancePlate(lanceRecoil,"Rail"+side,new[]{new Vector2(0,side*.8f),new Vector2(11,side*.8f),new Vector2(13,side*1.7f),new Vector2(12,side*2.7f),new Vector2(0,side*2.7f)},true,Colors.White,.281f);

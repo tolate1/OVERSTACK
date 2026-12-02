@@ -104,7 +104,77 @@ with sync_playwright() as pw:
           g.fillStyle=v;g.fillRect(0,0,128,128);return c.toDataURL('image/png').split(',')[1];
         }""",rgb)
         save_fx('fx_light_'+name,encoded)
+    # Render the original evolution function on a transparent Image to obtain
+    # individual source-over layers, and on the real recovered chassis for
+    # independent golden compositions. Never alter its drawing instructions.
+    page.add_script_tag(content=section('const evolutionMounts=','function titanAngle433('))
+    report['hull_evolution']={}
+    for hull in ('scout','tank','striker','vector','frontier'):
+        base64_png=base64.b64encode((fx_out/('actor_'+hull+'.png')).read_bytes()).decode('ascii')
+        result=page.evaluate("""async ({hull,base64_png})=>{
+          const tile=272,pitch=274,cols=7,rows=4;
+          const canvas=()=>{let c=document.createElement('canvas');c.width=c.height=tile;return c};
+          const load=async uri=>{let i=new Image();i.src=uri;await i.decode();return i};
+          const base=await load('data:image/png;base64,'+base64_png);
+          const transparent=await load(canvas().toDataURL());
+          const atlas=document.createElement('canvas');atlas.width=cols*pitch;atlas.height=rows*pitch;
+          const g=atlas.getContext('2d'),layers=[];
+          const put=(i,c)=>g.drawImage(c,i%cols*pitch+1,Math.floor(i/cols)*pitch+1,tile,tile);
+          const baseTile=canvas();baseTile.getContext('2d').drawImage(base,0,0,tile,tile);put(0,baseTile);
+          let i=1;
+          evolutionCache.clear();
+          for(const id of evolutionIds)for(const count of [1,3,6]){
+            const c=evolvedHull(hull,transparent,{[id]:count});
+            const data=c.getContext('2d').getImageData(0,0,tile,tile).data;
+            let visible=0;for(let p=3;p<data.length;p+=4)if(data[p]>8)visible++;
+            if(visible<50)throw Error('Missing evolution layer '+hull+' '+id+' '+count);
+            layers.push(c);put(i++,c);
+          }
+          for(const id of ['rocket','lance']){
+            const c=evolvedHull(hull,transparent,{[id]:1});
+            layers.push(c);put(i++,c);
+          }
+          if(i!==27)throw Error('Evolution atlas layout');
+          // Source order: three side-mounted modules (both disjoint sides),
+          // five central/outer modules, rocket, lance. Verify representative
+          // mixtures and all-tier cases against the unchanged source renderer.
+          const cases=[[1,1,1,1,1,1,1,1,1,1],[3,3,3,3,3,3,3,3,1,1],
+            [6,6,6,6,6,6,6,6,1,1],[0,6,1,3,0,6,3,1,1,0],
+            [6,1,0,6,3,1,0,6,0,1],[3,0,6,1,6,0,1,3,1,1]];
+          let peak=0,mean=0;
+          for(const counts of cases){
+            const bag=Object.fromEntries([...evolutionIds,'rocket','lance'].map((id,j)=>[id,counts[j]]));
+            evolutionCache.clear();
+            const direct=evolvedHull(hull,base,bag);
+            const c=canvas(),q=c.getContext('2d');q.drawImage(baseTile,0,0);
+            for(let j=0;j<10;j++)if(counts[j]){
+              const idx=j<8?j*3+[1,3,6].indexOf(counts[j]):24+j-8;
+              q.drawImage(layers[idx],0,0);
+            }
+            const a=q.getImageData(0,0,tile,tile).data,b=direct.getContext('2d').getImageData(0,0,tile,tile).data;
+            let sum=0,max=0;
+            for(let p=0;p<a.length;p+=4){
+              for(let k=0;k<4;k++){
+                const v=k===3?Math.abs(a[p+3]-b[p+3]):Math.abs(a[p+k]*a[p+3]/255-b[p+k]*b[p+3]/255);
+                max=Math.max(max,v);sum+=v;
+              }
+            }
+            peak=Math.max(peak,max);mean=Math.max(mean,sum/a.length);
+            if(counts.slice(0,8).every(n=>n===6)&&counts[8]&&counts[9])put(27,direct);
+          }
+          // Small premultiplied rounding differences are expected when an
+          // intermediate transparent canvas is quantized to 8 bits.
+          if(peak>12||mean>.20)throw Error('Evolution compositing mismatch '+hull+' '+peak+' '+mean);
+          return {png:atlas.toDataURL('image/png').split(',')[1],peak,mean,cases:cases.length};
+        }""",{'hull':hull,'base64_png':base64_png})
+        data=base64.b64decode(result['png'],validate=True)
+        assert data.startswith(b'\x89PNG\r\n\x1a\n') and struct.unpack('>II',data[16:24])==(1918,1096)
+        name='evolution_'+hull
+        (out/(name+'.png')).write_bytes(data)
+        report['hull_evolution'][name]={'sha256':hashlib.sha256(data).hexdigest(),
+            'tile':272,'pitch':274,'columns':7,'layers':26,'golden_tile':27,
+            'comparison_cases':result['cases'],'max_premultiplied_error':result['peak'],'mean_error':result['mean']}
     browser.close()
-assert len(report['atlases'])==60 and len(report['fx'])==4
+assert len(report['atlases'])==60 and len(report['fx'])==4 and len(report['hull_evolution'])==5
 (out/'provenance.json').write_text(json.dumps(report,indent=2)+'\n',encoding='utf-8')
-print('G1_R_ORIGINAL_COMBAT_BAKE_OK: 60 atlases, 780 source pose frames')
+print('G1_R_ORIGINAL_COMBAT_BAKE_OK: 60 atlases, 780 source pose frames; 5 evolution atlases, 30 source comparisons')

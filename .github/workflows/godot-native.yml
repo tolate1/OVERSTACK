@@ -84,6 +84,9 @@ jobs:
           grep -q G1_R_EXPEDITION_ROUTE_OK godot-render.log
           grep -q G1_R_DISK_RESTORE_OK godot-render.log
           grep -q G1_R_CRYO_ART_OK godot-render.log
+          grep -q 'G1_R_HULL_EVOLUTION_OK.*source_composited=true' godot-render.log
+          test "$(grep -c G1_R_EVOLUTION_PIXEL_DIFF godot-render.log)" -eq 5
+          for hull in scout tank striker vector frontier; do test -s "captures/evolution_${hull}_tier3.png"; done
           grep -q G1_R_TRADE_DISK_OK godot-render.log
           for image in cargo receipt hangar arena_original arena_moving_exhaust merchant_original crate_closed crate_open_mid crate_open_full enemy_windup boss_warning boss_armor_damaged original_combat_fx cargo_large_crate trade_negotiation trade_scan trade_carry trade_seat home_original settings_audio reward_original supply_original supply_route evacuation cryo_sector cryo_warning debrief_success; do test -s "captures/$image.png"; done
       - name: Install official export templates
