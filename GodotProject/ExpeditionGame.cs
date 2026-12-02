@@ -875,6 +875,7 @@ namespace Overstack {
                 await VerifyBossHardware();
                 await VerifyBossAtmosphere();
                 await VerifyBossArmorAndArrival();
+                await VerifyHullIndicators();
                 await VerifyBasicEnemyBehavior();
                 await VerifyEnergyCells();
                 await VerifyTacticalEnemies();

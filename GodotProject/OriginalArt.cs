@@ -169,7 +169,8 @@ namespace Overstack {
             originalEngineIdle=BuildEngineTrail(craft,hull,false);
             originalEngineMoving=BuildEngineTrail(craft,hull,true);
             engineMoving=false;SyncOriginalEngine();
-            originalHullShadow=OriginalPlane(world,"OriginalHullShadow","hull_shadow",2*19*1.32f/ArtPixelsPerUnit,2*19*1.11f/ArtPixelsPerUnit,new Vector2(.5f,.5f),.015f,-1);
+            originalHullShadow=OriginalPlane(world,"OriginalHullShadow","fx_enemy_contact_shadow",3*19/ArtPixelsPerUnit,3*19/ArtPixelsPerUnit,new Vector2(.5f,.5f),.015f,-5);
+            BuildHullIndicators(craft,hull);
         }
         void SyncOriginalHullShadow(){
             if(GodotObject.IsInstanceValid(originalHullShadow))originalHullShadow.Position=ship.Position+ArtOffset(3,19*.25f+3,.015f);
@@ -177,6 +178,7 @@ namespace Overstack {
             // The original actor is rendered at 78% opacity during invulnerability.
             if(GodotObject.IsInstanceValid(originalHull))SetFXAlpha(originalHull,R.invulnerability>0?.78f:1f);
             SyncHullEvolution();
+            SyncHullIndicators();
         }
         // Original web draw(): image at (-80,-180,520,880) in a 360x520
         // battlefield. The portable simulation uses source pixels / 50.
