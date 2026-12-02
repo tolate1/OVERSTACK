@@ -1,40 +1,32 @@
 using Godot;
 using System;
-using System.Linq;
 using System.Threading.Tasks;
 namespace Overstack {
     public partial class ExpeditionGame {
         Node3D lanceMount,lanceRecoil;
-        MeshInstance3D lanceCharge;
-        MeshInstance3D[] lanceLeds;
-        void ResetLanceMount(){lanceMount=lanceRecoil=null;lanceCharge=null;lanceLeds=null;}
-        // Pixel geometry of lanceTurret452(), drawn as native planar triangles.
-        // Gradient is interpolated across the plate; no generic GLB gun.
-        MeshInstance3D LancePlate(Node3D root,string name,Vector2[] p,bool metal,Color flat,float layer){
-            Color Metal(float y){
-                float q=Mathf.Clamp((y+3.3f)/6.6f,0,1);
-                Color[] c={new("#e1e3cc"),new("#9bada8"),new("#60787b"),new("#263b42")};
-                float[] t={0,.35f,.48f,1};int i=q<=t[1]?0:q<=t[2]?1:2;
-                return c[i].Lerp(c[i+1],(q-t[i])/(t[i+1]-t[i]));
-            }
-            return GradientMesh(root,name,t=>{
-                Vector3 V(Vector2 a)=>new(a.X/ArtPixelsPerUnit,0,a.Y/ArtPixelsPerUnit);
-                for(int i=1;i<p.Length-1;i++){
-                    foreach(var v in new[]{p[0],p[i],p[i+1]})FXVert(t,V(v),metal?Metal(v.Y):flat);
-                }
-                if(metal)for(int i=0;i<p.Length;i++)Strip(t,V(p[i]),V(p[(i+1)%p.Length]),.55f/ArtPixelsPerUnit,new Color("#26393d"),new Color("#26393d"));
-            },layer,4);
+        MeshInstance3D lanceBody;
+        int lancePose=-1;
+        const int LanceSteps=120,LanceColumns=11,LanceWidth=128,LanceHeight=48,LancePitchX=130,LancePitchY=50;
+        void ResetLanceMount(){lanceMount=lanceRecoil=null;lanceBody=null;lancePose=-1;}
+        // The sealed Canvas function supplies all colors, gradient stops,
+        // strokes, fractional fill coverage and threshold LED states.
+        // Floor quantization preserves the source 1/3, 2/3 and ready thresholds.
+        static int LancePose(float charge)=>charge>=1?LanceSteps:Math.Clamp(Mathf.FloorToInt(Mathf.Clamp(charge,0,1)*LanceSteps),0,LanceSteps-1);
+        void SetLancePose(int pose){
+            if(lancePose==pose)return;
+            var mat=(StandardMaterial3D)lanceBody.MaterialOverride;
+            mat.Uv1Scale=new Vector3((LanceWidth-1f)/(LanceColumns*LancePitchX),(LanceHeight-1f)/(LanceColumns*LancePitchY),1);
+            mat.Uv1Offset=new Vector3((pose%LanceColumns*LancePitchX+1.5f)/(LanceColumns*LancePitchX),(pose/LanceColumns*LancePitchY+1.5f)/(LanceColumns*LancePitchY),0);
+            lancePose=pose;
         }
-        static Vector2[] LRect(float x,float y,float w,float h)=>new[]{new Vector2(x,y),new Vector2(x+w,y),new Vector2(x+w,y+h),new Vector2(x,y+h)};
         void BuildLanceMount(){
             lanceMount=new Node3D{Name="DorsalLance452"};world.AddChild(lanceMount);
-            // The fixed dorsal pivot is now part of the exact source-composited hull.
             lanceRecoil=new Node3D{Name="Recoil"};lanceMount.AddChild(lanceRecoil);
-            LancePlate(lanceRecoil,"GunHousing",new[]{new Vector2(-5,-3),new Vector2(2,-3),new Vector2(5,-2),new Vector2(5,2),new Vector2(2,3),new Vector2(-5,3),new Vector2(-7,1),new Vector2(-7,-1)},true,Colors.White,.28f);
-            foreach(int side in new[]{-1,1})LancePlate(lanceRecoil,"Rail"+side,new[]{new Vector2(0,side*.8f),new Vector2(11,side*.8f),new Vector2(13,side*1.7f),new Vector2(12,side*2.7f),new Vector2(0,side*2.7f)},true,Colors.White,.281f);
-            LancePlate(lanceRecoil,"ChargeChannel",LRect(-3,-.65f,15,1.3f),false,new Color("#192e35"),.282f);
-            lanceCharge=LancePlate(lanceRecoil,"ChargeFill",LRect(0,-.45f,15,.9f),false,Colors.White,.283f);
-            lanceLeds=Enumerable.Range(0,3).Select(i=>LancePlate(lanceRecoil,"ChargeLed"+i,LRect(-5+i*2,-2.5f,1.1f,1),false,Colors.White,.284f)).ToArray();
+            lanceBody=OriginalPlane(lanceRecoil,"SourceTurret","combat_atlas/lance_charge",32f/ArtPixelsPerUnit,12f/ArtPixelsPerUnit,new Vector2(.5f,.5f),.28f,4);
+            // OriginalPlane uses negative screen axes; the established turret
+            // pivot uses simulation +X/+Z. Keep the existing aiming convention.
+            lanceBody.Rotation=new Vector3(0,Mathf.Pi,0);
+            lancePose=-1;
         }
         void SyncLanceMount(){
             if(R.Stacks("lance")==0){Remove(lanceMount);ResetLanceMount();return;}
@@ -44,9 +36,7 @@ namespace Overstack {
             float charge=Mathf.Clamp(1-R.lanceClock/4.5f,0,1),recoil=age>=0?Mathf.Max(0,1-age/.2f)*1.6f:0;
             lanceMount.Position=P(R.x,R.z);lanceMount.Rotation=new Vector3(0,-angle,0);
             lanceRecoil.Position=new Vector3(-recoil/ArtPixelsPerUnit,0,0);
-            lanceCharge.Position=new Vector3(-3/ArtPixelsPerUnit,.283f,0);lanceCharge.Scale=new Vector3(Math.Max(.0001f,charge),1,1);lanceCharge.Visible=charge>0;
-            ((StandardMaterial3D)lanceCharge.MaterialOverride).AlbedoColor=new Color(charge>=1?"#e1fbff":"#83cbd8");
-            for(int i=0;i<3;i++)((StandardMaterial3D)lanceLeds[i].MaterialOverride).AlbedoColor=new Color(charge>=(i+1)/3f?"#d7f7ff":"#516766");
+            SetLancePose(LancePose(charge));
         }
         void SyncHeatMarks(EnemyState e,Node3D n,EnemyVisual v){
             bool hot=R.phase=="combat"&&e.hp>0&&CombatRules.Pair(R,"lance","rocket")&&e.heatUntil>R.activeTime&&!(e.kind=="chameleon"&&e.wind<=0&&CombatRules.Distance(R.x,R.z,e.x,e.z)>1.1f);
@@ -73,15 +63,22 @@ namespace Overstack {
                 if(R.Stacks("needle")==0)CombatRules.Grant(R,"needle");
                 var e=CombatRules.Spawn(R,"ram",0,2);e.hp=e.maxHp=10000;
                 R.lanceClock=0;SyncArt(0);
-                if(lanceMount==null||!lanceCharge.Visible||lanceCharge.Scale.X<.99f)throw new Exception("Lance ready mount");
+                if(lanceMount==null||lancePose!=120||lanceBody==null)throw new Exception("Lance ready mount");
+                var tex=((StandardMaterial3D)lanceBody.MaterialOverride).AlbedoTexture;
+                if(tex.GetWidth()!=1430||tex.GetHeight()!=550)throw new Exception("Lance atlas dimensions");
+                if(LancePose(0)!=0||LancePose(.329f)!=39||LancePose(1f/3)!=40||LancePose(.665f)!=79||LancePose(2f/3)!=80||LancePose(.999f)!=119||LancePose(1)!=120)throw new Exception("Lance charge thresholds");
+                await Capture("original_lance_ready");
                 CombatSimulation.TickLance(R,FX);SyncArt(0);
-                if(lanceCharge.Visible||Math.Abs(lanceRecoil.Position.X)<.02f||!originalEnemyVisuals[e.id].heatMarks.Visible)throw new Exception("Lance recoil/heat");
+                if(lancePose!=0||Math.Abs(lanceRecoil.Position.X)<.02f||!originalEnemyVisuals[e.id].heatMarks.Visible)throw new Exception("Lance recoil/heat");
                 await Capture("original_lance_mount_and_heat");
                 R.activeTime+=.25f;R.lanceClock=4.25f;SyncArt(0);
-                if(Math.Abs(lanceRecoil.Position.X)>.001f||!lanceCharge.Visible)throw new Exception("Lance recovery");
+                if(Math.Abs(lanceRecoil.Position.X)>.001f||lancePose<6||lancePose>7)throw new Exception("Lance recovery");
+                R.lanceClock=2.25f;SyncArt(0);
+                if(lancePose!=60)throw new Exception("Lance half charge");
+                await Capture("original_lance_half_charge");
                 R.activeTime+=3;SyncArt(0);
                 if(originalEnemyVisuals[e.id].heatMarks.Visible)throw new Exception("Heat expiration");
-                GD.Print("G1_R_LANCE_MOUNT_OK charge recoil heat expiration");
+                GD.Print("G1_R_LANCE_MOUNT_OK charge recoil heat expiration source_poses=121");
             }finally{profile=snapshot;Rebuild();}
         }
     }

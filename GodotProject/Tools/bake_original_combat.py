@@ -108,6 +108,30 @@ with sync_playwright() as pw:
     # individual source-over layers, and on the real recovered chassis for
     # independent golden compositions. Never alter its drawing instructions.
     page.add_script_tag(content=section('const evolutionMounts=','function titanAngle433('))
+    # Execute the unchanged source turret on 121 charge states at 4x
+    # authoring resolution. Recoil and aiming remain continuous native transforms.
+    lance=page.evaluate("""()=>{
+      const atlas=document.createElement('canvas');atlas.width=1430;atlas.height=550;
+      const g=atlas.getContext('2d');let signatures=new Set();
+      for(let n=0;n<=120;n++){
+        const c=document.createElement('canvas');c.width=128;c.height=48;
+        const q=c.getContext('2d');q.translate(64,24);q.scale(4,4);
+        lanceTurret452(q,n/120,0);
+        const d=q.getImageData(0,0,128,48).data;
+        let visible=0;for(let i=3;i<d.length;i+=4)if(d[i]>8)visible++;
+        if(visible<500)throw Error('Missing lance pose '+n);
+        for(let x=0;x<128;x++)if(d[x*4+3]||d[((47*128+x)*4)+3])throw Error('Lance vertical clipping');
+        for(let y=0;y<48;y++)if(d[(y*128)*4+3]||d[(y*128+127)*4+3])throw Error('Lance horizontal clipping');
+        signatures.add(c.toDataURL());g.drawImage(c,n%11*130+1,Math.floor(n/11)*50+1);
+      }
+      if(signatures.size!==121)throw Error('Duplicate lance charge poses '+signatures.size);
+      return atlas.toDataURL('image/png').split(',')[1];
+    }""")
+    data=base64.b64decode(lance,validate=True)
+    assert data.startswith(b'\x89PNG\r\n\x1a\n') and struct.unpack('>II',data[16:24])==(1430,550)
+    (out/'lance_charge.png').write_bytes(data)
+    report['lance_charge']={'sha256':hashlib.sha256(data).hexdigest(),'poses':121,
+        'tile':[128,48],'pitch':[130,50],'columns':11,'source_scale':4}
     report['hull_evolution']={}
     for hull in ('scout','tank','striker','vector','frontier'):
         base64_png=base64.b64encode((fx_out/('actor_'+hull+'.png')).read_bytes()).decode('ascii')
@@ -177,4 +201,4 @@ with sync_playwright() as pw:
     browser.close()
 assert len(report['atlases'])==60 and len(report['fx'])==4 and len(report['hull_evolution'])==5
 (out/'provenance.json').write_text(json.dumps(report,indent=2)+'\n',encoding='utf-8')
-print('G1_R_ORIGINAL_COMBAT_BAKE_OK: 60 atlases, 780 source pose frames; 5 evolution atlases, 30 source comparisons')
+print('G1_R_ORIGINAL_COMBAT_BAKE_OK: 60 atlases, 780 source pose frames; 5 evolution atlases, 30 source comparisons; 121 lance poses')
