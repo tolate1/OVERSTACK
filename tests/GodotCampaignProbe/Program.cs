@@ -322,8 +322,32 @@ static class Probe {
         if(Math.Abs(children[0].x-children[1].x)<.87f||Math.Abs(children[0].z-children[1].z)<.35f)throw new Exception("Split offsets");
         Console.WriteLine("GODOT_BASIC_ENEMIES_OK dart projectile cap strafe contact split children");
     }
+    static void CheckEnergyCells(){
+        var r=new Expedition{hull="scout",hp=100,phase="combat",x=0,z=0};
+        CombatRules.Initialize(r);
+        var e=CombatRules.Spawn(r,"ram",.8f,0);
+        CombatRules.DropCell(r,e);if(r.cells.Count!=0)throw new Exception("No drop with ready dash");
+        r.dashClock=3;
+        for(int i=0;i<11;i++){e.x=.7f+i*.01f;CombatRules.DropCell(r,e);}
+        if(r.cells.Count!=10||Math.Abs(r.cells[0].x-.71f)>.001f)throw new Exception("Cell capacity FIFO");
+        r.cells.Clear();e.kind="mite";CombatRules.DropCell(r,e);if(r.cells.Count!=0)throw new Exception("Ineligible enemy");
+        e.kind="ram";e.role="elite";e.x=.8f;r.dashClock=0;r.hp=50;
+        CombatRules.Hit(r,e,e.hp,"shot");
+        if(r.cells.Count!=1||r.cells[0].heal!=8)throw new Exception("Elite drop");
+        r.dashClock=3;CombatSimulation.CollectCells(r,.1f,null);
+        if(r.cells.Count!=1||r.cells[0].x>=.8f)throw new Exception("Magnet");
+        CombatSimulation.CollectCells(r,.3f,null);
+        if(r.cells.Count!=0||Math.Abs(r.dashClock-1.75f)>.001f||Math.Abs(r.hp-58)>.001f)throw new Exception("Pickup amount");
+        r.cells.Add(new EnergyCellState{x=2,z=2,life=.1f,heal=8});
+        CombatSimulation.CollectCells(r,.2f,null);if(r.cells.Count!=0||r.hp!=58)throw new Exception("Expired cell");
+        r.cells.Add(new EnergyCellState{x=2,z=2,heal=8});
+        r.cells.Add(new EnergyCellState{x=-2,z=2});
+        CombatRules.Clear(r);
+        if(r.cells.Count!=0||r.dashClock!=0||Math.Abs(r.hp-66)>.001f)throw new Exception("Clear collection");
+        Console.WriteLine("GODOT_ENERGY_CELLS_OK eligibility FIFO magnet expiry elite heal clear");
+    }
     static int Main(string[] args){
-        CheckRocket();CheckLance();CheckAuxiliary();CheckDefenseRelay();CheckProcBudget();CheckPilot();CheckEnemyCharge();CheckBasicEnemies();
+        CheckRocket();CheckLance();CheckAuxiliary();CheckDefenseRelay();CheckProcBudget();CheckPilot();CheckEnemyCharge();CheckBasicEnemies();CheckEnergyCells();
         var attempts=new List<Attempt>();
         foreach(int seed in new[]{12345,20261201,777})
             foreach(string hull in new[]{"scout","tank","striker","vector","frontier"}){

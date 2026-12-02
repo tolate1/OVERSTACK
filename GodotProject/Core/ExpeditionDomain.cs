@@ -71,6 +71,11 @@ namespace Overstack {
     }
     [Serializable] public sealed class ProjectileState { public float x,z,vx,vz,damage,life,radius=.13f; public string source; }
     [Serializable] public sealed class ArtifactStack { public string id; public int count; }
+    [Serializable] public sealed class EnergyCellState {
+        public float x,z,life=6;
+        public int heal;
+        public bool Valid()=>float.IsFinite(x)&&float.IsFinite(z)&&float.IsFinite(life)&&Math.Abs(x)<=3.6f&&Math.Abs(z)<=5.2f&&life>0&&life<=6&&(heal==0||heal==8);
+    }
     [Serializable] public sealed class MineState { public float x,z,arm=.45f,life=6; }
     [Serializable] public sealed class OutpostState { public float x,z,life=5,shot=.55f,last=-100,angle; }
     [Serializable] public sealed class SupplyOffer { public string id; public int price; public bool bought; }
@@ -85,6 +90,7 @@ namespace Overstack {
         public float facingX,facingZ=1,counterClock,outpostClock;
         public bool damperArmed;
         public List<MineState> mines=new List<MineState>();
+        public List<EnergyCellState> cells=new List<EnergyCellState>();
         public OutpostState outpost;
         public RocketState rocket;
         public float lanceLast=-100,lanceAngle,escortLast=-100,escortAngle,medicLast=-100;

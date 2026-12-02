@@ -99,7 +99,20 @@ namespace Overstack {
             if(r.phase!="reward"||!r.offered.Contains(id)||!Grant(r,id))return false;
             r.offered.Clear();r.bonusActive=false;r.phase="exit";return true;
         }
+        // Original dropCell/collectCells: bounded per-sector pickup list.
+        public static void DropCell(Expedition r,EnemyState e){
+            if(r.phase!="combat"||(e.kind!="ram"&&e.kind!="dart"&&e.kind!="mortar"))return;
+            if(r.dashClock<=.15f&&!(e.role=="elite"&&r.hp<MaxHp(r)))return;
+            if(r.cells.Count>=10)r.cells.RemoveAt(0);
+            r.cells.Add(new EnergyCellState{x=e.x,z=e.z,heal=e.role=="elite"?8:0});
+        }
+        public static void ApplyCell(Expedition r,EnergyCellState c){
+            r.dashClock=Math.Max(0,r.dashClock-1.25f);
+            if(c.heal>0)r.hp=Math.Min(MaxHp(r),r.hp+MaxHp(r)*c.heal/100);
+        }
         public static void Clear(Expedition r){
+            foreach(var cell in r.cells)ApplyCell(r,cell);
+            r.cells.Clear();
             r.shards+=r.bonusActive?6:4;r.projectiles.Clear();r.mines.Clear();r.outpost=null;r.rocket=null;r.fireLinkId=0;r.fireLinkRoom=0;r.fireLinkUntil=0;
             if(r.room%4==0&&!r.bonusActive)r.hp=Math.Min(MaxHp(r),r.hp+MaxHp(r)*.12f);
             int count=(r.room==1||r.room%4==0)&&!r.bonusActive?3:2;
@@ -175,7 +188,7 @@ namespace Overstack {
             r.enemies.Add(e);return e;
         }
         public static void Begin(Expedition r,bool bonus){
-            Initialize(r);r.bonusActive=bonus;r.roomTime=0;r.enemies.Clear();r.projectiles.Clear();r.mines.Clear();r.outpost=null;r.rocket=null;r.fireLinkId=0;r.fireLinkRoom=0;r.fireLinkUntil=0;r.counterClock=0;r.invulnerability=.6f;r.focusId=0;r.focusHits=0;
+            Initialize(r);r.bonusActive=bonus;r.roomTime=0;r.enemies.Clear();r.projectiles.Clear();r.mines.Clear();r.cells.Clear();r.outpost=null;r.rocket=null;r.fireLinkId=0;r.fireLinkRoom=0;r.fireLinkUntil=0;r.counterClock=0;r.invulnerability=.6f;r.focusId=0;r.focusHits=0;
             var p=Plan(r.seed,r.room,bonus,r.routeRoom==r.room?r.routeVariant:-1);r.encounter=p.id;r.reserve=p.reserve.ToList();r.reserveAt=p.at;r.phase="combat";
             for(int i=0;i<p.first.Length;i++){string kind=p.first[i];float x=(i%3-1)*2.1f,z=3.2f-(i/3)*1.65f;
                 if(kind=="boss"){x=0;z=2.68f;}
@@ -213,7 +226,7 @@ namespace Overstack {
             e.hp-=amount;
             fx?.Invoke(e.x,e.z,dealt,0,source=="shot"&&amount>baseDamage*1.5f?"critical-number":"hit-number");
             if(e.hp<=0){
-                r.kills++;r.surge=3;var d=Enemies[e.kind];
+                r.kills++;r.surge=3;DropCell(r,e);var d=Enemies[e.kind];
                 float factor=e.bossIndex>=10?.72f:r.encounter=="swarm"&&e.kind=="mite"?.65f:e.role=="elite"?1.5f:1;
                 r.shards+=(int)Math.Floor(d.shards*Math.Pow(Difficulty(r),.55)*factor);
                 r.hp=Math.Min(MaxHp(r),r.hp+Math.Min(1.5f*N(r,"patch"),.04f*MaxHp(r))*(Pair(r,"shell","patch")&&r.hp<MaxHp(r)*.5f?1.5f:1));

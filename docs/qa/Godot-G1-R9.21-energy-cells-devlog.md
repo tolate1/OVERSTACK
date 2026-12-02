@@ -1,0 +1,4 @@
+# R9.21 — source energy cell mechanics
+
+
+R9.21 candidate: R9.20 campaign 46804060279 passed and native 46804060186 compiled at inspection. Reference 022.part dropCell/collectCells/paintCells and 023.part clear. Add optional persisted energy cells (max 10 FIFO, six seconds, eligibility ram/dart/mortar, elite heal 8%, dash reduction 1.25s, radius43 magnet with source speed, pickup18px). Collect before projectile updates, auto-collect remaining cells at combat clear, clear on sector entry/trade transition. Native source battery shape, halo, fade; pickup effect approximation. Domain tests eligibility, FIFO, magnet, expiration, elite heal and clear; native disk roundtrip and capture. No new currency. Remaining tactical enemy behavior, exact pickup sound and elite encounter generation open. 46% remains; CI pending.

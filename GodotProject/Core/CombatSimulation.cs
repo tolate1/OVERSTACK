@@ -322,6 +322,22 @@ namespace Overstack {
             }
             return 1+.6f*N(r,"focus");
         }
+        public static void CollectCells(Expedition r,float dt,CombatRules.Effect fx){
+            if(r.phase!="combat"||r.hp<=0||dt<0)return;
+            foreach(var c in r.cells.ToArray()){
+                c.life-=dt;
+                float d=CombatRules.Distance(r.x,r.z,c.x,c.z);
+                if(d<.86f&&d>0){
+                    float amount=Math.Min(d,dt*(1.8f+(.86f-d)*5));
+                    c.x+=(r.x-c.x)*amount/d;c.z+=(r.z-c.z)*amount/d;
+                    d=CombatRules.Distance(r.x,r.z,c.x,c.z);
+                }
+                if(d<.36f&&c.life>0){
+                    CombatRules.ApplyCell(r,c);r.cells.Remove(c);
+                    fx?.Invoke(r.x,r.z,r.x,r.z,"cell-pickup");
+                }else if(c.life<=0)r.cells.Remove(c);
+            }
+        }
         public static void Tick(Expedition r,float dt,CombatRules.Effect fx){
             CombatRules.Initialize(r);
             r.damageEvents=0;
@@ -368,6 +384,7 @@ namespace Overstack {
                 float dx=b.x-a.x,dz=b.z-a.z,l=CombatRules.Distance(a.x,a.z,b.x,b.z),gap=(CombatRules.EnemyRadius(a)+CombatRules.EnemyRadius(b)+3)/50;
                 if(l>.001f&&l<gap){float push=Math.Min((gap-l)*.5f,.7f*dt);a.x=Clamp(a.x-dx/l*push,-3.3f,3.3f);a.z=Clamp(a.z-dz/l*push,-4.8f,4.8f);b.x=Clamp(b.x+dx/l*push,-3.3f,3.3f);b.z=Clamp(b.z+dz/l*push,-4.8f,4.8f);}
             }
+            CollectCells(r,dt,fx);
             foreach(var p in r.projectiles){
                 float oldX=p.x,oldZ=p.z;p.x+=p.vx*dt;p.z+=p.vz*dt;p.life-=dt;
                 float dx=p.x-oldX,dz=p.z-oldZ,den=Math.Max(.00001f,dx*dx+dz*dz),t=Clamp(((r.x-oldX)*dx+(r.z-oldZ)*dz)/den,0,1);

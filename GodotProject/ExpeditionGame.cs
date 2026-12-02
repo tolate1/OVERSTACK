@@ -127,7 +127,7 @@ namespace Overstack {
         }
         void Rebuild(){
             foreach(var n in world.GetChildren())Remove(n);
-            ResetPresentation();ResetOriginalRocket();ResetLanceMount();ResetHullEvolution();ResetNativeFX();ResetTradePresentation();ResetCryoAtmosphere();enemies.Clear();originalEnemyVisuals.Clear();bullets.Clear();crateItems.Clear();merchant=null;currentDeck="";
+            ResetPresentation();ResetCellArt();ResetOriginalRocket();ResetLanceMount();ResetHullEvolution();ResetNativeFX();ResetTradePresentation();ResetCryoAtmosphere();enemies.Clear();originalEnemyVisuals.Clear();bullets.Clear();crateItems.Clear();merchant=null;currentDeck="";
             if(GodotObject.IsInstanceValid(showroom))showroom.Visible=false;
             if(R==null)return;
             world.Visible=true;currentDeck=Biomes[Rules.Biome(R.room)];
@@ -163,6 +163,7 @@ namespace Overstack {
             if(kind=="dash"){OriginalDash(a,b);Cue("dash-burst");return;}
             if(kind=="ram-launch"){OriginalRamLaunch(a,b);return;}
             if(kind=="dart-launch"){OriginalDartLaunch(a,b);return;}
+            if(kind=="cell-pickup"){OriginalCellPickup(a);return;}
             if(kind=="split-release"){OriginalSplitRelease(a,tx);return;}
             if(kind=="mortar-impact"){OriginalMortarImpact(a,tx);Cue("enemy-break");return;}
             if(kind=="perfect-dodge"||kind=="counter-shot"||kind=="frontier-range"){OriginalPilotTrace(a,b,kind);return;}
@@ -201,7 +202,7 @@ namespace Overstack {
             }
             foreach(var p in bullets.Keys.Where(p=>!R.projectiles.Contains(p)).ToArray()){Remove(bullets[p]);bullets.Remove(p);}
             foreach(var p in R.projectiles){if(!bullets.TryGetValue(p,out var n)){n=BuildOriginalProjectile(p);bullets[p]=n;}n.Position=P(p.x,p.z,.28f);n.Rotation=new Vector3(0,Mathf.Atan2(p.vx,p.vz),0);}
-            SyncWarnings();SyncGadgets();SyncActorLights();SyncOriginalRocket();SyncLanceMount();
+            SyncWarnings();SyncGadgets();SyncCellArt();SyncActorLights();SyncOriginalRocket();SyncLanceMount();
             // The same physical crate exists from sector entry, including during combat.
             crateBody.Visible=lid.Visible=R.phase=="combat"||R.phase=="reward"||R.phase=="exit";
             lidPose=R.crate.opened?(screen=="opening"?OriginalLidPose(opening):1f):0f;
@@ -331,7 +332,7 @@ namespace Overstack {
         void StartTrade(){
             var t=Rules.Quote(R,selection);if(t==null)return;
             FreezeTradeThreat(R,t);tradeAbortConfirm=false;
-            if(Commit(()=>{R.trade=t;R.enemies.Clear();R.projectiles.Clear();R.mines.Clear();R.outpost=null;R.rocket=null;R.fireLinkId=0;R.fireLinkRoom=0;R.fireLinkUntil=0;R.reserve.Clear();R.encounter="trade466";R.roomTime=0;
+            if(Commit(()=>{R.trade=t;R.enemies.Clear();R.projectiles.Clear();R.mines.Clear();R.cells.Clear();R.outpost=null;R.rocket=null;R.fireLinkId=0;R.fireLinkRoom=0;R.fireLinkUntil=0;R.reserve.Clear();R.encounter="trade466";R.roomTime=0;
                 if(t.relays>0){
                     SpawnTradeGuard(t,t.buyer=="runner"?"ram":"dart",0,3.744f);
                     if(t.buyer=="runner")SpawnTradeGuard(t,"mortar",2.304f,3.64f);
@@ -364,13 +365,13 @@ namespace Overstack {
                 if(!after.complete&&before.index==after.index&&before.phase!="seat"&&after.phase=="seat")Cue("loot-place");
             }
             if(t.held>=t.required&&t.relayDone>=t.relays&&R.enemies.Count==0){
-                bool ok=false;if(Commit(()=>{ok=Rules.Settle(profile);if(ok){R.projectiles.Clear();R.mines.Clear();R.outpost=null;R.rocket=null;R.fireLinkId=0;R.fireLinkRoom=0;R.fireLinkUntil=0;}})&&ok){Cue("sale-transfer");Switch("receipt");}else{message="Расчёт приостановлен.";Switch("settleError");}
+                bool ok=false;if(Commit(()=>{ok=Rules.Settle(profile);if(ok){R.projectiles.Clear();R.mines.Clear();R.cells.Clear();R.outpost=null;R.rocket=null;R.fireLinkId=0;R.fireLinkRoom=0;R.fireLinkUntil=0;}})&&ok){Cue("sale-transfer");Switch("receipt");}else{message="Расчёт приостановлен.";Switch("settleError");}
             }
         }
         void Abort(){
             if(!Pending||profile.receipts.Any(p=>p.id==R.trade.id))return;
             if(!tradeAbortConfirm){tradeAbortConfirm=true;dirty=true;return;}
-            if(Commit(()=>{R.trade.done=R.trade.aborted=true;R.enemies.Clear();R.projectiles.Clear();R.mines.Clear();R.outpost=null;R.rocket=null;R.fireLinkId=0;R.fireLinkRoom=0;R.fireLinkUntil=0;})){tradeAbortConfirm=false;Switch("world");}
+            if(Commit(()=>{R.trade.done=R.trade.aborted=true;R.enemies.Clear();R.projectiles.Clear();R.mines.Clear();R.cells.Clear();R.outpost=null;R.rocket=null;R.fireLinkId=0;R.fireLinkRoom=0;R.fireLinkUntil=0;})){tradeAbortConfirm=false;Switch("world");}
         }
         void Hangar(){
             CancelHangarDemo();
@@ -861,6 +862,7 @@ namespace Overstack {
                 await VerifyPilotEffects();
                 await VerifyEnemyCharge();
                 await VerifyBasicEnemyBehavior();
+                await VerifyEnergyCells();
                 AdvanceNativeFX(2);
                 if(nativeFX.Count!=0)throw new Exception("Original FX cleanup");
                 await VerifyExpeditionRoute();
