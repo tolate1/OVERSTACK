@@ -36,15 +36,14 @@ namespace Overstack {
             float d=sourceSize*ArenaHeight/520;
             FeedImage(parent,tex,FeedProject(x,z)-new Vector2(d,d)*.5f,new Vector2(d,d),-angle,opacity);
         }
-        void BuildSourceFeed(){
-            if(SourceFeedBusy||!CanSourceFeed()||R.room==16)return;
+        Expedition PreviewNextRun(){
+            if(R==null||Rules.NextRoom(R.room)<=0)return null;
             var copy=ProfileStoreGodot.Copy(profile).run;
-            int next=Rules.NextRoom(copy.room);
-            if(next<=0)return;
-            ExpeditionFlow.EnterBattle(copy,next);
-            feedPreviewRun=copy;
-            feedPageOrigin=page.Position;feedViewOrigin=view.Position;feedBackdropOrigin=battleBackdrop.Position;
-            var panel=Rect(root,"SourceIncomingSector",0,FeedHeight,480,FeedHeight);panel.ClipContents=true;panel.ZIndex=20;sourceFeedPage=panel;
+            ExpeditionFlow.EnterBattle(copy,Rules.NextRoom(copy.room));
+            return copy;
+        }
+        void RenderFeedScene(Control panel,Expedition copy){
+            int next=copy.room;
             Fill(panel,0,0,480,FeedHeight,new Color("#18211f"));
             float fit=ArenaHeight/520;
             var terrain=GD.Load<Texture2D>("res://Assets/OriginalArt/ground_"+Rules.Biome(next)+".jpg");
@@ -62,6 +61,15 @@ namespace Overstack {
                 FeedActor(panel,OriginalTexture("fx_enemy_contact_shadow"),e.x-3/50f,e.z-(r*.25f+3)/50,3*r,0);
                 FeedActor(panel,atlas,e.x,e.z,size,EnemyFacing(e,copy.activeTime,copy.x,copy.z,0));
             }
+        }
+        void BuildSourceFeed(){
+            if(SourceFeedBusy||!CanSourceFeed()||R.room==16)return;
+            var copy=PreviewNextRun();if(copy==null)return;
+            int next=copy.room;
+            feedPreviewRun=copy;
+            feedPageOrigin=page.Position;feedViewOrigin=view.Position;feedBackdropOrigin=battleBackdrop.Position;
+            var panel=Rect(root,"SourceIncomingSector",0,FeedHeight,480,FeedHeight);panel.ClipContents=true;panel.ZIndex=20;sourceFeedPage=panel;
+            RenderFeedScene(panel,copy);
             // Source top arrival label and 2 CSS px progress track.
             var g=new Gradient{Offsets=new[]{0f,.52f,1f},Colors=new[]{new Color("#101615e8"),new Color("#10161580"),new Color("#10161500")}};
             var gt=new GradientTexture2D{Gradient=g,Width=1,Height=130,FillFrom=Vector2.Zero,FillTo=new Vector2(0,1)};
@@ -125,7 +133,10 @@ namespace Overstack {
             sourceFeedProgress.Modulate=new Color(1,1,1,Mathf.Clamp(1-feedAge/.12f,0,1));
             if(p>=1){bool commit=feedCommit;CancelSourceFeed();if(commit)CommitSourceFeed();}
         }
-        bool FeedUiExcluded(Vector2 pos)=>GodotObject.IsInstanceValid(page)&&page.GetChildren().OfType<Button>().Any(b=>b.Visible&&b.GetGlobalRect().HasPoint(pos));
+        bool FeedUiExcluded(Vector2 pos){
+            if(screen=="reward")return !GodotObject.IsInstanceValid(rewardSheet)||!rewardSheet.GetGlobalRect().HasPoint(pos);
+            return GodotObject.IsInstanceValid(page)&&page.GetChildren().OfType<Button>().Any(b=>b.Visible&&b.GetGlobalRect().HasPoint(pos));
+        }
         bool HandleSourceFeed(InputEvent input){
             if(feedSettling)return input is InputEventMouse||input is InputEventScreenTouch||input is InputEventScreenDrag||input is InputEventKey;
             if(!CanSourceFeed()){if(feedPointer!=-2||SourceFeedBusy)CancelSourceFeed();return false;}

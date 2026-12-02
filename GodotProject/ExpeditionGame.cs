@@ -114,7 +114,7 @@ namespace Overstack {
             profile=old;message=ProfileStoreGodot.Error;dirty=true;if(R!=null)Rebuild();return false;
         }
         string flightTarget="";
-        void Switch(string next){CancelSourceFeed();if(screen=="hangar"&&next!="hangar")CancelHangarDemo();if(screen!=next){ClearCargoInteraction();tradeAbortConfirm=false;if(next=="reward"){rewardChoice=null;rewardDetails=false;}}screen=next;ReleasePilot();flightTarget="";dirty=true;if(next=="receipt")receiptAt=0;SetCamera();SyncAudioLoops();}
+        void Switch(string next){CancelSourceFeed();if(screen=="hangar"&&next!="hangar")CancelHangarDemo();if(screen!=next){ClearCargoInteraction();tradeAbortConfirm=false;if(next=="reward"){rewardChoice=null;rewardDetails=false;rewardSheetEntered=false;}}screen=next;ReleasePilot();flightTarget="";dirty=true;if(next=="receipt")receiptAt=0;SetCamera();SyncAudioLoops();}
         void Enter(int room)=>ExpeditionFlow.EnterBattle(R,room);
         void StartRun(){
             if(R!=null)return;
@@ -247,7 +247,7 @@ namespace Overstack {
         }
         void SetCamera(){
             if(cam==null)return;
-            bool hangar=screen=="hangar";view.Visible=screen=="world"||screen=="opening"||hangar;
+            bool hangar=screen=="hangar";view.Visible=screen=="world"||screen=="opening"||screen=="reward"||hangar;
             battleBackdrop.Visible=!hangar&&view.Visible&&R!=null;
             // Keep the playable viewport at the exact source aspect and
             // render the source terrain beyond it using the backdrop.
@@ -533,6 +533,7 @@ namespace Overstack {
         public override void _Process(double delta){
             if(SourceFeedBusy){AdvanceSourceFeed((float)delta);return;}
             if(screen=="world"||screen=="reward"){AdvanceNativeFX(Math.Min((float)delta,.1f));if(R!=null)SyncBossArmor();}
+            if(screen=="reward")AdvanceRewardSheet((float)delta);
             if(screen=="opening"&&!captureOpeningPose){opening+=(float)delta;if(!openingHinge&&opening>=CrateLatch){openingHinge=true;CargoCue("hinge486");}SyncArt((float)delta);if(opening>=CrateWorkspace)FinishCrateOpening();}
             if(screen=="cargo"&&!CargoTouchActive&&!GetViewport().GuiIsDragging()&&!smoke){revealClock-=(float)delta;if(revealClock<=0)Reveal(false);SyncArt((float)delta);}
             if(screen=="hangar"&&GodotObject.IsInstanceValid(preview))AdvanceHangar((float)delta);
@@ -825,6 +826,7 @@ namespace Overstack {
                 await VerifySourceBattleHud();
                 await VerifySourceArenaProjection();
                 await VerifySourceFeed();
+                await VerifySourceRewardSheet();
                 await VerifyFeelCombatFX();
                 await VerifyFeelMovementAndParticles();
                 await VerifyFeelProcAndCascade();
