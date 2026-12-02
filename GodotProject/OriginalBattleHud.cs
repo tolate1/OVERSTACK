@@ -140,10 +140,19 @@ namespace Overstack {
         async Task VerifySourceBattleHud(){
             var snapshot=ProfileStoreGodot.Copy(profile);
             try{
-                R.phase="combat";Switch("world");dirty=false;BuildPage();
+                R.room=1;R.phase="combat";R.enemies.Clear();R.reserve.Clear();R.reserve.AddRange(new[]{"ram","mite","mite"});
+                R.encounterTotal=6;R.x=0;R.z=-3.4f;R.hp=CombatRules.MaxHp(R);R.elapsed=0;
+                CombatRules.Spawn(R,"dart",-1,2);CombatRules.Spawn(R,"mite",0,2);CombatRules.Spawn(R,"mite",1,2);
+                Rebuild();Switch("world");dirty=false;BuildPage();
                 if(Math.Abs(ArenaWidth/ArenaHeight-360f/520)>.00001f||battleBackdrop.Texture==null)throw new Exception("Source arena fit/backdrop");
                 int remaining=R.enemies.Count(e=>e.hp>0)+R.reserve.Count;
-                if(battleEnemyCount.Text!=remaining.ToString()||battleRoute.Length!=16||!battleEnemyTrack.Visible)throw new Exception("Source encounter HUD");
+                if(remaining!=6||battleEnemyCount.Text!="6"||battleRoute.Length!=16||!battleEnemyTrack.Visible||Math.Abs(battleEnemyTrack.Value-1)>0.001f)throw new Exception("Source encounter HUD");
+                R.enemies[0].hp=0;UpdateHUD();
+                if(battleEnemyCount.Text!="5"||Math.Abs(battleEnemyTrack.Value-5f/6)>0.001f)throw new Exception("Source encounter progress");
+                R.enemies[0].hp=R.enemies[0].maxHp;UpdateHUD();
+                R.encounterTotal=0;int planned=CombatRules.PlannedEncounterTotal(R);CombatRules.AddEncounterUnits(R,2);
+                if(R.encounterTotal!=planned+2)throw new Exception("Legacy encounter denominator");
+                R.encounterTotal=6;UpdateHUD();
                 R.hp=CombatRules.MaxHp(R)*.2f;UpdateHUD();
                 if(health.FillColor!=hudDanger||Math.Abs(health.Value-.2f)>.001f)throw new Exception("Critical HUD health");
                 R.hp=CombatRules.MaxHp(R);UpdateHUD();await Capture("battle_hud_reference");

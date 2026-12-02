@@ -11,7 +11,7 @@ Native hazard, mounted weapon FX, support models, spatial cargo presentation, di
 ## G1-R — visual regression recovery (IN PROGRESS)
 User reports original graphics and animations were lost. Prior green Godot build remains a functional checkpoint, not a replacement for the original game. Stop G2/Hangar 2.0 and all new feature expansion until original appearance and motion are restored. Pin web snapshot 838342490bbaffc9f954369a7e127081cc0262d9 as visual reference. Recover exact original art assets and compare actual frame sequences, preserve visual language and do not substitute approximate geometry/animations. First code restores original terrain and extracts actor renders; actor art and motion are not yet restored in runtime. See [visual restoration gate](qa/Godot-G1-R-visual-restoration.md).
 
-## Current execution checkpoint — G1-R9.39–R9.41 (integrated candidate)
+## Current execution checkpoint — G1-R9.41a native green; R9.42–R9.43 isolated HUD QA candidate
 - [x] Source-based ordinary enemy and tactical behavior candidates R9.19–R9.22 (native and domain tests; R9.22 export confirmation pending at inspection).
 - [ ] R9.23 engineer/turret/chameleon: campaign passed, native compile passed; confirm remaining native and visual gates.
 - [ ] R9.24 boss roster: campaign/12-variant test passed; native verification pending.
@@ -29,9 +29,10 @@ User reports original graphics and animations were lost. Prior green Godot build
 - [x] R9.36 source ship readiness indicators and contact shadows: native CI passed; independent visual review open.
 - [x] R9.37 enemy status rings, health bars, inverter and incoming warning boundary tests: native CI passed; independent visual review open.
 - [x] R9.38 source feel shot/impact/break overlays: native and browser CI passed; independent visual review open.
-- [ ] R9.39 source dash/thrust and pooled burst particles.
-- [ ] R9.40 source artifact proc overlays, repair, dash-ready and wave graphics.
-- [ ] R9.41 chain-delay routing, counter critical overlay, cap policy and integrated QA.
+- [x] R9.39 source dash/thrust and pooled burst particles.
+- [x] R9.40 source artifact proc overlays, repair, dash-ready and wave graphics.
+- [x] R9.41 chain-delay routing, counter critical overlay, cap policy and integrated QA.
+- [ ] R9.42–R9.43 compact source HUD/home: native QA pending, no merge until reviewed.
 - [ ] Finish source combat audit: boss variants, target masks, room encounter RNG and tick ordering; compare natural campaigns.
 - [ ] Close original visual/audio parity: compare reference and actual frames, restore outstanding interface and interaction details; physical touch/device and performance tests.
 - [ ] Independently accept all 10 weighted domains; only then unblock G2/Hangar 2.0. No new product features during G1-R.
@@ -131,3 +132,5 @@ R9.39–R9.41 integrated candidate: R9.38 native 46833525072 and browser visual 
 R9.41a corrective candidate: native run 46845121490 compiled/imported and passed G1_R_FEEL_COMBAT_FX_OK and G1_R_FEEL_MOVEMENT_OK, then failed Cascade routing delay at OriginalFeelProcs.cs:152. Prior test identified duplicate Godot nodes by mutable Name, which can be auto-renamed on insertion. Record stable semantic kind metadata before adding root; test exact .055s callback payload and hidden native scheduled roots by semantic kind, with kill delta and reset fixture budget. Diagnostics expose event/FX lists if the underlying routing is still wrong. No gameplay or production timing changes. Rerun full native CI, not a bypass.
 
 R9.42–R9.43 QA branch candidate, not approved for migration yet. Manual screenshot audit of R9.38 native evidence 15581470870 and Firefox reference 15583225579: same near-9:16 aspect (native 480x854, browser 320x568), different fixture states, no pixel-level acceptance. Native main diorama too low, primary/secondary action cards smaller/lighter; combat HUD lacks 16-step route, encounter glyph/count/progress, boss name/HP, pressure rail and source neutral bottom deck; arena vertically larger than compact browser reference and hard-edged green HUD. Implement compact 320x568 CSS mapped 1.5x onto fixed native design canvas, exact 360:520 playable fit and terrain beyond arena from same source asset, gradient HUD margins, neutral rounded command deck, route, actual remaining/reserve and boss state, pressure and critical HP, up to 2 artifact icons. Persist encounter denominator for ordinary encounters, increment on splitter/turret, legacy fallback from plan. Improve home diorama and card proportions, action alignment, text weights and neutral controls while keeping original actions. Two additional capture fixtures and HUD assertions. Remaining: actual responsive runtime sizing beyond fixed compact design, source UI animation/inspect sheet, cargo workspace and precise frame comparison; current native player spawn vs original also needs separate audit. R9.41a repeat CI still running at branch creation. No acceptance or score increase. Isolated QA branch chosen to avoid making migration branch depend on an unverified UI candidate.
+
+R9.41a repeat native run 46846108803 succeeded: compile, real smoke, virtual-display render and Windows export. Evidence 15586172931 includes all seven new FX captures; burst, storm, cascade and repair visible, dash/thrust/frost weak in isolated stills, no independent visual acceptance. QA HUD follow-up adds legacy denominator recovery before new spawns, full-size boss phase reinforcement denominator and controlled 6-to-5 counter/track fixture. Fixed compact 480x854 target remains nonresponsive; source spawn coordinate audit pending. Browser repeat not yet confirmed.

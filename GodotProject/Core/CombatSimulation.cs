@@ -33,7 +33,7 @@ namespace Overstack {
                 e.attackPattern=pattern;
                 if(pattern=="deploy421"){
                     if(e.deployed<2&&r.enemies.Count(t=>t.kind=="turret"&&t.hp>0)<4){
-                        var t=CombatRules.Spawn(r,"turret",e.aimX,e.aimZ,encounterModifiers:false);t.attack=1.35f;e.deployed++;r.encounterTotal++;
+                        var t=CombatRules.Spawn(r,"turret",e.aimX,e.aimZ,encounterModifiers:false);t.attack=1.35f;e.deployed++;CombatRules.AddEncounterUnits(r,1);
                         fx?.Invoke(t.x,t.z,t.x,t.z,"turret-deploy");
                     }
                     return;

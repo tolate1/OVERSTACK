@@ -5,3 +5,6 @@ R9.42–R9.43 QA branch candidate, not approved for migration yet. Manual screen
 ## Evidence
 - [R9.38 native screenshots and logs](https://github.com/tolate1/OVERSTACK/actions/runs/46833525072/artifacts/15581470870)
 - [R9.38 browser screenshot archive](https://github.com/tolate1/OVERSTACK/actions/runs/46833525093/artifacts/15583225579)
+
+## Follow-up before native QA
+R9.41a repeat native 46846108803 green (artifact 15586172931). Control fixture uses 3 active + 3 reserve, checks 6/6 and 5/6, legacy recovery, low HP and boss bar. Reinforcement denominator accounts for splitter, turret and full-size boss phase spawn; legacy dynamic counts from before migration cannot be reconstructed exactly. Native player spawn audit and frame matching remain separate blockers. UI branch remains isolated.

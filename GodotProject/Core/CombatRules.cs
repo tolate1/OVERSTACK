@@ -237,6 +237,15 @@ namespace Overstack {
             if(mini){e.radiusOverride=19;e.attack=2.1f;}
             r.enemies.Add(e);return e;
         }
+        // Old saves have no denominator; recover the original planned total before adding reinforcements.
+        public static int PlannedEncounterTotal(Expedition r){
+            var p=Plan(r.seed,r.room,r.bonusActive,r.routeRoom==r.room?r.routeVariant:-1);
+            return p.first.Length+p.reserve.Length;
+        }
+        public static void AddEncounterUnits(Expedition r,int count){
+            if(r.encounterTotal<=0)r.encounterTotal=PlannedEncounterTotal(r);
+            r.encounterTotal+=count;
+        }
         public static void Begin(Expedition r,bool bonus){
             Initialize(r);r.bonusActive=bonus;r.roomTime=0;r.enemies.Clear();r.projectiles.Clear();r.mines.Clear();r.cells.Clear();r.outpost=null;r.rocket=null;r.fireLinkId=0;r.fireLinkRoom=0;r.fireLinkUntil=0;r.counterClock=0;r.invulnerability=.6f;r.focusId=0;r.focusHits=0;
             var p=Plan(r.seed,r.room,bonus,r.routeRoom==r.room?r.routeVariant:-1);r.encounter=p.id;r.reserve=p.reserve.ToList();r.encounterTotal=p.first.Length+p.reserve.Length;r.reserveAt=p.at;r.phase="combat";
@@ -318,7 +327,7 @@ namespace Overstack {
                         float hp=Enemies["mite"].hp*(float)Math.Pow(Difficulty(r),.95)*.48f;
                         child.hp=child.maxHp=hp;child.radiusOverride=7;child.damageScale=.65f;child.speedScale=1.12f;child.role=null;
                     }
-                    r.encounterTotal+=2;
+                    AddEncounterUnits(r,2);
                     fx?.Invoke(e.x,e.z,.5f,0,"split-release");
                 }
                 // Original relay453: eligible direct kills and selected depth-1
