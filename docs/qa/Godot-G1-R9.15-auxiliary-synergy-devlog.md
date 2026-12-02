@@ -1,0 +1,4 @@
+# R9.15 — source coordinated fire and service loop
+
+
+R9.15 candidate: R9.14 native 46800694218 passed compile, smoke, virtual render and Windows export; campaign 46800693991 passed. Source 023.part fireTarget446/paintDesignation446/paintFireLink446/serviceLoop448/paintServiceLoop448 and 022.part synergy table. Restore escort single 2.2s designation, preferred target for outpost within 140px, consume exactly once, +50% outpost hit damage, room/expiry/dead target invalidation; rapid outpost and squadron cooldowns preserved. Service loop removes up to 2s only on actual reflected projectile; no instant heal and no negative clock. Native designation and two new source visual effects, domain and native fixtures. Original global tick order, reflect fallback trace without target, source alpha and natural-device visual acceptance remain open. No schema bump; new optional fields default to none. R9.15 CI pending, 46% remains.

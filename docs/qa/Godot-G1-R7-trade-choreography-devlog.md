@@ -1,0 +1,8 @@
+# G1-R.7 — original trading and physical transfer
+Source: assembled 5.08 source artifact 15495234480, trade508.js/.css, cargoProjection495, cargoPose505, drawCargo495, tradeThreat468 and contract definitions. R5 native exact SHA passed; R6.1 visual/HUD candidate undergoing exact CI. No formal visual acceptance.
+
+- Restore original three-stage physical carriage, .30/.83 fractional boundaries, smoothstep travel, jaws, rails, cross members, socket, scan line, item clip behind loading lip via native UV crop, committed progress, segmented dock ring and relay link/progress. All geometry is derived from held clock and original source coordinates; no item removed by rendering. Source screen-to-world unit conversion; native mesh/light approximation remains.
+- Use original merchant isometric authoring renderer for negotiation and receipt, show buyer risk and source descriptions, partial-sale grid and separate base/markup/bonus/total rows, receipt manifest and retained cargo. Native UI is source-inspired, not pixel-exact.
+- Restore 5.08 guard timing and roles at start and .40 transfer threshold, exact threat coefficients, .70 relay radius and retained relay progress when leaving zone. Save critical progress at original integer seconds. Two-step abort with no payout. Quote schema 1 locks shape/name/rarity/kind in settlement; old quote schema 0 remains compatible.
+- Added real transfer pose assertions and captures of negotiation, scan, carry, seat; ownership remains unchanged until actual settlement. Safe trade remains covered by previous idempotency smoke. Risky trade full functional/motion tests remain open. No manual visual scores before review.
+- Keep CI active instead of cancel-in-progress on follow-up native pushes. All prior checks still mandatory.

@@ -1,0 +1,4 @@
+# R9.24 — original boss roster mechanics
+
+
+R9.24 candidate: R9.23 campaign 46805431850 passed; native 46805431840 compiled at inspection. Audit 000.part tacticalTick/tacticalHit, 022.part spawnWave, 023.part bossTick422/bossZones422/miniTick424/enemyTickCore420. Restore mini spawn cooldown 2.1s, decrement during .85s introduction, source lane end rules, source close radius in repeated stages and during phase shift, distinct reinforcement offsets/cooldowns for classic/tactical/late bosses, source movement bounds/retreat speeds and mini aim clamp. Boss projectiles retain swept collision but use original 14px hit threshold; old saves lack source tag and retain legacy behavior. New roster fixture covers 12 variants, phase transition and repeat cycle. No visual acceptance; full spawn/encounter RNG, damage-at-spawn snapshots, exact phase effects and source global tick order remain open. R9.24 CI pending; coarse score 46/100 unchanged.

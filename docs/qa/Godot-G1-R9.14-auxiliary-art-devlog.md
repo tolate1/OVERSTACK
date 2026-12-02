@@ -1,0 +1,4 @@
+# R9.14 — original auxiliary units
+
+
+R9.14 candidate: R9.13 both native runs 46799922610/46799915582 succeeded. Source 023.part paintDrone445/paintMedic447/paintOutpost444/paintMines440/paintOrbit445/paintMedicPulse447. Replace generic GLB gadget proxies with native source polygon chassis, contact shadows, weapon recoil/charge, articulated medic arms, deployment and arming feedback. Medic pulse now from actual shared orbit anchor; escort clock uses active time and source field clamps, muzzle origins align with shot events. Persistent shot timestamps/angles for recovery. Mesh nodes allocated on state creation and cleaned up on removal. Source gradients, arm deployment scaling and orbit sphere approximate; remaining fire-link/service-loop and orbit attack parity not claimed. Existing outpost cooldown/duration and damage retained. Controlled native fixture and two captures; no independent visual acceptance, 46% remains pending CI.

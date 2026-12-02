@@ -1,0 +1,152 @@
+name: OVERSTACK Godot native
+on:
+  push:
+    branches: ['godot/**']
+  pull_request:
+    paths: ['GodotProject/**', '.github/workflows/godot-native.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: godot-native-${{ github.ref }}
+  # Keep the active exact-commit test when a follow-up is pushed.
+  cancel-in-progress: false
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      GODOT_VERSION: '4.7.2'
+      OVERSTACK_CAPTURE_DIR: ${{ github.workspace }}/captures
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install official Godot .NET (no activation)
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y xvfb xauth libgl1-mesa-dri libgl1 libx11-6 libxcursor1 libxi6 libxinerama1 libxrandr2 libasound2t64 libfontconfig1
+          mkdir -p "$RUNNER_TEMP/godot"
+          base="https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable"
+          curl -fL --retry 3 "$base/Godot_v${GODOT_VERSION}-stable_mono_linux_x86_64.zip" -o "$RUNNER_TEMP/godot.zip"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+          engine="$(find "$RUNNER_TEMP/godot" -type f -name "Godot_v*-stable_mono_linux.x86_64" -print -quit)"
+          if [ -z "$engine" ]; then engine="$(find "$RUNNER_TEMP/godot" -type f -executable -name 'Godot*' -print -quit)"; fi
+          test -n "$engine"
+          chmod +x "$engine"
+          echo "GODOT=$engine" >> "$GITHUB_ENV"
+          "$engine" --version
+      - name: Bake original 3D assets, icons and sounds
+        run: python GodotProject/Tools/bake_assets.py
+      - name: Bake sealed original enemy and boss pose atlases
+        run: |
+          python -m pip install playwright==1.51.0
+          python -m playwright install chromium --with-deps
+          python GodotProject/Tools/bake_original_combat.py
+      - name: Compile native Godot C# project
+        run: dotnet build GodotProject/Overstack.csproj --configuration Debug
+      - name: Import assets in actual engine
+        run: |
+          set -o pipefail
+          "$GODOT" --headless --editor --path GodotProject --import 2>&1 | tee godot-import.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|ERROR:.*(Failed to load|Cannot open)' godot-import.log; then exit 1; fi
+      - name: Run real native scene smoke
+        run: |
+          set -o pipefail
+          timeout 90 "$GODOT" --headless --path GodotProject -- --smoke 2>&1 | tee godot-smoke.log
+          grep -q OVERSTACK_GODOT_SMOKE_OK godot-smoke.log
+          if grep -E 'SCRIPT ERROR:|Unhandled exception' godot-smoke.log; then exit 1; fi
+      - name: Render actual game on virtual display
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          set -o pipefail
+          mkdir -p captures
+          timeout 120 xvfb-run -a -s '-screen 0 1280x1024x24' "$GODOT" --path GodotProject --rendering-method gl_compatibility --audio-driver Dummy -- --smoke 2>&1 | tee godot-render.log
+          grep -q OVERSTACK_GODOT_SMOKE_OK godot-render.log
+          grep -q G1_R_ORIGINAL_ART_OK godot-render.log
+          grep -q G1_R_ENGINE_AND_MERCHANT_OK godot-render.log
+          grep -q G1_R_ORIGINAL_COMBAT_OK godot-render.log
+          grep -q 'G1_R_BOSS_HARDWARE_OK.*idempotent=true' godot-render.log
+          grep -q 'G1_R_BOSS_ATMOSPHERE_OK.*floor_emitters=7' godot-render.log
+          grep -q 'G1_R_BOSS_ARMOR_ARRIVAL_OK.*parts=468' godot-render.log
+          grep -q 'G1_R_HULL_INDICATORS_OK.*source_rects=true' godot-render.log
+          grep -q 'G1_R_ENEMY_STATUS_ART_OK.*inverter=true' godot-render.log
+          grep -q 'G1_R_FEEL_COMBAT_FX_OK.*cap=48' godot-render.log
+          grep -q 'G1_R_FEEL_MOVEMENT_OK.*burst_cap=180' godot-render.log
+          grep -q 'G1_R_FEEL_PROC_CASCADE_OK.*damage_immediate=true' godot-render.log
+          grep -q 'G1_R_FEEL_ENEMY_EVENTS_OK.*routes=5' godot-render.log
+          for image in feel_enemy_muzzle feel_ram_wake feel_mortar_wake feel_boss_phase_shift; do test -s "captures/$image.png"; done
+          for image in feel_dash_wake feel_engine_thrust feel_burst_particles feel_proc_frost feel_proc_storm feel_cascade_wave feel_repair_dash_ready; do test -s "captures/$image.png"; done
+          for image in feel_directed_impact feel_tank_muzzle feel_boss_break; do test -s "captures/$image.png"; done
+          for image in enemy_status_wind_slow_health boss_phase2_status hull_inverter_low_hp; do test -s "captures/$image.png"; done
+          for image in hull_vector_indicators hull_frontier_indicators hull_tank_indicators; do test -s "captures/$image.png"; done
+          for image in boss_arrival_source boss_detached_armor_source; do test -s "captures/$image.png"; done
+          for image in boss_prism_floor boss_damage_smoke_sparks boss_coil_floor; do test -s "captures/$image.png"; done
+          for image in boss_reactor_4_charging boss_reactor_4_recoil boss_reactor_5_charging boss_reactor_5_recoil boss_rotor_7_charging boss_rotor_11_charging; do test -s "captures/$image.png"; done
+          grep -q 'G1_R_ENEMY_MOTION_ART_OK.*exhaust_frames=299' godot-render.log
+          for image in interceptor_exhaust_wind interceptor_exhaust_recoil; do test -s "captures/$image.png"; done
+          grep -q 'G1_R_ENEMY_ART_FACING_OK.*source_shadow=true' godot-render.log
+          grep -q G1_R_ORIGINAL_FX_OK godot-render.log
+          grep -q G1_R_CARGO_PARITY_OK godot-render.log
+          grep -q G1_R_TRADE_POSE_OK godot-render.log
+          grep -q G1_R_TRADE_RISK_OK godot-render.log
+          grep -q G1_R_AUDIO_ROUTING_OK godot-render.log
+          grep -q G1_R_ORIGINAL_MENU_ART_OK godot-render.log
+          grep -q G1_R_REWARD_ASSETS_OK godot-render.log
+          grep -q G1_R_REWARD_SELECTION_OK godot-render.log
+          grep -q G1_R_EXPEDITION_ROUTE_OK godot-render.log
+          grep -q G1_R_DISK_RESTORE_OK godot-render.log
+          grep -q G1_R_CRYO_ART_OK godot-render.log
+          grep -q 'G1_R_HULL_EVOLUTION_OK.*source_composited=true' godot-render.log
+          test "$(grep -c G1_R_EVOLUTION_PIXEL_DIFF godot-render.log)" -eq 5
+          for hull in scout tank striker vector frontier; do test -s "captures/evolution_${hull}_tier3.png"; done
+          grep -q 'G1_R_LANCE_MOUNT_OK.*source_poses=121' godot-render.log
+          for image in original_lance_ready original_lance_mount_and_heat original_lance_half_charge; do test -s "captures/$image.png"; done
+          grep -q G1_R_TRADE_DISK_OK godot-render.log
+          for image in cargo receipt hangar arena_original arena_moving_exhaust merchant_original crate_closed crate_open_mid crate_open_full enemy_windup boss_warning boss_armor_damaged original_combat_fx cargo_large_crate trade_negotiation trade_scan trade_carry trade_seat home_original settings_audio reward_original supply_original supply_route evacuation cryo_sector cryo_warning debrief_success; do test -s "captures/$image.png"; done
+      - name: Install official export templates
+        run: |
+          base="https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable"
+          curl -fL --retry 3 "$base/Godot_v${GODOT_VERSION}-stable_mono_export_templates.tpz" -o "$RUNNER_TEMP/templates.tpz"
+          unzip -q "$RUNNER_TEMP/templates.tpz" -d "$RUNNER_TEMP/templates"
+          mkdir -p "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable.mono"
+          cp -a "$RUNNER_TEMP/templates/templates/." "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable.mono/"
+      - name: Export Windows player
+        run: |
+          mkdir -p build/windows
+          set -o pipefail
+          "$GODOT" --headless --path GodotProject --export-release "Windows Desktop" ../build/windows/OVERSTACK.exe 2>&1 | tee godot-export.log
+          if grep -E '^ERROR:|System.InvalidOperationException|Project export.*completed with warnings' godot-export.log; then exit 1; fi
+          test -s build/windows/OVERSTACK.exe
+          test -n "$(find build/windows -iname Overstack.dll -print -quit)"
+          file build/windows/OVERSTACK.exe | grep -q 'PE32'
+          git rev-parse HEAD > build/windows/SOURCE-COMMIT.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: OVERSTACK-Godot-evidence
+          path: |
+            captures/
+            godot-*.log
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: OVERSTACK-Godot-Windows
+          path: build/windows/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: OVERSTACK-Godot-project
+          path: |
+            GodotProject/
+            !GodotProject/.godot/**
+          if-no-files-found: error

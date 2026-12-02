@@ -1,0 +1,4 @@
+# R9.18 — precise dodge, focus and artifact presentation
+
+
+R9.18 candidate: R9.17 campaign 46802240505 passed, native 46802240391 compile/smoke/virtual render passed at inspection; Windows export pending. Compared all five native hull stats to original 000.part HERO: match. Original 023.part evadeThreat/dash/focus440/paintArtifact440: restore 14px projectile threat, +5px exit margin, 14px field dash bounds, minimum 35px intercept reset, precise/counter/range shot traces, third same-target focus with separate arcFocus source, focused/reflect rings, mine/cryo radial art and pulse-wave instead of per-target lines. Source pulse hit order and range, preserve trade dash availability. Native and domain fixtures. Native ram still instantaneous instead of charge state, original mortar timing/hit radius and exact global tick order not yet identical; pulse wave rendering approximates source cinematic implementation. Visual acceptance pending; 46% remains. R9.18 CI pending.

@@ -1,0 +1,9 @@
+# G1-R9.5 — hangar weapon demo and campaign evidence
+Reference original 5.08 at 838342490bbaffc9f954369a7e127081cc0262d9. Source design evidence: docs/qa/4.71-garage-motion-followup.md and 5.02-extraction-arsenal-devlog.md call for weapon-specific timing, recoil, muzzle light and sound; fixed stand and cancelling animations on change/detach/blur. Existing native imported hull and weapon geometry is retained; no new speculative models. Native candidate durations approximate the source choreography pending direct timing comparison.
+- Ready, charge, impulse, cooling. Single demo at a time; ship stops idle rotation while firing. Stand remains fixed. Recoil applies only to the weapon mount. Existing muzzle-based effects and distinct audio cues are reused.
+- Reset mount, light and scoped effects on completion, module/hull change, focus loss and leaving hangar. No delayed discharge after cancellation. No catalog, price, damage or ownership changes.
+- Smoke tests all 5×3 combinations and captures each hull plus weapon impulse. G1_R_HANGAR_DEMO_OK required. Synthetic smoke is not visual acceptance.
+
+R9.5 candidate: R9.3 native run 46692217231 completed successfully, including Windows export. R9.3 behavioral workflow 46692201634 passed 10/15 expeditions: scout 3/3, tank 2/3, striker 1/3, vector 3/3, frontier 1/3. Four sector-10 timeouts and one sector-16 death remain open; no human input/trade/visual evidence. R9.4 native was still running when inspected. R9.5 adds bounded original-style hangar demo phases, weapon-specific recoil/charge light and cleanup, and a 15 hull/weapon combination smoke with screenshots. Timing is a native approximation, not measured reference parity. No score increase (46%).
+
+Next: check exact CI; review rendered hangar frames and original capture; investigate sector-10 timeout without altering source balance; actual cargo gesture QA and native physical devices.

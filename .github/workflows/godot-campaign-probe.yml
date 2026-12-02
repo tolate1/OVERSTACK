@@ -1,0 +1,32 @@
+name: OVERSTACK campaign behavioral QA
+on:
+  push:
+    branches: ['godot/**']
+    paths:
+      - 'GodotProject/Core/**'
+      - 'tests/GodotCampaignProbe/**'
+      - '.github/workflows/godot-campaign-probe.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  campaign:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Run real production combat domain across 15 attempts
+        shell: bash
+        run: |
+          set -o pipefail
+          dotnet run --project tests/GodotCampaignProbe/GodotCampaignProbe.csproj --configuration Release -- campaign-probe.json 2>&1 | tee campaign-probe.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: OVERSTACK-campaign-probe
+          path: |
+            campaign-probe.json
+            campaign-probe.log

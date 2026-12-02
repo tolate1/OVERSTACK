@@ -1,0 +1,39 @@
+name: OVERSTACK original visual reference
+on:
+  push:
+    branches: ['godot/**']
+    paths: ['.github/workflows/godot-visual-reference.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  original:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 838342490bbaffc9f954369a7e127081cc0262d9
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pillow playwright
+      - run: python -m playwright install --with-deps firefox
+      - name: Assemble frozen web version
+        run: python assemble.py
+      - name: Capture original art and motion
+        run: |
+          python qa.py --browser firefox --case home-390 --case natural_combat_capture-390 --case loot_motion_475-390 --case salvage_workspace_507-390 --case world_trader_494-390 --case trade_cargo_projection_495-390 --case settlement_presentation_496-390 --case mounted_arsenal_509-390
+      - name: Record reference identity
+        if: always()
+        run: |
+          mkdir -p qa-results
+          git rev-parse HEAD > qa-results/SOURCE-COMMIT.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: OVERSTACK-original-visual-reference
+          path: qa-results/
+          if-no-files-found: error
+          retention-days: 90

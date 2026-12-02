@@ -1,0 +1,4 @@
+# R9.17 — bounded damage and original proc ordering
+
+
+R9.17 candidate: R9.16 campaign 46801785772 passed; native 46801786631 compiled and passed headless smoke at inspection; render/export still pending. Reference 023.part damage()/fractureHit455()/paintFracture455. Add transient tick-wide 256 secondary-event gate plus 64 root and depth<=4; direct hits remain allowed. Restore source proc ordering, masks and coefficients for needle/storm/frost/spark/bounce, zero-coefficient RNG rolls, relay before blast, correct cascade level, critical lens+needle guaranteed pierce, frost-prioritized conduction, +5 pp cold fracture and native fracture FX. Pulse/orbit proc coefficient .3 and shared mine root. Controlled stress fixtures; no natural gameplay/visual acceptance yet. Source exact tick order, focus/weapon-specific coefficients, damage statistics and independent parity remain open. R9.17 CI pending, 46% remains.
