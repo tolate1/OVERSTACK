@@ -85,10 +85,11 @@ namespace Overstack {
             if(v.shadowPivot!=null)v.shadowPivot.Rotation=v.pivot.Rotation;
             float alpha=1;
             if(e.kind=="chameleon"){
-                if(e.wind<=0&&CombatRules.Distance(e.x,e.z,R.x,R.z)>1.1f)alpha=.34f+.04f*Mathf.Sin(time*3);
+                if(CombatRules.Cloaked(R,e))alpha=.34f+.04f*Mathf.Sin(R.activeTime*3);
                 else if(e.wind>0)alpha=.55f+.45f*Mathf.Clamp((1-e.wind/Math.Max(.001f,e.windTotal))*5,0,1);
             }
             float brightness=time-v.hitAt<.12f?1.7f:1;
+            if(brightness>1)alpha=1;
             ((StandardMaterial3D)v.body.MaterialOverride).AlbedoColor=new Color(brightness,brightness,brightness,alpha);
             SyncHeatMarks(e,n,v);
             SyncDesignation(e,n,v);

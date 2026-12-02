@@ -52,7 +52,9 @@ namespace Overstack {
         public bool Blocked => wave&&relayDone<relays;
     }
     [Serializable] public sealed class EnemyState {
-        public string kind,attackPattern,role; public int id,bossIndex,charges=3,sequence,repairTargetId;
+        public string kind,attackPattern,role; public int id,bossIndex,charges=3,sequence,repairTargetId,deployed;
+        // Initial true preserves cloak on older saves without this field.
+        public bool cloaked=true;
         public bool phase2,attackPhase2;
         public float windTotal,damageScale=1,speedScale=1,radiusOverride;
         public bool cryo;

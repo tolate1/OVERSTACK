@@ -379,8 +379,40 @@ static class Probe {
         if(Math.Abs(i.x-3.28f)>.001f||i.attack!=2)throw new Exception("Intercept finish");
         Console.WriteLine("GODOT_TACTICAL_DOMAIN_OK rail padding dodge repair committed target charge fallback clipped intercept");
     }
+    static void CheckDeploymentEnemies(){
+        var r=new Expedition{hull="scout",hp=100,phase="combat",x=0,z=0};
+        CombatRules.Initialize(r);
+        var e=CombatRules.Spawn(r,"engineer",0,2);e.attack=0;
+        CombatSimulation.TickDeploymentEnemy(r,e,0,null);
+        if(e.attackPattern!="deploy421"||e.wind!=1.1f||r.enemies.Count!=1||Math.Abs(e.aimX-.96f)>.001f)throw new Exception("Deploy lock");
+        CombatSimulation.TickDeploymentEnemy(r,e,1.11f,null);
+        var t=r.enemies.Single(o=>o.kind=="turret");
+        if(t.attack!=1.35f||e.deployed!=1)throw new Exception("Deploy completion");
+        e.attack=0;CombatSimulation.TickDeploymentEnemy(r,e,0,null);
+        if(Math.Abs(e.aimX+.96f)>.001f)throw new Exception("Deploy alternation");
+        for(int i=0;i<3;i++)CombatRules.Spawn(r,"turret",i,2);
+        CombatSimulation.TickDeploymentEnemy(r,e,1.11f,null);
+        if(r.enemies.Count(o=>o.kind=="turret")!=4||e.deployed!=1)throw new Exception("Deploy cap race");
+        e.deployed=2;e.attack=0;CombatSimulation.TickDeploymentEnemy(r,e,0,null);
+        if(e.attackPattern!="repairShot"||e.wind!=.75f)throw new Exception("Engineer fallback");
+        CombatSimulation.TickDeploymentEnemy(r,e,.76f,null);
+        if(r.projectiles.Count!=1||r.projectiles[0].source!="engineer")throw new Exception("Engineer projectile");
+        r.enemies.Clear();r.projectiles.Clear();var c=CombatRules.Spawn(r,"chameleon",0,2);c.attack=0;
+        if(!CombatRules.Cloaked(r,c)||CombatRules.Targets(r,0,0,4,10).Any())throw new Exception("Cloaked target");
+        CombatSimulation.TickDeploymentEnemy(r,c,0,null);
+        if(c.wind!=1.05f||CombatRules.Cloaked(r,c)||!CombatRules.Targets(r,0,0,4,10).Any())throw new Exception("Revealed target");
+        r.x=1;float hp=r.hp;CombatSimulation.TickDeploymentEnemy(r,c,1.06f,null);
+        if(r.hp!=hp||!CombatRules.Cloaked(r,c))throw new Exception("Locked ambush");
+        t=CombatRules.Spawn(r,"turret",0,2);r.x=0;t.attack=0;
+        CombatSimulation.TickDeploymentEnemy(r,t,0,null);
+        var lane=CombatSimulation.TacticalEnemyZones(t).Single();
+        if(t.wind!=.95f||lane.length!=3.3f||lane.half!=.16f)throw new Exception("Turret lane");
+        CombatSimulation.TickDeploymentEnemy(r,t,.96f,null);
+        if(t.attack!=2.45f||r.hp>=hp)throw new Exception("Turret hit");
+        Console.WriteLine("GODOT_DEPLOYMENT_DOMAIN_OK cap race alternate fallback cloak turret");
+    }
     static int Main(string[] args){
-        CheckRocket();CheckLance();CheckAuxiliary();CheckDefenseRelay();CheckProcBudget();CheckPilot();CheckEnemyCharge();CheckBasicEnemies();CheckEnergyCells();CheckTacticalEnemies();
+        CheckRocket();CheckLance();CheckAuxiliary();CheckDefenseRelay();CheckProcBudget();CheckPilot();CheckEnemyCharge();CheckBasicEnemies();CheckEnergyCells();CheckTacticalEnemies();CheckDeploymentEnemies();
         var attempts=new List<Attempt>();
         foreach(int seed in new[]{12345,20261201,777})
             foreach(string hull in new[]{"scout","tank","striker","vector","frontier"}){

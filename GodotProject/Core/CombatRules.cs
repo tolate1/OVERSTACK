@@ -196,8 +196,9 @@ namespace Overstack {
             }
         }
         public static float Distance(float x,float z,float a,float b){float dx=x-a,dz=z-b;return (float)Math.Sqrt(dx*dx+dz*dz);}
+        public static bool Cloaked(Expedition r,EnemyState e)=>e.kind=="chameleon"&&e.cloaked&&e.wind<=0&&Distance(r.x,r.z,e.x,e.z)>1.1f;
         public static IEnumerable<EnemyState> Targets(Expedition r,float x,float z,float radius,int limit,EnemyState exclude=null)=>
-            r.enemies.Where(e=>e!=exclude&&e.hp>0&&Distance(x,z,e.x,e.z)<=radius&&!(e.kind=="chameleon"&&e.wind<=0&&Distance(r.x,r.z,e.x,e.z)>1.1f)).OrderBy(e=>Distance(x,z,e.x,e.z)).ThenBy(e=>e.id).Take(limit).ToArray();
+            r.enemies.Where(e=>e!=exclude&&e.hp>0&&Distance(x,z,e.x,e.z)<=radius&&!Cloaked(r,e)).OrderBy(e=>Distance(x,z,e.x,e.z)).ThenBy(e=>e.id).Take(limit).ToArray();
         public static bool Arrivals(Expedition r){
             if(r.reserve.Count==0||r.roomTime<r.reserveAt&&r.enemies.Count>0)return false;
             var points=new[]{(-3.1f,3.8f),(3.1f,3.8f),(-3.1f,-3.8f),(3.1f,-3.8f),(0f,4.5f),(0f,-4.5f)};

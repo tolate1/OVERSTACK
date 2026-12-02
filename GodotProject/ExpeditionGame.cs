@@ -164,6 +164,9 @@ namespace Overstack {
             if(kind=="ram-launch"){OriginalRamLaunch(a,b);return;}
             if(kind=="dart-launch"){OriginalDartLaunch(a,b);return;}
             if(kind=="enemy-repair"){OriginalTacticalTrace(a,b,kind);return;}
+            if(kind=="turret-impact"){OriginalTacticalTrace(a,b,kind);return;}
+            if(kind=="turret-deploy"){OriginalDeployImpact(a);return;}
+            if(kind=="ambush-impact"){OriginalMortarImpact(a,tx);return;}
             if(kind=="sniper-impact"||kind=="interceptor-impact"){OriginalTacticalTrace(a,b,kind);Cue("enemy-break");return;}
             if(kind=="cell-pickup"){OriginalCellPickup(a);return;}
             if(kind=="split-release"){OriginalSplitRelease(a,tx);return;}
@@ -204,7 +207,7 @@ namespace Overstack {
             }
             foreach(var p in bullets.Keys.Where(p=>!R.projectiles.Contains(p)).ToArray()){Remove(bullets[p]);bullets.Remove(p);}
             foreach(var p in R.projectiles){if(!bullets.TryGetValue(p,out var n)){n=BuildOriginalProjectile(p);bullets[p]=n;}n.Position=P(p.x,p.z,.28f);n.Rotation=new Vector3(0,Mathf.Atan2(p.vx,p.vz),0);}
-            SyncWarnings();SyncGadgets();SyncCellArt();SyncActorLights();SyncOriginalRocket();SyncLanceMount();
+            SyncWarnings();SyncDeployArt();SyncGadgets();SyncCellArt();SyncActorLights();SyncOriginalRocket();SyncLanceMount();
             // The same physical crate exists from sector entry, including during combat.
             crateBody.Visible=lid.Visible=R.phase=="combat"||R.phase=="reward"||R.phase=="exit";
             lidPose=R.crate.opened?(screen=="opening"?OriginalLidPose(opening):1f):0f;
@@ -866,6 +869,7 @@ namespace Overstack {
                 await VerifyBasicEnemyBehavior();
                 await VerifyEnergyCells();
                 await VerifyTacticalEnemies();
+                await VerifyDeploymentEnemies();
                 AdvanceNativeFX(2);
                 if(nativeFX.Count!=0)throw new Exception("Original FX cleanup");
                 await VerifyExpeditionRoute();

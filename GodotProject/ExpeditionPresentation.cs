@@ -19,7 +19,7 @@ namespace Overstack {
         static readonly Color Threat=new("#f2a05d");
         void ResetPresentation(){
             warnings.Clear();warningKeys.Clear();itemLayout.Clear();
-            ResetAuxiliaryArt();lastHp=-1;
+            ResetAuxiliaryArt();ResetDeployArt();lastHp=-1;
         }
         // Build a single immediate mesh for each warning, rather than one node per segment.
         MeshInstance3D Overlay(Node3D parent,Color color){
@@ -68,7 +68,7 @@ namespace Overstack {
         }
         static AttackZone[] EnemyZones(Expedition r,EnemyState e){
             if(e.kind=="boss")return BossTactics.Zones(r,e);
-            if(e.kind=="sniper"||e.kind=="interceptor"||e.kind=="repair"){
+            if(e.kind=="sniper"||e.kind=="interceptor"||e.kind=="repair"||e.kind=="engineer"||e.kind=="turret"||e.kind=="chameleon"){
                 if(e.attackPattern=="repairShot")return new[]{new AttackZone{kind="lane",x=e.x,z=e.z,angle=Mathf.Atan2(e.aimZ-e.z,e.aimX-e.x),length=2.8f,half=.08f}};
                 return CombatSimulation.TacticalEnemyZones(e);
             }
