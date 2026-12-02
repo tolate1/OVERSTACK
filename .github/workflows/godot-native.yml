@@ -81,7 +81,8 @@ jobs:
           grep -q 'G1_R_FEEL_COMBAT_FX_OK.*cap=48' godot-render.log
           grep -q 'G1_R_FEEL_MOVEMENT_OK.*burst_cap=180' godot-render.log
           grep -q 'G1_R_FEEL_PROC_CASCADE_OK.*damage_immediate=true' godot-render.log
-          grep -q 'G1_R_SOURCE_BATTLE_HUD_OK.*compact=true' godot-render.log
+          grep -q 'G1_R_SOURCE_BATTLE_HUD_OK.*dash_progress=true' godot-render.log
+          test -s "captures/battle_hud_dash_cooldown.png"
           grep -q 'G1_R_SOURCE_ARENA_OK.*world_click=true' godot-render.log
           grep -q 'G1_R_SOURCE_FEED_OK.*image_geometry=true' godot-render.log
           grep -q 'G1_R_SOURCE_REWARD_SHEET_OK.*ownership=true' godot-render.log

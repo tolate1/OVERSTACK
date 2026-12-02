@@ -68,7 +68,8 @@ namespace Overstack {
         }
         void RenderSourceRewardSheet(){
             if(rewardChoice==null||!R.offered.Contains(rewardChoice))rewardChoice=R.offered.FirstOrDefault(id=>!Anomaly.Contains(id));
-            BattleHudShade();Fill(page,0,0,480,854,new Color("#00000066"));
+            // Original CSS hides #arena:after while .field-reward is open.
+            Fill(page,0,0,480,854,new Color("#00000066"));
             float detailsH=rewardDetails&&rewardChoice!=null?118:0;
             float cards=R.offered.Sum(RewardCardHeight)+Math.Max(0,R.offered.Count-1)*4.5f;
             float height=15+36+6+cards+6+66+(detailsH>0?detailsH+6:0)+6+90+15;
@@ -134,10 +135,14 @@ namespace Overstack {
                 R.offered.Clear();R.offered.AddRange(new[]{"hunger","frost","spark"});R.artifacts.Add(new ArtifactStack{id="spark",count=1});
                 Switch("reward");dirty=false;BuildPage();
                 await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
-                if(!view.Visible||!battleBackdrop.Visible||rewardChoice!="frost"||rewardSheet.Position.Y<0||
-                    Math.Abs(rewardSheet.GetGlobalRect().End.Y-854)>.1f||rewardAdvanceButton.Disabled||
-                    RewardTint("hunger")!=new Color("#d5b6e4")||RewardTint("spark")!=new Color("#acd8b7")||
-                    RewardSynergy(R,"frost")!="Проводимость")throw new Exception("Source reward sheet composition");
+                if(!view.Visible||!battleBackdrop.Visible)throw new Exception("Source reward backdrop visibility");
+                if(rewardChoice!="frost"||rewardAdvanceButton.Disabled)throw new Exception("Source reward quick choice "+rewardChoice);
+                if(rewardSheet.Position.Y<0||Math.Abs(rewardSheet.GetGlobalRect().End.Y-854)>.1f)throw new Exception("Source reward sheet geometry "+rewardSheet.GetGlobalRect());
+                // Source RARITY excludes spark: it is common, not uncommon.
+                if(RewardTint("hunger")!=new Color("#d5b6e4")||RewardTint("frost")!=new Color("#acd8b7")||
+                    RewardTint("spark")!=new Color("#f4f4f4")||RewardTint("storm")!=new Color("#e5c28a"))
+                    throw new Exception("Source reward rarity palette");
+                if(RewardSynergy(R,"frost")!="Проводимость")throw new Exception("Source reward synergy");
                 var original=R.artifacts.Sum(a=>a.count);uint rng=R.lootRng,spawn=R.spawnRng;
                 await Capture("reward_source_sheet");
                 SelectReward("hunger");rewardDetails=true;dirty=false;BuildPage();
