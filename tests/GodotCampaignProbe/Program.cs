@@ -297,8 +297,33 @@ static class Probe {
         if(r.hp>=hp)throw new Exception("Mortar padded disk");
         Console.WriteLine("GODOT_ENEMY_CHARGE_OK ram warning travel one hit dodge recovery mortar disk");
     }
+    static void CheckBasicEnemies(){
+        var r=new Expedition{hull="scout",hp=100,phase="combat",x=0,z=0,encounter="crossfire"};
+        CombatRules.Initialize(r);
+        var e=CombatRules.Spawn(r,"dart",0,3);e.attack=0;
+        CombatSimulation.TickDart(r,e,0,null);
+        if(e.wind!=.65f||e.role!="strafe")throw new Exception("Dart warning/role");
+        r.x=1;CombatSimulation.TickDart(r,e,.66f,null);
+        var p=r.projectiles.Single();
+        if(Math.Abs(p.vz+4.6f)>.001f||p.vx!=0||p.life!=3||e.attack!=1.35f||p.source!="dart")throw new Exception("Dart lock");
+        r.x=r.z=0;e.x=0;e.z=2;e.attack=10;float x=e.x;
+        CombatSimulation.TickDart(r,e,.1f,null);if(e.x==x)throw new Exception("Dart strafe");
+        while(r.projectiles.Count<100)r.projectiles.Add(new ProjectileState{life=3});
+        e.wind=.01f;CombatSimulation.TickDart(r,e,.02f,null);
+        if(r.projectiles.Count!=100)throw new Exception("Dart projectile cap");
+        r.enemies.Clear();r.projectiles.Clear();r.invulnerability=0;
+        var splitter=CombatRules.Spawn(r,"splitter",0,.5f);splitter.attack=0;
+        float hp=r.hp;CombatSimulation.TickContactEnemy(r,splitter,0,null);
+        if(r.hp>=hp||splitter.wind!=0||splitter.attack!=1.05f||r.projectiles.Count!=0)throw new Exception("Splitter melee");
+        r.encounter="swarm";CombatRules.Hit(r,splitter,splitter.hp,"shot");
+        var children=r.enemies.Where(o=>o.kind=="mite").ToArray();
+        if(children.Length!=2||children.Any(o=>o.radiusOverride!=7||o.damageScale!=.65f||o.speedScale!=1.12f||
+            Math.Abs(o.hp-CombatRules.Enemies["mite"].hp*(float)Math.Pow(CombatRules.Difficulty(r),.95)*.48f)>.001f))throw new Exception("Split children");
+        if(Math.Abs(children[0].x-children[1].x)<.87f||Math.Abs(children[0].z-children[1].z)<.35f)throw new Exception("Split offsets");
+        Console.WriteLine("GODOT_BASIC_ENEMIES_OK dart projectile cap strafe contact split children");
+    }
     static int Main(string[] args){
-        CheckRocket();CheckLance();CheckAuxiliary();CheckDefenseRelay();CheckProcBudget();CheckPilot();CheckEnemyCharge();
+        CheckRocket();CheckLance();CheckAuxiliary();CheckDefenseRelay();CheckProcBudget();CheckPilot();CheckEnemyCharge();CheckBasicEnemies();
         var attempts=new List<Attempt>();
         foreach(int seed in new[]{12345,20261201,777})
             foreach(string hull in new[]{"scout","tank","striker","vector","frontier"}){

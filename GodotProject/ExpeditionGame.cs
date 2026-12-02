@@ -162,6 +162,8 @@ namespace Overstack {
             }
             if(kind=="dash"){OriginalDash(a,b);Cue("dash-burst");return;}
             if(kind=="ram-launch"){OriginalRamLaunch(a,b);return;}
+            if(kind=="dart-launch"){OriginalDartLaunch(a,b);return;}
+            if(kind=="split-release"){OriginalSplitRelease(a,tx);return;}
             if(kind=="mortar-impact"){OriginalMortarImpact(a,tx);Cue("enemy-break");return;}
             if(kind=="perfect-dodge"||kind=="counter-shot"||kind=="frontier-range"){OriginalPilotTrace(a,b,kind);return;}
             if(kind=="focus"||kind=="reflect"){OriginalFocusedTrace(a,b,kind=="reflect");return;}
@@ -858,6 +860,7 @@ namespace Overstack {
                 await VerifyFractureFX();
                 await VerifyPilotEffects();
                 await VerifyEnemyCharge();
+                await VerifyBasicEnemyBehavior();
                 AdvanceNativeFX(2);
                 if(nativeFX.Count!=0)throw new Exception("Original FX cleanup");
                 await VerifyExpeditionRoute();

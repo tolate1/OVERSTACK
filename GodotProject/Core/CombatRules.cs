@@ -136,7 +136,7 @@ namespace Overstack {
             r.bonusUsed=true;r.elapsed+=12;Begin(r,true);
             if(TrialElite(r.seed,r.room)){
                 var e=r.enemies.FirstOrDefault(e=>e.kind=="ram");
-                if(e!=null){e.hp*=1.45f;e.maxHp=e.hp;e.radiusOverride=17;e.damageScale*=1.08f;}
+                if(e!=null){e.role="elite";e.hp*=1.45f;e.maxHp=e.hp;e.radiusOverride=17;e.damageScale*=1.08f;}
             }
             return true;
         }
@@ -170,7 +170,7 @@ namespace Overstack {
             var e=new EnemyState{id=r.nextEnemyId++,kind=kind,x=x,z=z,hp=hp,maxHp=hp,bossIndex=bossIndex,attack=kind=="boss"?1.5f:.65f+(float)Next(ref r.spawnRng)*.7f};
             e.cryo=kind=="mortar"&&Rules.Biome(r.room)==4;
             if(r.encounter=="swarm"&&kind=="mite"){e.damageScale=.75f;e.speedScale=1.13f;e.radiusOverride=8;}
-            if(r.encounter=="crossfire"&&kind=="dart")e.damageScale=.85f;
+            if(r.encounter=="crossfire"&&kind=="dart"){e.role="strafe";e.damageScale=.85f;}
             if(mini)e.radiusOverride=19;
             r.enemies.Add(e);return e;
         }
@@ -214,11 +214,19 @@ namespace Overstack {
             fx?.Invoke(e.x,e.z,dealt,0,source=="shot"&&amount>baseDamage*1.5f?"critical-number":"hit-number");
             if(e.hp<=0){
                 r.kills++;r.surge=3;var d=Enemies[e.kind];
-                float factor=e.bossIndex>=10?.72f:r.encounter=="swarm"&&e.kind=="mite"?.65f:1;
+                float factor=e.bossIndex>=10?.72f:r.encounter=="swarm"&&e.kind=="mite"?.65f:e.role=="elite"?1.5f:1;
                 r.shards+=(int)Math.Floor(d.shards*Math.Pow(Difficulty(r),.55)*factor);
                 r.hp=Math.Min(MaxHp(r),r.hp+Math.Min(1.5f*N(r,"patch"),.04f*MaxHp(r))*(Pair(r,"shell","patch")&&r.hp<MaxHp(r)*.5f?1.5f:1));
                 fx?.Invoke(e.x,e.z,e.x,e.z,"kill");
-                if(e.kind=="splitter")for(int side=-1;side<=1;side+=2){var child=Spawn(r,"mite",Math.Max(-3.3f,Math.Min(3.3f,e.x+side*.44f)),e.z);child.hp*=.48f;child.maxHp=child.hp;}
+                if(e.kind=="splitter"){
+                    foreach(int side in new[]{-1,1}){
+                        // spawnOne rather than encounterUnit: no swarm-role modifiers.
+                        var child=Spawn(r,"mite",Math.Clamp(e.x-side*.44f,-3.28f,3.28f),Math.Clamp(e.z-side*.18f,-4.88f,4.88f));
+                        float hp=Enemies["mite"].hp*(float)Math.Pow(Difficulty(r),.95)*.48f;
+                        child.hp=child.maxHp=hp;child.radiusOverride=7;child.damageScale=.65f;child.speedScale=1.12f;child.role=null;
+                    }
+                    fx?.Invoke(e.x,e.z,.5f,0,"split-release");
+                }
                 // Original relay453: eligible direct kills and selected depth-1
                 // weapons, once per root; no recursive proc from relay hits.
                 if(r.phase=="combat"&&N(r,"relay")>0&&!root.relay&&depth<4&&

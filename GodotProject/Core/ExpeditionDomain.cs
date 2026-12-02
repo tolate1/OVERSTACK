@@ -52,7 +52,7 @@ namespace Overstack {
         public bool Blocked => wave&&relayDone<relays;
     }
     [Serializable] public sealed class EnemyState {
-        public string kind,attackPattern; public int id,bossIndex,charges=3,sequence;
+        public string kind,attackPattern,role; public int id,bossIndex,charges=3,sequence;
         public bool phase2,attackPhase2;
         public float windTotal,damageScale=1,speedScale=1,radiusOverride;
         public bool cryo;
@@ -69,7 +69,7 @@ namespace Overstack {
         public bool Valid()=>new[]{x,z,tx,tz,visualX,visualZ,age,radius,damage,angle}.All(float.IsFinite)&&
             age>=0&&age<CombatSimulation.RocketFlight&&damage>0&&Math.Abs(radius-(paired?1.04f:.76f))<.0001f;
     }
-    [Serializable] public sealed class ProjectileState { public float x,z,vx,vz,damage,life,radius=.13f; }
+    [Serializable] public sealed class ProjectileState { public float x,z,vx,vz,damage,life,radius=.13f; public string source; }
     [Serializable] public sealed class ArtifactStack { public string id; public int count; }
     [Serializable] public sealed class MineState { public float x,z,arm=.45f,life=6; }
     [Serializable] public sealed class OutpostState { public float x,z,life=5,shot=.55f,last=-100,angle; }

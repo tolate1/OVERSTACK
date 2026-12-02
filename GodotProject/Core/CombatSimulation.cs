@@ -34,6 +34,8 @@ namespace Overstack {
         static void EnemyTick(Expedition r,EnemyState e,float dt,CombatRules.Effect fx){
             if(e.hp<=0)return;
             if(e.kind=="ram"){TickRam(r,e,dt,fx);return;}
+            if(e.kind=="dart"){TickDart(r,e,dt,fx);return;}
+            if(e.kind=="mite"||e.kind=="splitter"){TickContactEnemy(r,e,dt,fx);return;}
             if(e.kind=="mortar"){if(e.cryo)CryoTick(r,e,dt,fx);else TickMortar(r,e,dt,fx);return;}
             if(e.kind=="boss"){BossTactics.Tick(r,e,dt,fx);return;}var def=CombatRules.Enemies[e.kind];
             e.slow=Math.Max(0,e.slow-dt);
@@ -49,7 +51,7 @@ namespace Overstack {
         public const float RamWind=.8f,RamCharge=.54f,RamSpeed=5.2f;
         public const float MortarWind=1.05f,MortarRadius=.86f;
         static float EnemyMoveSpeed(Expedition r,EnemyState e)=>CombatRules.Enemies[e.kind].speed/50f*
-            (e.kind=="ram"?1.18f:1)*Math.Min(1.35f,(float)Math.Pow(CombatRules.Difficulty(r),.15))*(e.slow>0?.6f:1)*e.speedScale;
+            (e.kind=="ram"?1.18f:e.kind=="dart"?1.12f:e.kind=="mite"?1.55f:1)*Math.Min(1.35f,(float)Math.Pow(CombatRules.Difficulty(r),.15))*(e.slow>0?.6f:1)*e.speedScale;
         static float EnemyDamage(Expedition r,EnemyState e)=>CombatRules.Enemies[e.kind].damage*(float)Math.Pow(CombatRules.Difficulty(r),.65)*e.damageScale;
         // Source enemyTickCore420: locked direction, continuous charge, at
         // most one collision per charge even if invulnerability blocked it.
@@ -73,12 +75,50 @@ namespace Overstack {
                 if(!e.chargeHit&&Dist(r,e)<(CombatRules.EnemyRadius(e)+12)/50){
                     e.chargeHit=true;CombatRules.Hurt(r,EnemyDamage(r,e),fx);
                 }
-                if(e.chargeTime<=0){e.attack=2.5f;e.chargeVX=e.chargeVZ=0;}
+                if(e.chargeTime<=0){e.attack=e.role=="elite"?1.65f:2.5f;e.chargeVX=e.chargeVZ=0;}
                 return;
             }
             float d=Dist(r,e),speed=EnemyMoveSpeed(r,e);
             if(d>1.5f){e.x+=(r.x-e.x)/Math.Max(d,.02f)*speed*dt;e.z+=(r.z-e.z)/Math.Max(d,.02f)*speed*dt;}
             if(e.attack<=0&&d<3.3f){e.wind=e.windTotal=RamWind;e.aimX=r.x;e.aimZ=r.z;}
+        }
+        // Original enemyTickCore420 dart: fixed aim, 230px/s, three-second
+        // projectile lifetime, 100 live projectile cap and crossfire strafe.
+        public static void TickDart(Expedition r,EnemyState e,float dt,CombatRules.Effect fx){
+            if(r.phase!="combat"||r.hp<=0||e.kind!="dart"||e.hp<=0||dt<0)return;
+            e.attack-=dt;e.slow=Math.Max(0,e.slow-dt);
+            if(e.wind>0){
+                e.wind=Math.Max(0,e.wind-dt);
+                if(e.wind<=0){
+                    float dx=e.aimX-e.x,dz=e.aimZ-e.z,len=CombatRules.Distance(e.x,e.z,e.aimX,e.aimZ);
+                    float den=len>.000001f?len:1f;
+                    if(r.projectiles.Count<100)r.projectiles.Add(new ProjectileState{x=e.x,z=e.z,vx=dx/den*4.6f,vz=dz/den*4.6f,life=3,damage=EnemyDamage(r,e),source="dart"});
+                    fx?.Invoke(e.x,e.z,e.aimX,e.aimZ,"dart-launch");
+                    e.attack=e.role=="strafe"?1.35f:1.65f;
+                }
+                return;
+            }
+            float d=Dist(r,e),speed=EnemyMoveSpeed(r,e);
+            float dx0=(r.x-e.x)/Math.Max(d,.02f),dz0=(r.z-e.z)/Math.Max(d,.02f);
+            if(d>2.6f){e.x+=dx0*speed*dt;e.z+=dz0*speed*dt;}
+            else if(d<1.6f){e.x=Clamp(e.x-dx0*speed*dt,-3.28f,3.28f);e.z=Clamp(e.z-dz0*speed*dt,-4.88f,4.88f);}
+            else if(e.role=="strafe"){
+                int side=e.id%2!=0?1:-1;
+                e.x=Clamp(e.x-dz0*speed*dt*side*.8f,-3.28f,3.28f);
+                e.z=Clamp(e.z+dx0*speed*dt*side*.8f,-4.88f,4.88f);
+            }
+            if(e.attack<=0&&d<4.6f){e.wind=e.windTotal=.65f;e.aimX=r.x;e.aimZ=r.z;}
+        }
+        // Source contact enemies attack immediately once within body-radius
+        // padding; splitter is melee, never a generic ranged shooter.
+        public static void TickContactEnemy(Expedition r,EnemyState e,float dt,CombatRules.Effect fx){
+            if(r.phase!="combat"||r.hp<=0||e.hp<=0||dt<0||(e.kind!="mite"&&e.kind!="splitter"))return;
+            e.attack-=dt;e.slow=Math.Max(0,e.slow-dt);e.wind=0;
+            float d=Dist(r,e),radius=CombatRules.EnemyRadius(e),speed=EnemyMoveSpeed(r,e);
+            if(d>(radius+10)/50){
+                e.x+=(r.x-e.x)/Math.Max(d,.02f)*speed*dt;e.z+=(r.z-e.z)/Math.Max(d,.02f)*speed*dt;
+            }
+            if(d<(radius+13)/50&&e.attack<=0){CombatRules.Hurt(r,EnemyDamage(r,e),fx);e.attack=1.05f;}
         }
         // Source mortarTick: static committed impact point, midrange retreat,
         // 43px disk + 8px player padding, 2.65s recovery.
@@ -331,7 +371,7 @@ namespace Overstack {
             foreach(var p in r.projectiles){
                 float oldX=p.x,oldZ=p.z;p.x+=p.vx*dt;p.z+=p.vz*dt;p.life-=dt;
                 float dx=p.x-oldX,dz=p.z-oldZ,den=Math.Max(.00001f,dx*dx+dz*dz),t=Clamp(((r.x-oldX)*dx+(r.z-oldZ)*dz)/den,0,1);
-                if(CombatRules.Distance(r.x,r.z,oldX+t*dx,oldZ+t*dz)<.28f+p.radius){
+                if(CombatRules.Distance(r.x,r.z,oldX+t*dx,oldZ+t*dz)<(p.source=="dart"?.28f:.28f+p.radius)){
                     p.life=0;
                     if(r.invulnerability<=0&&N(r,"reflect")>0&&r.reflectClock<=0){r.reflectClock=Math.Max(3,(8-1.25f*(N(r,"reflect")-1))*(N(r,"shell")>0?.75f:1));var e=Target(r,3.44f);if(e!=null){Beam(fx,r.x,r.z,e,"reflect");CombatRules.Hit(r,e,.8f*damage,"reflect",fx,1);}
                         else fx?.Invoke(r.x,r.z,Clamp(r.x-p.vx*.12f,-3.6f,3.6f),Clamp(r.z-p.vz*.12f,-5.2f,5.2f),"reflect");

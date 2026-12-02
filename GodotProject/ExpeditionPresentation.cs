@@ -72,7 +72,7 @@ namespace Overstack {
             if(e.kind=="mortar")return new[]{e.cryo?CombatSimulation.CryoZone(e):new AttackZone{kind="disk",x=e.aimX,z=e.aimZ,outer=CombatSimulation.MortarRadius}};
             if(e.kind=="ram")return new[]{new AttackZone{kind="lane",x=e.x,z=e.z,angle=a,length=CombatSimulation.RamSpeed*CombatSimulation.RamCharge,half=(CombatRules.EnemyRadius(e)+12)/50}};
             if(e.kind=="sniper"||e.kind=="turret")return new[]{new AttackZone{kind="lane",x=e.x,z=e.z,angle=a,length=9,half=.25f}};
-            if(e.kind=="mite"||e.kind=="interceptor"||e.kind=="chameleon")return new[]{new AttackZone{kind="disk",x=e.x,z=e.z,outer=.72f}};
+            if(e.kind=="mite"||e.kind=="splitter"||e.kind=="interceptor"||e.kind=="chameleon")return new[]{new AttackZone{kind="disk",x=e.x,z=e.z,outer=.72f}};
             return new[]{new AttackZone{kind="lane",x=e.x,z=e.z,angle=a,length=2.8f,half=.08f}};
         }
         void SyncWarnings(){
