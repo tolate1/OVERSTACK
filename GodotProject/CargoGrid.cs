@@ -22,8 +22,13 @@ namespace Overstack {
             var s=new StyleBoxFlat{BgColor=bg,BorderColor=edge};s.SetBorderWidthAll(width);s.SetCornerRadiusAll(1);return s;
         }
         internal Rect2? TileRect(string id)=>tiles.TryGetValue(id,out var tile)&&GodotObject.IsInstanceValid(tile)?tile.GetGlobalRect():null;
-        internal Rect2? DragRect=>GodotObject.IsInstanceValid(ghostFrame)?ghostFrame.GetGlobalRect():null;
-        static void FitIcon(TextureRect icon,Item p,Vector2 extent){
+        Rect2? released;
+        internal Rect2? DragRect=>released??(GodotObject.IsInstanceValid(ghostFrame)?ghostFrame.GetGlobalRect():(Rect2?)null);
+        internal void RememberRelease(Vector2 point){
+            if(dragSource!=null&&GodotObject.IsInstanceValid(ghostFrame))released=new Rect2(point-anchor*ghostFrame.Size,ghostFrame.Size);
+        }
+        internal void SuppressReturn()=>released=null;
+        internal static void FitIcon(TextureRect icon,Item p,Vector2 extent){
             bool turn=(p.kind=="drive"&&p.h>p.w)||((p.kind=="rod"||p.kind=="cable507")&&p.w>p.h);
             Vector2 inner=extent*.93f;icon.Size=turn?new Vector2(inner.Y,inner.X):inner;
             icon.Position=(extent-icon.Size)*.5f;icon.PivotOffset=icon.Size*.5f;icon.RotationDegrees=turn?90:0;
@@ -59,12 +64,7 @@ namespace Overstack {
                         tween.TweenProperty(tile,"modulate",new Color(1.16f,1.16f,1.16f,1),duration*.65f);
                         tween.TweenProperty(tile,"modulate",Colors.White,duration*.35f);
                     }
-                    if(Game.TakeCargoMotion(Location,p.id,out var source)){
-                        Vector2 target=tile.Position,offset=source.GetCenter()-tile.GetGlobalRect().GetCenter();
-                        if(offset.Length()>3){tile.Position=target+offset;tile.ZIndex=4;var t=tile.CreateTween();
-                            t.TweenProperty(tile,"position",target,.18f).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
-                            t.TweenCallback(Callable.From(()=>{if(GodotObject.IsInstanceValid(tile))tile.ZIndex=0;}));}
-                    }
+                    if(Game.TakeCargoMotion(Location,p.id,out var source))Game.AnimateCargo(p,tile,source);
                 }
                 var label=new Label{Text=known?Game.Price(p).ToString():"?",Position=new Vector2(2,known?tile.Size.Y-21:5),Size=new Vector2(tile.Size.X-4,known?19:tile.Size.Y-10),HorizontalAlignment=known?HorizontalAlignment.Right:HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,MouseFilter=MouseFilterEnum.Ignore};
                 label.AddThemeFontSizeOverride("font_size",known?12:24);label.AddThemeColorOverride("font_color",known?new Color("#ecedda"):new Color("#87988c"));tile.AddChild(label);
@@ -78,7 +78,7 @@ namespace Overstack {
         public override Variant _GetDragData(Vector2 atPosition){
             if(Trade)return default;
             var p=At(atPosition);if(p==null||!Game.Known(Location,p))return default;
-            dragSource=p.Copy();rotate=false;anchor=new Vector2(Mathf.Clamp((atPosition.X/Cell-p.x)/p.w,0,.999f),Mathf.Clamp((atPosition.Y/Cell-p.y)/p.h,0,.999f));
+            dragSource=p.Copy();released=null;rotate=false;anchor=new Vector2(Mathf.Clamp((atPosition.X/Cell-p.x)/p.w,0,.999f),Mathf.Clamp((atPosition.Y/Cell-p.y)/p.h,0,.999f));
             var data=new Godot.Collections.Dictionary{{"from",Location},{"id",p.id},{"ax",anchor.X},{"ay",anchor.Y}};
             ghost=new TextureRect{ExpandMode=TextureRect.ExpandModeEnum.IgnoreSize,Texture=GD.Load<Texture2D>("res://Assets/OriginalArt/world_item_"+p.kind+".png"),Size=new Vector2(p.w*Cell,p.h*Cell),StretchMode=TextureRect.StretchModeEnum.KeepAspectCentered,Modulate=new Color(1,1,1,.85f)};
             var preview=new Control{MouseFilter=MouseFilterEnum.Ignore};
@@ -128,8 +128,11 @@ namespace Overstack {
         Control outline;
         public override void _Process(double delta){
             if(!GetViewport().GuiIsDragging()&&dragSource!=null){
-                if(tiles.TryGetValue(dragSource.id,out var tile)&&GodotObject.IsInstanceValid(tile))tile.Modulate=Colors.White;
-                dragSource=null;ghost=null;ghostFrame=null;rotate=false;
+                if(tiles.TryGetValue(dragSource.id,out var tile)&&GodotObject.IsInstanceValid(tile)){
+                    tile.Modulate=Colors.White;
+                    if(released.HasValue&&!GetViewport().GuiIsDragSuccessful())Game.AnimateCargo(dragSource,tile,released.Value);
+                }
+                dragSource=null;ghost=null;ghostFrame=null;released=null;rotate=false;
             }
             bool show=previewVisible&&GetViewport().GuiIsDragging()&&new Rect2(Vector2.Zero,Size).HasPoint(GetLocalMousePosition());
             if(!show){previewVisible=false;if(GodotObject.IsInstanceValid(outline))outline.Visible=false;return;}
