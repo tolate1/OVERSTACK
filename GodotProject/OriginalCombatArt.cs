@@ -16,6 +16,8 @@ namespace Overstack {
             public MeshInstance3D reactor;
             public MeshInstance3D[] rotors,reactorFloor,damageSmoke,damageSparks,bossArrival;
             public MeshInstance3D bossArrivalLight;
+            public MeshInstance3D statusWindArcs,statusWindRing,statusSlow,statusPhase,statusHpBack,statusHpFill;
+            public float statusRadius=-1;
             public int reactorFrame=-1,rotorLoad=-1;
             public float rotorTime=-1,rotorAngle,rotorSpeed=.65f;
             public double impactAt=-100;
@@ -121,6 +123,7 @@ namespace Overstack {
             SyncBossAtmosphere(e,n,v,pose);
             SyncBossArrival(e,n,v);
             SyncHeatMarks(e,n,v);
+            SyncEnemyStatus(e,n,v);
             SyncDesignation(e,n,v);
         }
         void VerifyOriginalCombatArt(){

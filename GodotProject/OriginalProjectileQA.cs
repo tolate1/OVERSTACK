@@ -17,6 +17,19 @@ namespace Overstack {
                 if(projectileLights.Count!=28||!projectileLights.ContainsKey(threat))throw new Exception("Projectile light cap/order");
                 if(!IncomingSegment(R,out var a,out var b)||Math.Abs(b.X-R.x)>.001f||!GodotObject.IsInstanceValid(incomingTrace)||!incomingTrace.Visible)throw new Exception("Incoming trajectory");
                 await Capture("projectile_light_and_warning");
+                // Original find() ordering, .38s horizon and strict 14px threshold.
+                R.projectiles.Clear();
+                var late=new ProjectileState{x=R.x-2,z=R.z,vx=4,vz=0,life=1};
+                R.projectiles.Add(late);
+                if(IncomingSegment(R,out _,out _))throw new Exception("Incoming beyond horizon");
+                var expiring=new ProjectileState{x=R.x-1,z=R.z,vx=4,vz=0,life=.1f};
+                R.projectiles.Add(expiring);
+                if(IncomingSegment(R,out _,out _))throw new Exception("Incoming beyond projectile lifetime");
+                var outside=new ProjectileState{x=R.x-1,z=R.z+.29f,vx=4,vz=0,life=1};
+                R.projectiles.Add(outside);
+                if(IncomingSegment(R,out _,out _))throw new Exception("Incoming outside source radius");
+                R.projectiles.Add(threat);SyncArt(0);
+                if(!IncomingSegment(R,out _,out _)||!incomingTrace.Visible)throw new Exception("Incoming valid after rejected threats");
                 R.invulnerability=.2f;SyncArt(0);
                 if(incomingTrace.Visible||Math.Abs(((StandardMaterial3D)originalHull.MaterialOverride).AlbedoColor.A-.78f)>.001f)throw new Exception("Invulnerability presentation");
                 await Capture("invulnerable_hull");

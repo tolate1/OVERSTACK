@@ -77,6 +77,8 @@ jobs:
           grep -q 'G1_R_BOSS_ATMOSPHERE_OK.*floor_emitters=7' godot-render.log
           grep -q 'G1_R_BOSS_ARMOR_ARRIVAL_OK.*parts=468' godot-render.log
           grep -q 'G1_R_HULL_INDICATORS_OK.*source_rects=true' godot-render.log
+          grep -q 'G1_R_ENEMY_STATUS_ART_OK.*inverter=true' godot-render.log
+          for image in enemy_status_wind_slow_health boss_phase2_status hull_inverter_low_hp; do test -s "captures/$image.png"; done
           for image in hull_vector_indicators hull_frontier_indicators hull_tank_indicators; do test -s "captures/$image.png"; done
           for image in boss_arrival_source boss_detached_armor_source; do test -s "captures/$image.png"; done
           for image in boss_prism_floor boss_damage_smoke_sparks boss_coil_floor; do test -s "captures/$image.png"; done

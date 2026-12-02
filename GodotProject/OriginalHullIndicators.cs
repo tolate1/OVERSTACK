@@ -35,6 +35,7 @@ namespace Overstack {
             Add("reflect_0");Add("reflect_1");
             for(int i=0;i<3;i++)Add("focus_"+i);
             Add("rocket_0");Add("rocket_1");Add("outpost");Add("damper_0");Add("damper_1");
+            for(int i=0;i<2;i++){Add("inverter_edge"+i,4);Add("inverter_base"+i,5);Add("inverter_led"+i,6);}
         }
         void HullIndicator(string id,bool show,float x,float y,float w,float h,string color){
             if(!hullIndicators.TryGetValue(id,out var node))return;
@@ -83,6 +84,19 @@ namespace Overstack {
             bool damper=R.Stacks("damper")>0&&R.damperArmed;
             HullIndicator("damper_0",damper,127,183,18,4,"#e5ebbb");
             HullIndicator("damper_1",damper,127,189,18,3,"#a9bd8f");
+            // 024.part inverter overlay is drawn AFTER the hull opacity scope.
+            bool inverter=R.Stacks("inverter")>0,readyInverter=R.inverterClock<=0,low=R.hp<=CombatRules.MaxHp(R)*.4f;
+            for(int i=0;i<2;i++){
+                float x=(i==0?-7:7);
+                InverterIndicator("inverter_edge"+i,inverter,x-2.35f,6.65f,4.7f,7.7f,"#859296");
+                InverterIndicator("inverter_base"+i,inverter,x-1.65f,7.35f,3.3f,6.3f,"#19282e");
+                InverterIndicator("inverter_led"+i,inverter,x-1,8,2,4,readyInverter?(low?"#e7b5ee":"#a08caf"):"#514b59");
+            }
+        }
+        void InverterIndicator(string id,bool show,float x,float y,float w,float h,string color){
+            var n=hullIndicators[id];n.Visible=show;if(!show)return;
+            n.Position=ArtOffset(x+w/2,y+h/2,.27f);n.Scale=new Vector3(w/ArtPixelsPerUnit,1,h/ArtPixelsPerUnit);
+            ((StandardMaterial3D)n.MaterialOverride).AlbedoColor=new Color(color);
         }
         void VerifyIndicator(string id,bool visible,string color=null){
             var n=hullIndicators[id];
