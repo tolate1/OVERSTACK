@@ -195,14 +195,20 @@ namespace Overstack {
         public delegate void Effect(float x,float z,float tx,float tz,string kind);
         // Bounded proc traversal: no unbounded self-recursive explosions.
         // One proc context for a root hit and its recursive children.
-        public sealed class DamageContext { public int count; public bool relay; }
-        public static void Hit(Expedition r,EnemyState e,float amount,string source,Effect fx=null,int depth=0,int mask=0,int chain=0,DamageContext root=null){
+        public sealed class DamageContext { public int count; public bool relay,critical; }
+        public const int DamageTickLimit=256,DamageRootLimit=64;
+        static bool CanSecondary(Expedition r,DamageContext root,int depth)=>depth<=4&&root.count<DamageRootLimit&&r.damageEvents<DamageTickLimit;
+        public static void Hit(Expedition r,EnemyState e,float amount,string source,Effect fx=null,int depth=0,int mask=0,int chain=0,DamageContext root=null,float coefficient=-1){
             if(e==null||e.hp<=0||amount<=0||!float.IsFinite(amount)||depth>4)return;
             root??=new DamageContext();
-            if(depth>0&&root.count>=64)return;
-            root.count++;
+            if(depth>0&&!CanSecondary(r,root,depth))return;
+            root.count++;r.damageEvents++;
+            float coef=coefficient>=0?coefficient:depth==0?1:0;
             float baseDamage=Damage(r);
-            if(source=="shot"&&N(r,"fracture")>0&&e.kind!="boss"&&e.hp-amount<=e.maxHp*Math.Min(.20f,.08f+.04f*(N(r,"fracture")-1)))amount=Math.Max(amount,e.hp);
+            if(source=="shot"&&depth==0&&N(r,"fracture")>0&&e.kind!="boss"&&amount<e.hp){
+                float ratio=Math.Min(.20f,.08f+.04f*(N(r,"fracture")-1))+(Pair(r,"fracture","frost")&&e.slow>0?.05f:0);
+                if(e.hp-amount<=e.maxHp*ratio+.000001f){amount=e.hp;fx?.Invoke(e.x,e.z,EnemyRadius(e)/50,0,"fracture");}
+            }
             float dealt=Math.Min(e.hp,amount);
             e.hp-=amount;
             fx?.Invoke(e.x,e.z,dealt,0,source=="shot"&&amount>baseDamage*1.5f?"critical-number":"hit-number");
@@ -213,29 +219,59 @@ namespace Overstack {
                 r.hp=Math.Min(MaxHp(r),r.hp+Math.Min(1.5f*N(r,"patch"),.04f*MaxHp(r))*(Pair(r,"shell","patch")&&r.hp<MaxHp(r)*.5f?1.5f:1));
                 fx?.Invoke(e.x,e.z,e.x,e.z,"kill");
                 if(e.kind=="splitter")for(int side=-1;side<=1;side+=2){var child=Spawn(r,"mite",Math.Max(-3.3f,Math.Min(3.3f,e.x+side*.44f)),e.z);child.hp*=.48f;child.maxHp=child.hp;}
-                if(N(r,"blast")>0&&((mask&2)==0||Pair(r,"blast","surge")&&source=="blast"&&chain<3)){
-                    foreach(var o in Targets(r,e.x,e.z,1.56f,12,e)){fx?.Invoke(e.x,e.z,o.x,o.z,"blast");Hit(r,o,.65f*baseDamage*N(r,"blast")*(float)Math.Pow(.65,chain),"blast",fx,depth+1,mask|2,chain+1,root);}
-                }
                 // Original relay453: eligible direct kills and selected depth-1
                 // weapons, once per root; no recursive proc from relay hits.
                 if(r.phase=="combat"&&N(r,"relay")>0&&!root.relay&&depth<4&&
                     (depth==0||depth==1&&(source=="lance"||source=="rocket"||source=="escort"||source=="outpost"||source=="orbit"||source=="mine"||source=="pulse"))){
                     root.relay=true;
                     bool paired=Pair(r,"relay","spark");float range=paired?1.7f:1.36f;var from=e;
-                    for(int i=0;i<(paired?4:3)&&root.count<64;i++){
+                    for(int i=0;i<(paired?4:3)&&CanSecondary(r,root,depth+1);i++){
                         var o=Targets(r,from.x,from.z,range,1,from).FirstOrDefault();if(o==null)break;
                         fx?.Invoke(from.x,from.z,o.x,o.z,"relay-"+i);
                         Hit(r,o,.9f*baseDamage*N(r,"relay")*(float)Math.Pow(.75,i),"relay",fx,depth+1,31,0,root);
                         if(o.hp>0)break;from=o;
                     }
                 }
+                if(N(r,"blast")>0&&((mask&2)==0||Pair(r,"blast","surge")&&source=="blast"&&chain<3)){
+                    int level=(mask&2)==0?0:chain;
+                    foreach(var o in Targets(r,e.x,e.z,1.56f,12,e)){
+                        if(!CanSecondary(r,root,depth+1))break;
+                        fx?.Invoke(e.x,e.z,o.x,o.z,"blast");
+                        Hit(r,o,.65f*baseDamage*N(r,"blast")*(float)Math.Pow(.65,level),"blast",fx,depth+1,mask|2,level+1,root,.20f);
+                    }
+                }
             }
-            if(depth!=0)return;
-            if(e.hp>0&&N(r,"needle")>0&&RandomCombat(r)<1-Math.Pow(.8,N(r,"needle")))Hit(r,e,.35f*baseDamage*N(r,"needle"),"needle",fx,1,8,0,root);
-            if(e.hp>0&&N(r,"frost")>0&&RandomCombat(r)<1-Math.Pow(.8,N(r,"frost")))e.slow=2;
-            if(N(r,"storm")>0&&RandomCombat(r)<1-Math.Pow(.92,N(r,"storm")))foreach(var o in Targets(r,e.x,e.z,3.2f,5,e)){fx?.Invoke(e.x,e.z,o.x,o.z,"storm");Hit(r,o,.6f*baseDamage*N(r,"storm"),"storm",fx,1,16,0,root);}
-            if(N(r,"spark")>0&&RandomCombat(r)<1-Math.Pow(.82,N(r,"spark")))foreach(var o in Targets(r,e.x,e.z,2.2f,2,e)){fx?.Invoke(e.x,e.z,o.x,o.z,"spark");Hit(r,o,.45f*baseDamage*(Pair(r,"spark","frost")&&o.slow>0?1.8f:1),"spark",fx,1,1,0,root);}
-            if(N(r,"bounce")>0&&RandomCombat(r)<1-Math.Pow(.75,N(r,"bounce")))foreach(var o in Targets(r,e.x,e.z,2.9f,1,e)){fx?.Invoke(e.x,e.z,o.x,o.z,"bounce");Hit(r,o,.75f*baseDamage,"bounce",fx,1,4,0,root);}
+            // Reference ordering: needle, storm, frost, spark, bounce.
+            // Roll even when coefficient is zero, matching source combat RNG.
+            if(N(r,"needle")>0&&e.hp>0&&(mask&8)==0){
+                bool forced=depth==0&&source=="shot"&&root.critical&&Pair(r,"lens","needle");
+                bool rolled=RandomCombat(r)<(1-Math.Pow(.8,N(r,"needle")))*coef;
+                if((forced||rolled)&&CanSecondary(r,root,depth+1))
+                    Hit(r,e,.35f*baseDamage*N(r,"needle"),"needle",fx,depth+1,mask|8,chain,root,0);
+            }
+            if(N(r,"storm")>0&&(mask&16)==0&&RandomCombat(r)<(1-Math.Pow(.92,N(r,"storm")))*coef)
+                foreach(var o in Targets(r,e.x,e.z,3.2f,5,e)){
+                    if(!CanSecondary(r,root,depth+1))break;
+                    fx?.Invoke(e.x,e.z,o.x,o.z,"storm");
+                    Hit(r,o,.6f*baseDamage*N(r,"storm"),"storm",fx,depth+1,mask|16,chain,root,.25f);
+                }
+            if(N(r,"frost")>0&&e.hp>0&&RandomCombat(r)<(1-Math.Pow(.8,N(r,"frost")))*coef)e.slow=2;
+            if(N(r,"spark")>0&&(mask&1)==0&&RandomCombat(r)<(1-Math.Pow(.82,N(r,"spark")))*coef){
+                bool conductive=Pair(r,"spark","frost");
+                var candidates=Targets(r,e.x,e.z,2.2f,conductive?int.MaxValue:2,e);
+                var targets=conductive?candidates.OrderByDescending(o=>o.slow>0).ThenBy(o=>Distance(e.x,e.z,o.x,o.z)).ThenBy(o=>o.id).Take(2):candidates;
+                foreach(var o in targets){
+                    if(!CanSecondary(r,root,depth+1))break;
+                    fx?.Invoke(e.x,e.z,o.x,o.z,"spark");
+                    Hit(r,o,.45f*baseDamage*(conductive&&o.slow>0?1.8f:1),"spark",fx,depth+1,mask|1,chain,root,.35f);
+                }
+            }
+            if(N(r,"bounce")>0&&(mask&4)==0&&RandomCombat(r)<(1-Math.Pow(.75,N(r,"bounce")))*coef)
+                foreach(var o in Targets(r,e.x,e.z,2.9f,1,e)){
+                    if(!CanSecondary(r,root,depth+1))break;
+                    fx?.Invoke(e.x,e.z,o.x,o.z,"bounce");
+                    Hit(r,o,.75f*baseDamage,"bounce",fx,depth+1,mask|4,chain,root,.45f);
+                }
         }
         public static void Hurt(Expedition r,float amount,Effect fx=null){
             if(r.invulnerability>0||r.hp<=0||amount<=0||!float.IsFinite(amount))return;

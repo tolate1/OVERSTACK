@@ -175,6 +175,7 @@ namespace Overstack {
             if(kind=="service-loop"){OriginalServiceLoop(a,b);return;}
             if(kind.StartsWith("relay-",StringComparison.Ordinal)&&int.TryParse(kind.Substring(6),out int link)){OriginalRelay(a,b,link);return;}
             if(kind=="inverter"){OriginalInverter(a,b);return;}
+            if(kind=="fracture"){OriginalFracture(a,tx);return;}
             if(kind=="damper-arm"||kind=="damper-absorb"){OriginalDamper(a,kind=="damper-arm");return;}
             if(kind=="lance"){OriginalLance(a,b);Cue("rail-shot");return;}
             if(kind=="lance-impact"){OriginalLanceImpact(a);return;}
@@ -849,6 +850,7 @@ namespace Overstack {
                 await VerifyAuxiliaryArt();
                 await VerifyAuxiliarySynergies();
                 await VerifyDefensiveFX();
+                await VerifyFractureFX();
                 AdvanceNativeFX(2);
                 if(nativeFX.Count!=0)throw new Exception("Original FX cleanup");
                 await VerifyExpeditionRoute();

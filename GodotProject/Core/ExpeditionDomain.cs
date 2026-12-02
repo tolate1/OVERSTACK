@@ -74,6 +74,8 @@ namespace Overstack {
         public int seed,room=1,shards;
         public float hp=100,x=0,z=-3,shotClock,weaponClock,dashClock;
         public float activeTime;
+        // Transient simulation budget; reset each combat tick, not saved.
+        [System.Text.Json.Serialization.JsonIgnore] public int damageEvents;
         public float elapsed,roomTime,reserveAt,invulnerability,surge,orbitClock,medicClock,lanceClock,rocketClock,reflectClock,escortClock,inverterClock;
         public float facingX,facingZ=1,counterClock,outpostClock;
         public bool damperArmed;

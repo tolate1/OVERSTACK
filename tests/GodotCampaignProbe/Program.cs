@@ -227,8 +227,26 @@ static class Probe {
         float hp=r.hp;CombatRules.Hurt(r,10,fx);if(r.hp!=hp)throw new Exception("Invulnerability");
         Console.WriteLine("GODOT_DEFENSE_DOMAIN_OK relay four links damper feedback");
     }
+    static void CheckProcBudget(){
+        var r=new Expedition{hull="scout",hp=100,phase="combat",x=0,z=0};
+        CombatRules.Initialize(r);
+        var e=CombatRules.Spawn(r,"ram",0,1);e.hp=e.maxHp=10000;
+        var root=new CombatRules.DamageContext();
+        for(int i=0;i<80;i++)CombatRules.Hit(r,e,1,"needle",depth:1,root:root);
+        if(root.count!=64||r.damageEvents!=64||e.hp!=9936)throw new Exception("Root budget");
+        for(int i=0;i<250;i++)CombatRules.Hit(r,e,1,"needle",depth:1);
+        if(r.damageEvents!=256||e.hp!=9744)throw new Exception("Global budget");
+        CombatRules.Hit(r,e,1,"shot");if(e.hp!=9743)throw new Exception("Direct hit at global cap");
+        r.damageEvents=0;CombatRules.Grant(r,"lens");CombatRules.Grant(r,"needle");
+        float hp=e.hp;CombatRules.Hit(r,e,1,"shot",root:new CombatRules.DamageContext{critical=true});
+        if(Math.Abs(e.hp-(hp-1-.35f*CombatRules.Damage(r)))>.01f)throw new Exception("Guaranteed critical piercer");
+        r.artifacts.Clear();CombatRules.Grant(r,"fracture");CombatRules.Grant(r,"frost");
+        e.maxHp=100;e.hp=22;e.slow=2;CombatRules.Hit(r,e,10,"shot");
+        if(e.hp>0)throw new Exception("Cold fracture threshold");
+        Console.WriteLine("GODOT_PROC_BUDGET_OK root=64 tick=256 direct hit preserved critical piercer cold fracture");
+    }
     static int Main(string[] args){
-        CheckRocket();CheckLance();CheckAuxiliary();CheckDefenseRelay();
+        CheckRocket();CheckLance();CheckAuxiliary();CheckDefenseRelay();CheckProcBudget();
         var attempts=new List<Attempt>();
         foreach(int seed in new[]{12345,20261201,777})
             foreach(string hull in new[]{"scout","tank","striker","vector","frontier"}){
