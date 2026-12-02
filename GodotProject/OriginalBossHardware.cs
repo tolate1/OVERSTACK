@@ -111,9 +111,15 @@ namespace Overstack {
                         SyncArt(0);
                         if(Math.Abs(speed-v.rotorSpeed)>.00001f||Math.Abs(angle-v.rotorAngle)>.00001f)throw new Exception("Rotor repeated render "+index);
                         await Capture("boss_rotor_"+index+"_charging");
-                        e.wind=0;R.activeTime+=.4f;SyncArt(0);
+                        // Observe wind -> recoil at the actual transition time.
+                        // Recoil still has load=.7 at pose -6; it is not idle.
+                        e.wind=0;SyncArt(0);
+                        if(v.pose!=-6||Math.Abs(v.rotorSpeed-speed)>.00001f)throw new Exception("Rotor recoil boundary "+index);
+                        R.activeTime+=.1f;SyncArt(0);
+                        float beforeIdle=v.rotorSpeed;
                         R.activeTime+=.4f;SyncArt(0);
-                        if(v.rotorLoad!=0||v.rotorSpeed>=speed)throw new Exception("Rotor deceleration "+index);
+                        float expected=.65f+(beforeIdle-.65f)*Mathf.Exp(-.1f*2.6f);
+                        if(v.pose!=0||v.rotorLoad!=0||v.rotorSpeed>=beforeIdle||Math.Abs(v.rotorSpeed-expected)>.0001f)throw new Exception("Rotor deceleration "+index);
                         R.phase="reward";SyncArt(0);
                         if(v.rotors[0].Visible)throw new Exception("Inactive rotor "+index);
                         R.phase="combat";

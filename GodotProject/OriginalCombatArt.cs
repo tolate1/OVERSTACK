@@ -14,7 +14,7 @@ namespace Overstack {
             public int exhaustFrame=-1;
             public float artSize;
             public MeshInstance3D reactor;
-            public MeshInstance3D[] rotors;
+            public MeshInstance3D[] rotors,reactorFloor,damageSmoke,damageSparks;
             public int reactorFrame=-1,rotorLoad=-1;
             public float rotorTime=-1,rotorAngle,rotorSpeed=.65f;
             public double impactAt=-100;
@@ -117,6 +117,7 @@ namespace Overstack {
             SyncEnemyImpact(e,v,Time.GetTicksMsec()/1000.0);
             SyncInterceptorExhaust(e,v,pose,brightness>1);
             SyncBossHardware(e,v,pose);
+            SyncBossAtmosphere(e,n,v,pose);
             SyncHeatMarks(e,n,v);
             SyncDesignation(e,n,v);
         }

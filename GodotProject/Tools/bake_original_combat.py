@@ -196,6 +196,25 @@ with sync_playwright() as pw:
       return c.toDataURL('image/png').split(',')[1];
     }""")
     save_fx('fx_enemy_contact_shadow',contact)
+    # Original bossDamage423 and reactor430Floor use these exact radial
+    # colors, with per-instance radius and alpha evaluated in native code.
+    for name,rgb in [('boss_smoke','35,32,29'),('reactor_prism','103,212,191'),('reactor_coil','157,137,231')]:
+        encoded=page.evaluate("""rgb=>{
+          const c=document.createElement('canvas');c.width=c.height=128;
+          const g=c.getContext('2d'),v=g.createRadialGradient(64,64,0,64,64,64);
+          v.addColorStop(0,'rgba('+rgb+',1)');v.addColorStop(1,'rgba('+rgb+',0)');
+          g.fillStyle=v;g.fillRect(0,0,128,128);
+          return c.toDataURL('image/png').split(',')[1];
+        }""",rgb)
+        save_fx('fx_'+name,encoded)
+    for name,color in [('boss_spark_warm','#ffbf78'),('boss_spark_pale','#fff1c8')]:
+        encoded=page.evaluate("""color=>{
+          const c=document.createElement('canvas');c.width=32;c.height=16;
+          const g=c.getContext('2d');g.scale(4,4);
+          g.strokeStyle=color;g.lineWidth=1.5;g.beginPath();g.moveTo(6,2);g.lineTo(2,2);g.stroke();
+          return c.toDataURL('image/png').split(',')[1];
+        }""",color)
+        save_fx('fx_'+name,encoded)
     # Same radial gradient stops and RGB as artLight() in 019.part.
     for name,rgb in [('blue','69,164,255'),('warm','255,137,64'),('gold','255,203,127')]:
         encoded=page.evaluate("""rgb=>{
@@ -300,6 +319,6 @@ with sync_playwright() as pw:
             'tile':272,'pitch':274,'columns':7,'layers':26,'golden_tile':27,
             'comparison_cases':result['cases'],'max_premultiplied_error':result['peak'],'mean_error':result['mean']}
     browser.close()
-assert len(report['atlases'])==60 and len(report['fx'])==5 and len(report['hull_evolution'])==5
+assert len(report['atlases'])==60 and len(report['fx'])==10 and len(report['hull_evolution'])==5
 (out/'provenance.json').write_text(json.dumps(report,indent=2)+'\n',encoding='utf-8')
 print('G1_R_ORIGINAL_COMBAT_BAKE_OK: 60 atlases, 780 source pose frames; 5 evolution atlases, 30 source comparisons; 121 lance poses; 299 interceptor exhaust frames; 8 rotor tiles; 324 reactor frames')
