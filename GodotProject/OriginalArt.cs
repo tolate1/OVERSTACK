@@ -176,6 +176,7 @@ namespace Overstack {
             SyncOriginalEngine();
             // The original actor is rendered at 78% opacity during invulnerability.
             if(GodotObject.IsInstanceValid(originalHull))SetFXAlpha(originalHull,R.invulnerability>0?.78f:1f);
+            SyncHullEvolution();
         }
         // Original web draw(): image at (-80,-180,520,880) in a 360x520
         // battlefield. The portable simulation uses source pixels / 50.

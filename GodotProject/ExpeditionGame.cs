@@ -127,7 +127,7 @@ namespace Overstack {
         }
         void Rebuild(){
             foreach(var n in world.GetChildren())Remove(n);
-            ResetPresentation();ResetOriginalRocket();ResetLanceMount();ResetNativeFX();ResetTradePresentation();ResetCryoAtmosphere();enemies.Clear();originalEnemyVisuals.Clear();bullets.Clear();crateItems.Clear();merchant=null;currentDeck="";
+            ResetPresentation();ResetOriginalRocket();ResetLanceMount();ResetHullEvolution();ResetNativeFX();ResetTradePresentation();ResetCryoAtmosphere();enemies.Clear();originalEnemyVisuals.Clear();bullets.Clear();crateItems.Clear();merchant=null;currentDeck="";
             if(GodotObject.IsInstanceValid(showroom))showroom.Visible=false;
             if(R==null)return;
             world.Visible=true;currentDeck=Biomes[Rules.Biome(R.room)];
@@ -839,6 +839,7 @@ namespace Overstack {
                 await VerifyArtifactFX();
                 await VerifyRocketFlight();
                 await VerifyLanceMount();
+                await VerifyHullEvolution();
                 AdvanceNativeFX(2);
                 if(nativeFX.Count!=0)throw new Exception("Original FX cleanup");
                 await VerifyExpeditionRoute();
