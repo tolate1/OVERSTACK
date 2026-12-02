@@ -259,6 +259,18 @@ with sync_playwright() as pw:
           g.fillStyle=v;g.fillRect(0,0,128,128);return c.toDataURL('image/png').split(',')[1];
         }""",rgb)
         save_fx('fx_light_'+name,encoded)
+    # actor(): friendly hull glow remains visible even during feedPreviewDrawing.
+    # Rasterize its exact radial stops; radius/rotation are native transforms.
+    encoded=page.evaluate("""()=>{
+      const c=document.createElement('canvas');c.width=c.height=128;
+      const g=c.getContext('2d'),v=g.createRadialGradient(64,64,0,64,64,64);
+      v.addColorStop(0,'#79caff99');v.addColorStop(1,'#4ba8ff00');
+      g.fillStyle=v;g.fillRect(0,0,128,128);
+      const d=g.getImageData(0,0,128,128).data;
+      if(d[3]!==0||d[(64*128+64)*4+3]<145)throw Error('Missing source hull glow');
+      return c.toDataURL('image/png').split(',')[1];
+    }""")
+    save_fx('fx_hull_engine_glow',encoded)
     # Render the original evolution function on a transparent Image to obtain
     # individual source-over layers, and on the real recovered chassis for
     # independent golden compositions. Never alter its drawing instructions.
@@ -354,6 +366,6 @@ with sync_playwright() as pw:
             'tile':272,'pitch':274,'columns':7,'layers':26,'golden_tile':27,
             'comparison_cases':result['cases'],'max_premultiplied_error':result['peak'],'mean_error':result['mean']}
     browser.close()
-assert len(report['atlases'])==60 and len(report['fx'])==13 and len(report['armor_parts'])==12 and len(report['hull_evolution'])==5
+assert len(report['atlases'])==60 and len(report['fx'])==14 and len(report['armor_parts'])==12 and len(report['hull_evolution'])==5
 (out/'provenance.json').write_text(json.dumps(report,indent=2)+'\n',encoding='utf-8')
 print('G1_R_ORIGINAL_COMBAT_BAKE_OK: 60 atlases, 780 source pose frames; 5 evolution atlases, 30 source comparisons; 121 lance poses; 299 interceptor exhaust frames; 8 rotor tiles; 324 reactor frames; 468 source armor parts')

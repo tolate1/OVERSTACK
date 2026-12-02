@@ -36,6 +36,14 @@ namespace Overstack {
             float d=sourceSize*ArenaHeight/520;
             FeedImage(parent,tex,FeedProject(x,z)-new Vector2(d,d)*.5f,new Vector2(d,d),-angle,opacity);
         }
+        void FeedLight(Control parent,string color,float x,float z,float radius,float opacity){
+            float d=2*radius*ArenaHeight/520;
+            var n=FeedImage(parent,OriginalTexture("fx_light_"+color),FeedProject(x,z)-new Vector2(d,d)*.5f,new Vector2(d,d),0,opacity);
+            n.Name="SourceFeedFloorLight_"+color;
+            // Same native approximation as the world renderer; original Canvas
+            // uses screen blend, not strictly additive.
+            n.Material=new CanvasItemMaterial{BlendMode=CanvasItemMaterial.BlendModeEnum.Add};
+        }
         Expedition PreviewNextRun(){
             if(R==null||Rules.NextRoom(R.room)<=0)return null;
             var copy=ProfileStoreGodot.Copy(profile).run;
@@ -51,9 +59,18 @@ namespace Overstack {
             var tiers=EvolutionIds.Select((id,i)=>i<8?EvolutionTier(copy.Stacks(id)):copy.Stacks(id)>0?1:0).ToArray();
             string key=copy.hull+":"+string.Join("",tiers);
             var hull=tiers.Any(t=>t>0)?(Texture2D)ComposeHull(copy.hull,tiers,key).texture:OriginalTexture("actor_"+copy.hull);
-            // Source preview intentionally omits salvage/merchant and transient combat effects.
-            FeedActor(panel,OriginalTexture("fx_enemy_contact_shadow"),copy.x-3/50f,copy.z-(19*.25f+3)/50,57,0);
-            FeedActor(panel,hull,copy.x,copy.z,19*2.45f,Mathf.Atan2(copy.facingX,copy.facingZ),.78f);
+            // Source preview omits salvage/merchant, moving exhaust and
+            // transient effects, but artLights() and actor()'s idle glow remain.
+            FeedLight(panel,"blue",copy.x-copy.facingX*.26f,copy.z-copy.facingZ*.26f,40,.35f);
+            foreach(var e in copy.enemies.Take(16))FeedLight(panel,"warm",e.x,e.z,e.kind=="boss"?52:19,.19f);
+            FeedActor(panel,OriginalTexture("fx_enemy_contact_shadow"),copy.x-3/50f,copy.z-(19*.25f+3)/50,57,0,.78f);
+            float facing=Mathf.Atan2(copy.facingX,copy.facingZ);
+            // Canvas local y=+r*.75 rotates behind the ship, radius .9r.
+            var glow=FeedImage(panel,OriginalTexture("fx_hull_engine_glow"),
+                FeedProject(copy.x-copy.facingX*19*.75f/50,copy.z-copy.facingZ*19*.75f/50)-new Vector2(1,1)*19*.9f*fit,
+                new Vector2(1,1)*2*19*.9f*fit,0,.78f);
+            glow.Name="SourceFeedHullGlow";
+            FeedActor(panel,hull,copy.x,copy.z,19*2.45f,facing,.78f);
             foreach(var e in copy.enemies){
                 float r=CombatRules.EnemyRadius(e);
                 float size=r*(e.cryo?2.3f:e.kind=="boss"?(e.bossIndex<4?3.75f:3.45f)*BossArtScale[Math.Clamp(e.bossIndex,0,11)]:e.kind=="mite"?3.35f:e.kind=="dart"||e.kind=="ram"?2.85f:3.40f);
@@ -189,6 +206,10 @@ namespace Overstack {
                 // The generated preview must use exactly the requested sizes,
                 // even after layout/texture minimum-size propagation.
                 await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+                var glow=sourceFeedPage.GetNodeOrNull<TextureRect>("SourceFeedHullGlow");
+                if(glow==null||glow.Texture==null||Math.Abs(glow.Modulate.A-.78f)>.001f||
+                    sourceFeedPage.GetChildren().OfType<TextureRect>().Count(n=>n.Name.ToString().StartsWith("SourceFeedFloorLight_"))!=1+Math.Min(16,feedPreviewRun.enemies.Count))
+                    throw new Exception("Source feed lighting");
                 foreach(var image in sourceFeedPage.GetChildren().OfType<TextureRect>()){
                     var expected=image.GetMeta("source_feed_size").AsVector2();
                     if(image.Size.DistanceTo(expected)>.1f)throw new Exception("Feed image size "+image.Name+": "+image.Size+" vs "+expected);
@@ -221,7 +242,7 @@ namespace Overstack {
                 CancelSourceFeed();if(R.artifacts.Sum(a=>a.count)!=before||R.room!=room||R.phase!="reward")throw new Exception("Reward feed cancellation");
                 BeginSourceFeed();AdvanceSourceFeed(.5f);
                 if(R.artifacts.Sum(a=>a.count)!=before+1||R.room!=Rules.NextRoom(room))throw new Exception("Reward feed commit");
-                GD.Print("G1_R_SOURCE_FEED_OK preview_rng=true cancel=true touch=true reward_once=true image_geometry=true");
+                GD.Print("G1_R_SOURCE_FEED_OK preview_rng=true cancel=true touch=true reward_once=true image_geometry=true source_lighting=true");
             }finally{CancelSourceFeed();profile=snapshot;Rebuild();Switch("world");dirty=false;BuildPage();}
         }
     }

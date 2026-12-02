@@ -18,7 +18,9 @@ namespace Overstack {
                 Vector2 Project(float x,float y)=>new Vector2(ArenaLeft+x*ArenaWidth/360,ArenaTop+y*ArenaHeight/520);
                 if(WorldUiPoint(P(R.x,R.z)).DistanceTo(Project(180,350))>2)throw new Exception("Camera source projection");
                 foreach(var e in R.enemies)if(WorldUiPoint(P(e.x,e.z)).DistanceTo(Project(SourceArena.ScreenX(e.x),SourceArena.ScreenY(e.z)))>2)throw new Exception("Enemy projection");
+                VerifySealedEntryState();
                 await Capture("source_arena_entry");
+                WriteMatchedEntryState();
                 float x=R.x,z=R.z;
                 ExpeditionFlow.Move(R,1,1,20);
                 if(Math.Abs(SourceArena.ScreenX(R.x)-12)>.001f||Math.Abs(SourceArena.ScreenY(R.z)-12)>.001f)throw new Exception("Source upper movement bound");
@@ -48,7 +50,7 @@ namespace Overstack {
                 if(!crateAction.Visible||crateMarker.Text!="Пропустить")throw new Exception("World opening skip");
                 Click(crateAction.GetGlobalRect().GetCenter());
                 if(screen!="cargo")throw new Exception("World click skip");
-                GD.Print("G1_R_SOURCE_ARENA_OK entry=180/350 camera=true legacy_crates=true world_click=true");
+                GD.Print("G1_R_SOURCE_ARENA_OK entry=180/350 camera=true legacy_crates=true world_click=true sealed_state=true");
             }finally{profile=snapshot;Rebuild();Switch("world");dirty=false;BuildPage();}
         }
     }

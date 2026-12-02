@@ -83,8 +83,11 @@ jobs:
           grep -q 'G1_R_FEEL_PROC_CASCADE_OK.*damage_immediate=true' godot-render.log
           grep -q 'G1_R_SOURCE_BATTLE_HUD_OK.*dash_progress=true' godot-render.log
           test -s "captures/battle_hud_dash_cooldown.png"
-          grep -q 'G1_R_SOURCE_ARENA_OK.*world_click=true' godot-render.log
-          grep -q 'G1_R_SOURCE_FEED_OK.*image_geometry=true' godot-render.log
+          grep -q 'G1_R_SOURCE_ARENA_OK.*sealed_state=true' godot-render.log
+          grep -q 'G1_R_SEALED_ENTRY_STATE_OK.*rng=true' godot-smoke.log
+          grep -q 'G1_R_SEALED_ENTRY_STATE_OK.*rng=true' godot-render.log
+          test -s "captures/source_arena_entry.json"
+          grep -q 'G1_R_SOURCE_FEED_OK.*source_lighting=true' godot-render.log
           grep -q 'G1_R_SOURCE_REWARD_SHEET_OK.*ownership=true' godot-render.log
           for image in reward_source_sheet reward_source_detail; do test -s "captures/$image.png"; done
           for image in source_feed_armed source_feed_preview_full source_feed_arrived; do test -s "captures/$image.png"; done
