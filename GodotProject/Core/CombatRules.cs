@@ -66,6 +66,14 @@ namespace Overstack {
         public static float Rate(Expedition r)=>Math.Min(12,Rules.Hull(r.hull).rate*(1+.12f*N(r,"spring")+(r.surge>0?.12f*N(r,"surge"):0)));
         public static float Speed(Expedition r)=>Rules.Hull(r.hull).speed*(1+.08f*N(r,"stride"))/50;
         public static float Difficulty(Expedition r)=>(1+.20f*r.elapsed/60)*(float)Math.Pow(1.20,(r.room-1)/4);
+        public static float SpawnDifficulty(Expedition r,EnemyState e){
+            if(e.spawnDifficulty<=0)e.spawnDifficulty=Difficulty(r);
+            return e.spawnDifficulty;
+        }
+        public static float EnemyDamage(Expedition r,EnemyState e)=>Enemies[e.kind].damage*(float)Math.Pow(SpawnDifficulty(r,e),.65)*e.damageScale*(e.kind=="boss"&&e.bossIndex>=10?.69f:1);
+        public static float EnemyMoveSpeed(Expedition r,EnemyState e)=>Enemies[e.kind].speed/50f*
+            (e.kind=="ram"?1.18f:e.kind=="dart"?1.12f:e.kind=="mite"?1.55f:e.kind=="boss"&&e.bossIndex>=10?1.22f:1)*
+            Math.Min(1.35f,(float)Math.Pow(SpawnDifficulty(r,e),.15))*(e.slow>0?.6f:1)*e.speedScale;
         public static float DashCooldown(Expedition r)=>3.8f*Math.Max(.35f,1-.08f*N(r,"cooler"));
         public static int Price(Expedition r,int basePrice)=>(int)Math.Ceiling(basePrice*Math.Pow(Difficulty(r),.55));
         static double Next(ref uint state){state=unchecked(state*1664525u+1013904223u);return state/4294967296.0;}
@@ -192,7 +200,7 @@ namespace Overstack {
             var d=Enemies[kind];float difficulty=Difficulty(r),hp=d.hp*(float)Math.Pow(difficulty,.95)*(mini?.48f:1);
             if(encounterModifiers&&r.encounter=="swarm"&&kind=="mite")hp*=.52f;
             if(encounterModifiers&&r.encounter=="crossfire"&&kind=="dart")hp*=.86f;
-            var e=new EnemyState{id=r.nextEnemyId++,kind=kind,x=x,z=z,hp=hp,maxHp=hp,bossIndex=bossIndex,attack=kind=="boss"?1.5f:.65f+(float)Next(ref r.spawnRng)*.7f};
+            var e=new EnemyState{id=r.nextEnemyId++,kind=kind,x=x,z=z,hp=hp,maxHp=hp,bossIndex=bossIndex,spawnDifficulty=difficulty,attack=kind=="boss"?1.5f:.65f+(float)Next(ref r.spawnRng)*.7f};
             e.cryo=encounterModifiers&&kind=="mortar"&&Rules.Biome(r.room)==4;
             if(encounterModifiers&&r.encounter=="swarm"&&kind=="mite"){e.damageScale=.75f;e.speedScale=1.13f;e.radiusOverride=8;}
             if(encounterModifiers&&r.encounter=="crossfire"&&kind=="dart"){e.role="strafe";e.damageScale=.85f;}

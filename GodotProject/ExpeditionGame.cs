@@ -486,10 +486,9 @@ namespace Overstack {
             if(engineMoving){var facing=move.Normalized();R.facingX=facing.X;R.facingZ=facing.Y;}
             R.dashClock=Math.Max(0,R.dashClock-dt);
             bool dash=Input.IsPhysicalKeyPressed(Key.Space);if(dash&&!dashWas)Dash();dashWas=dash;
-            ExpeditionFlow.Move(R,move.X,move.Y,dt);
-            if(GodotObject.IsInstanceValid(ship)){ship.Position=P(R.x,R.z);ship.Rotation=new Vector3(0,Mathf.Atan2(R.facingX,R.facingZ),0);}
+            if(R.phase!="combat"&&!Pending)ExpeditionFlow.Move(R,move.X,move.Y,dt);
             if(R.phase=="combat"||Pending){
-                CombatSimulation.Tick(R,dt,FX);
+                CombatSimulation.Tick(R,dt,FX,()=>ExpeditionFlow.Move(R,move.X,move.Y,dt));
                 if(R.hp<=0){if(Commit(()=>FinishExpedition(false)))Switch("debrief");}
                 else if(R.phase=="combat"&&R.enemies.Count==0&&R.reserve.Count==0){if(Commit(()=>CombatRules.Clear(R)))Switch("reward");}
                 else if(Pending)AdvanceTrade(dt);

@@ -138,9 +138,8 @@ namespace Overstack {
         }
         public const float RamWind=.8f,RamCharge=.54f,RamSpeed=5.2f;
         public const float MortarWind=1.05f,MortarRadius=.86f;
-        static float EnemyMoveSpeed(Expedition r,EnemyState e)=>CombatRules.Enemies[e.kind].speed/50f*
-            (e.kind=="ram"?1.18f:e.kind=="dart"?1.12f:e.kind=="mite"?1.55f:1)*Math.Min(1.35f,(float)Math.Pow(CombatRules.Difficulty(r),.15))*(e.slow>0?.6f:1)*e.speedScale;
-        static float EnemyDamage(Expedition r,EnemyState e)=>CombatRules.Enemies[e.kind].damage*(float)Math.Pow(CombatRules.Difficulty(r),.65)*e.damageScale;
+        static float EnemyMoveSpeed(Expedition r,EnemyState e)=>CombatRules.EnemyMoveSpeed(r,e);
+        static float EnemyDamage(Expedition r,EnemyState e)=>CombatRules.EnemyDamage(r,e);
         // Source enemyTickCore420: locked direction, continuous charge, at
         // most one collision per charge even if invulnerability blocked it.
         public static void TickRam(Expedition r,EnemyState e,float dt,CombatRules.Effect fx){
@@ -236,14 +235,14 @@ namespace Overstack {
                 e.wind=Math.Max(0,e.wind-dt);
                 if(e.wind<=0){
                     fx?.Invoke(e.aimX,e.aimZ,1.16f,.48f,"cryo-ring");
-                    if(CryoZone(e).Hits(r.x,r.z,.16f))CombatRules.Hurt(r,CombatRules.Enemies["mortar"].damage*(float)Math.Pow(CombatRules.Difficulty(r),.65)*e.damageScale,fx);
+                    if(CryoZone(e).Hits(r.x,r.z,.16f))CombatRules.Hurt(r,EnemyDamage(r,e),fx);
                     e.attack=3.1f;
                 }
                 return;
             }
             float d=Dist(r,e);
             if(d>2.96f){
-                float speed=CombatRules.Enemies["mortar"].speed/50f*Math.Min(1.35f,(float)Math.Pow(CombatRules.Difficulty(r),.15))*(e.slow>0?.6f:1);
+                float speed=EnemyMoveSpeed(r,e);
                 e.x=Clamp(e.x+(r.x-e.x)/d*speed*dt,-3.24f,3.24f);e.z=Clamp(e.z+(r.z-e.z)/d*speed*dt,-4.84f,4.84f);
             }
             e.attack-=dt;
@@ -428,12 +427,30 @@ namespace Overstack {
                 }else if(c.life<=0)r.cells.Remove(c);
             }
         }
-        public static void Tick(Expedition r,float dt,CombatRules.Effect fx){
+        public static void Tick(Expedition r,float dt,CombatRules.Effect fx,Action move=null){
             CombatRules.Initialize(r);
             r.damageEvents=0;
             r.elapsed+=dt;r.activeTime+=dt;r.roomTime+=dt;r.invulnerability=Math.Max(0,r.invulnerability-dt);r.surge=Math.Max(0,r.surge-dt);r.shotClock-=dt;r.weaponClock-=dt;
             r.orbitClock-=dt;r.medicClock-=dt;r.lanceClock-=dt;r.rocketClock-=dt;r.reflectClock-=dt;r.inverterClock-=dt;r.escortClock-=dt;r.outpostClock-=dt;r.counterClock=Math.Max(0,r.counterClock-dt);
-            float damage=CombatRules.Damage(r);var target=Target(r,3.44f);
+            // Freeze legacy enemy spawn scaling before any movement or damage.
+            foreach(var e in r.enemies)CombatRules.SpawnDifficulty(r,e);
+            float damage=CombatRules.Damage(r);
+            // Reference order: orbit, mines, outpost/escort, medic, movement,
+            // rocket, lance, main shot, then the native extra weapon slot.
+            var orb=Target(r,2);if(N(r,"orbit")>0&&orb!=null&&r.orbitClock<=0){Beam(fx,r.x,r.z,orb,"orbit");CombatRules.Hit(r,orb,.55f*damage*N(r,"orbit"),"orbit",fx,coefficient:.30f);r.orbitClock=1.5f;}
+            foreach(var m in r.mines.ToArray()){
+                m.arm-=dt;m.life-=dt;if(m.life<=0){r.mines.Remove(m);continue;}
+                if(m.arm>0||!r.enemies.Any(e=>e.hp>0&&CombatRules.Distance(m.x,m.z,e.x,e.z)<=.54f))continue;
+                r.mines.Remove(m);fx?.Invoke(m.x,m.z,1.12f,CombatRules.Pair(r,"mine","frost")?1:0,"mine-wave");
+                var mineRoot=new CombatRules.DamageContext();
+                foreach(var e in CombatRules.Targets(r,m.x,m.z,1.12f,12)){CombatRules.Hit(r,e,1.2f*damage*N(r,"mine"),"mine",fx,1,root:mineRoot);if(e.hp>0&&CombatRules.Pair(r,"mine","frost"))e.slow=Math.Max(e.slow,2);}
+            }
+            TickAuxiliary(r,dt,fx);
+            if(N(r,"medic")>0&&r.medicClock<=0&&r.hp<CombatRules.MaxHp(r)){r.hp=Math.Min(CombatRules.MaxHp(r),r.hp+CombatRules.MaxHp(r)*.03f*N(r,"medic"));r.medicClock=8;r.medicLast=r.activeTime;var p=MedicPosition(r);fx?.Invoke(p.x,p.z,r.x,r.z,"medic-pulse");}
+            move?.Invoke();
+            TickRocket(r,dt,fx);
+            TickLance(r,fx);
+            var target=Target(r,3.44f);
             if(target!=null&&r.shotClock<=0){
                 bool charged=r.counterClock>0;
                 bool critical=CombatRules.RandomCombat(r)<Math.Min(1,.05+.07*N(r,"lens"));
@@ -455,19 +472,11 @@ namespace Overstack {
                 }else{float x=r.x,z=r.z;foreach(var e in CombatRules.Targets(r,r.x,r.z,4.6f,3)){Beam(fx,x,z,e,"tesla");CombatRules.Hit(r,e,damage*1.5f,"weapon",fx);x=e.x;z=e.z;}}
                 r.weaponClock=r.weapon=="tesla"?6:5;
             }
-            var orb=Target(r,2);if(N(r,"orbit")>0&&orb!=null&&r.orbitClock<=0){Beam(fx,r.x,r.z,orb,"orbit");CombatRules.Hit(r,orb,.55f*damage*N(r,"orbit"),"orbit",fx,coefficient:.30f);r.orbitClock=1.5f;}
-            if(N(r,"medic")>0&&r.medicClock<=0&&r.hp<CombatRules.MaxHp(r)){r.hp=Math.Min(CombatRules.MaxHp(r),r.hp+CombatRules.MaxHp(r)*.03f*N(r,"medic"));r.medicClock=8;r.medicLast=r.activeTime;var p=MedicPosition(r);fx?.Invoke(p.x,p.z,r.x,r.z,"medic-pulse");}
-            TickLance(r,fx);
-            TickRocket(r,dt,fx);
-            foreach(var m in r.mines.ToArray()){
-                m.arm-=dt;m.life-=dt;if(m.life<=0){r.mines.Remove(m);continue;}
-                if(m.arm>0||!r.enemies.Any(e=>e.hp>0&&CombatRules.Distance(m.x,m.z,e.x,e.z)<=.54f))continue;
-                r.mines.Remove(m);fx?.Invoke(m.x,m.z,1.12f,CombatRules.Pair(r,"mine","frost")?1:0,"mine-wave");
-                var mineRoot=new CombatRules.DamageContext();
-                foreach(var e in CombatRules.Targets(r,m.x,m.z,1.12f,12)){CombatRules.Hit(r,e,1.2f*damage*N(r,"mine"),"mine",fx,1,root:mineRoot);if(e.hp>0&&CombatRules.Pair(r,"mine","frost"))e.slow=Math.Max(e.slow,2);}
+            foreach(var e in r.enemies.ToArray()){
+                if(r.hp<=0)break;
+                EnemyTick(r,e,dt,fx);
             }
-            TickAuxiliary(r,dt,fx);
-            foreach(var e in r.enemies.ToArray())EnemyTick(r,e,dt,fx);
+            if(r.hp<=0){r.enemies.RemoveAll(e=>e.hp<=0);return;}
             // Separate actors without frame-dependent overlap or clipping.
             for(int i=0;i<r.enemies.Count;i++)for(int j=i+1;j<r.enemies.Count;j++){
                 var a=r.enemies[i];var b=r.enemies[j];if(a.hp<=0||b.hp<=0||a.wind>0||b.wind>0||a.chargeTime>0||b.chargeTime>0||a.kind=="boss"||b.kind=="boss"||a.kind=="turret"||b.kind=="turret")continue;
@@ -476,6 +485,7 @@ namespace Overstack {
             }
             CollectCells(r,dt,fx);
             foreach(var p in r.projectiles){
+                if(r.hp<=0)break;
                 float oldX=p.x,oldZ=p.z;p.x+=p.vx*dt;p.z+=p.vz*dt;p.life-=dt;
                 float dx=p.x-oldX,dz=p.z-oldZ,den=Math.Max(.00001f,dx*dx+dz*dz),t=Clamp(((r.x-oldX)*dx+(r.z-oldZ)*dz)/den,0,1);
                 if(CombatRules.Distance(r.x,r.z,oldX+t*dx,oldZ+t*dz)<(p.source=="dart"||p.source=="repair"||p.source=="engineer"||p.source=="boss"?.28f:.28f+p.radius)){

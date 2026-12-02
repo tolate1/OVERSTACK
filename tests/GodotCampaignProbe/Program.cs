@@ -125,8 +125,7 @@ static class Probe {
                     var action=ChooseMotion(r);input=action.dir;
                     if(action.dash&&r.dashClock<=0){r.facingX=input.X;r.facingZ=input.Y;CombatSimulation.Dash(r,null);}
                 }
-                ExpeditionFlow.Move(r,input.X,input.Y,Dt);
-                CombatSimulation.Tick(r,Dt,null);
+                CombatSimulation.Tick(r,Dt,null,()=>ExpeditionFlow.Move(r,input.X,input.Y,Dt));
             }
             bool cleared=r.hp>0&&r.enemies.Count+r.reserve.Count==0;
             if(!cleared){
@@ -461,14 +460,33 @@ static class Probe {
         if(CombatRules.Arrivals(r))throw new Exception("Duplicate wave");
         r.room=9;r.routeRoom=9;r.routeVariant=3;r.x=0;r.z=-1.8f;CombatRules.Begin(r,false);
         var elite=r.enemies[0];if(elite.role!="elite"||elite.radiusOverride!=18||elite.damageScale!=1.1f||elite.speedScale!=1.12f)throw new Exception("Hunt elite");
-        var a=new Expedition{seed=777,x=0,z=-1.8f},b=new Expedition{seed=777,x=0,z=-1.8f};
+        var a=new Expedition{seed=777,x=0,z=-1.8f};var b=new Expedition{seed=777,x=0,z=-1.8f};
         CombatRules.Initialize(a);CombatRules.Initialize(b);
         var ea=CombatRules.Spawn(a,"dart",0,2);var eb=CombatRules.Spawn(b,"dart",0,2,randomPosition:true);
         if(a.spawnRng!=b.spawnRng||ea.attack!=eb.attack||CombatRules.Distance(b.x,b.z,eb.x,eb.z)<=2.1f)throw new Exception("Forced placement RNG consumption");
         Console.WriteLine("GODOT_ENCOUNTERS_OK formation elite committed warning single arrival spawn stream");
     }
+    static void CheckSpawnStatsAndOrder(){
+        var r=new Expedition{hull="scout",hp=100,phase="combat",room=1,seed=19,x=0,z=0};
+        CombatRules.Initialize(r);
+        var e=CombatRules.Spawn(r,"ram",0,1);
+        float speed=CombatRules.EnemyMoveSpeed(r,e),damage=CombatRules.EnemyDamage(r,e);
+        r.elapsed=120;
+        if(CombatRules.EnemyMoveSpeed(r,e)!=speed||CombatRules.EnemyDamage(r,e)!=damage)throw new Exception("Spawn stats drift");
+        var later=CombatRules.Spawn(r,"ram",1,1);
+        if(CombatRules.EnemyDamage(r,later)<=damage||CombatRules.EnemyMoveSpeed(r,later)<=speed)throw new Exception("New spawn difficulty");
+        r.enemies.Clear();e=CombatRules.Spawn(r,"ram",0,1);e.hp=e.maxHp=10000;e.attack=10;
+        CombatRules.Grant(r,"orbit");CombatRules.Grant(r,"medic");
+        r.hp=50;r.orbitClock=r.medicClock=r.shotClock=0;
+        var order=new List<string>();
+        CombatSimulation.Tick(r,0,(x,z,tx,tz,kind)=>order.Add(kind),()=>order.Add("move"));
+        int orbit=order.IndexOf("orbit"),medic=order.IndexOf("medic-pulse"),move=order.IndexOf("move");
+        int shot=order.FindIndex(k=>k=="shot"||k=="crit");
+        if(!(orbit>=0&&orbit<medic&&medic<move&&move<shot))throw new Exception("Combat event order "+string.Join(",",order));
+        Console.WriteLine("GODOT_SPAWN_ORDER_OK frozen scaling new spawn progression orbit medic movement shot");
+    }
     static int Main(string[] args){
-        CheckRocket();CheckLance();CheckAuxiliary();CheckDefenseRelay();CheckProcBudget();CheckPilot();CheckEnemyCharge();CheckBasicEnemies();CheckEnergyCells();CheckTacticalEnemies();CheckDeploymentEnemies();CheckBossRoster();CheckEncounters();
+        CheckRocket();CheckLance();CheckAuxiliary();CheckDefenseRelay();CheckProcBudget();CheckPilot();CheckEnemyCharge();CheckBasicEnemies();CheckEnergyCells();CheckTacticalEnemies();CheckDeploymentEnemies();CheckBossRoster();CheckEncounters();CheckSpawnStatsAndOrder();
         var attempts=new List<Attempt>();
         foreach(int seed in new[]{12345,20261201,777})
             foreach(string hull in new[]{"scout","tank","striker","vector","frontier"}){

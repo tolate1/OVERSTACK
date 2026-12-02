@@ -78,7 +78,7 @@ namespace Overstack {
                     else if(unit.kind=="mite"){unit.hp=unit.maxHp=CombatRules.Enemies["mite"].hp*(float)Math.Pow(CombatRules.Difficulty(r),.95);unit.damageScale=unit.speedScale=1;unit.radiusOverride=0;}
                 }
             }
-            float damage=CombatRules.Enemies["boss"].damage*(float)Math.Pow(CombatRules.Difficulty(r),.65)*(mini?.69f:1);
+            float damage=CombatRules.EnemyDamage(r,e);
             if(e.wind>0){
                 e.wind=Math.Max(0,e.wind-dt);if(e.wind>0)return;
                 float angle=(float)Math.Atan2(e.aimZ-e.z,e.aimX-e.x);
@@ -101,7 +101,7 @@ namespace Overstack {
             float dx=r.x-e.x,dz=r.z-e.z,dist=CombatRules.Distance(r.x,r.z,e.x,e.z);
             float wanted=classic?1.24f:id==10?2.64f:id==11?1.88f:id==8?2.6f:id==9?2.1f:2.4f;
             float sign=dist>wanted?1:!classic&&dist<wanted-(mini?.6f:id>=8?.76f:.8f)?(mini?-.48f:id>=8?-.55f:-.65f):0;
-            float speed=.64f*(mini?1.22f:1)*Math.Min(1.35f,(float)Math.Pow(CombatRules.Difficulty(r),.15))*(e.slow>0?.6f:1);
+            float speed=CombatRules.EnemyMoveSpeed(r,e);
             if(dist>.001f){
                 float nx=e.x+dx/Math.Max(.02f,dist)*speed*dt*sign,nz=e.z+dz/Math.Max(.02f,dist)*speed*dt*sign;
                 if(classic){e.x=nx;e.z=nz;}

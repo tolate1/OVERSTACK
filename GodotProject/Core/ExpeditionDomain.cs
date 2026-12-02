@@ -57,6 +57,9 @@ namespace Overstack {
         public bool cloaked=true;
         public bool phase2,attackPhase2;
         public float windTotal,damageScale=1,speedScale=1,radiusOverride;
+        // Zero means legacy save: derive once on its next simulation step.
+        public float spawnDifficulty;
+        public bool ValidSpawnDifficulty()=>float.IsFinite(spawnDifficulty)&&spawnDifficulty>=0;
         public bool cryo;
         // Zero chargeTime is the backwards-compatible idle state.
         public float chargeTime,chargeVX,chargeVZ;
