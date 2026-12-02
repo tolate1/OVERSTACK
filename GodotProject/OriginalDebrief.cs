@@ -8,6 +8,7 @@ namespace Overstack {
         Control debriefSheet;
         Button debriefAgain,debriefHome;
         Label debriefDamage,debriefLastHit;
+        ScrollContainer debriefArtifacts;
         static string HitName(RecordedHit hit)=>hit.source switch{
             "mite"=>"Рой","dart"=>"Стрелок","ram"=>"Таран","mortar"=>"Гаубица","sniper"=>"Снайпер",
             "repair"=>"Ремонтник","interceptor"=>"Перехватчик","engineer"=>"Инженер","turret"=>"Турель",
@@ -33,7 +34,13 @@ namespace Overstack {
             Fill(page,0,0,480,854,new Color(win?"#14221dbb":"#101518df"));
             // Original centered neutral result surface, symbol, route,
             // three metrics, source damage and collected artifact thumbnails.
-            const float height=722;
+            var owned=CombatRules.Catalog.Where(a=>R.Stacks(a.id)>0).ToArray();
+            int rows=owned.Length==0?0:Mathf.CeilToInt(owned.Length/5f);
+            float artHeight=Math.Min(2,rows)*72;
+            float legacyHeight=R.damageTrackingVersion==0?24:0;
+            float detailHeight=145+legacyHeight+(artHeight>0?artHeight+12:0);
+            float height=442+detailHeight;
+            debriefArtifacts=null;
             debriefSheet=Rect(page,"SourceDebrief",18,(854-height)/2,444,height);
             RunPanel(debriefSheet,0,0,444,height,new Color(win?"#242d28":"#242729"),24);
             RewardLine(debriefSheet,win?"Эвакуация успешна":"Корпус потерян",22,20,309,28,19,new Color(win?"#b6d6ad":"#ffc2ac"));
@@ -51,24 +58,28 @@ namespace Overstack {
             RunStat(debriefSheet,34,185,113,R.room.ToString(),"СЕКТОР");
             RunStat(debriefSheet,165,185,113,R.kills.ToString(),"ЦЕЛИ");
             RunStat(debriefSheet,298,185,113,R.artifacts.Sum(a=>a.count).ToString(),"АРТЕФАКТЫ");
-            RunPanel(debriefSheet,22,283,400,280,runCell,21);
+            RunPanel(debriefSheet,22,283,400,detailHeight,runCell,21);
             RewardLine(debriefSheet,"Активный бой "+Mathf.FloorToInt(R.activeTime)+" с · Угроза "+Mathf.FloorToInt(R.elapsed)+" с",34,294,376,27,19,runText,false,13);
             string hit=win?"Успешная эвакуация":R.lastHit==null?"Причина поражения не записана":"Последнее попадание: "+HitName(R.lastHit)+" · "+Num(R.lastHit.amount)+" урона";
             debriefLastHit=RewardLine(debriefSheet,hit,34,324,376,28,19,runMuted,false,13);
             debriefDamage=RewardLine(debriefSheet,DebriefDamageText(R),34,355,376,28,19,runText,false,13);
             float artY=390;
-            if(R.damageTrackingVersion==0){RewardLine(debriefSheet,"Урон учтён только после обновления",34,386,376,23,16,runMuted);artY=414;}
-            // The original list is scrollable when many artifact types exist.
-            var scroll=new ScrollContainer{Position=new Vector2(34,artY),Size=new Vector2(376,96),HorizontalScrollMode=ScrollContainer.ScrollMode.Disabled};
-            debriefSheet.AddChild(scroll);
-            var owned=CombatRules.Catalog.Where(a=>R.Stacks(a.id)>0).ToArray();
-            var content=new Control{CustomMinimumSize=new Vector2(360,Math.Max(84,Mathf.CeilToInt(owned.Length/5f)*72)),MouseFilter=Control.MouseFilterEnum.Ignore};
-            scroll.AddChild(content);
-            for(int i=0;i<owned.Length;i++){var a=owned[i];float x=i%5*72,y=i/5*72;RunArt(content,ArtifactImage(a.id),x+6,y,54,49);
-                var count=RewardLine(content,"×"+R.Stacks(a.id),x+2,y+49,68,22,15,runText,true,12);count.HorizontalAlignment=HorizontalAlignment.Center;}
-            RewardLine(debriefSheet,"Продано "+R.sales.Sum(s=>s.amount+s.bonus)+" кр. · Несданный груз "+R.cargo.Value+" кр.",34,526,376,27,16,runMuted,false,12);
-            debriefAgain=RunButton(debriefSheet,"Новый забег  →",22,579,400,66,()=>{if(Commit(()=>{FinishExpedition(win);profile.run=null;}))Switch("contracts");},true);
-            debriefHome=RunButton(debriefSheet,"В главное меню",22,657,400,48,()=>{if(Commit(()=>{FinishExpedition(win);profile.run=null;}))Switch("home");});
+            if(R.damageTrackingVersion==0){RewardLine(debriefSheet,"Урон учтён только после обновления",34,386,376,23,16,runMuted);artY+=24;}
+            // No empty inventory viewport. Show complete rows, then scroll;
+            // the panel itself is centered and sized to actual content.
+            if(rows>0){
+                debriefArtifacts=new ScrollContainer{Position=new Vector2(34,artY),Size=new Vector2(376,artHeight),
+                    HorizontalScrollMode=ScrollContainer.ScrollMode.Disabled};
+                debriefSheet.AddChild(debriefArtifacts);
+                var content=new Control{CustomMinimumSize=new Vector2(360,rows*72),MouseFilter=Control.MouseFilterEnum.Ignore};
+                debriefArtifacts.AddChild(content);
+                for(int i=0;i<owned.Length;i++){var a=owned[i];float x=i%5*72,y=i/5*72;RunArt(content,ArtifactImage(a.id),x+6,y,54,49);
+                    var count=RewardLine(content,"×"+R.Stacks(a.id),x+2,y+49,68,22,15,runText,true,12);count.HorizontalAlignment=HorizontalAlignment.Center;}
+            }
+            float bottom=283+detailHeight;
+            RewardLine(debriefSheet,"Продано "+R.sales.Sum(s=>s.amount+s.bonus)+" кр. · Несданный груз "+R.cargo.Value+" кр.",34,bottom-36,376,27,16,runMuted,false,12);
+            debriefAgain=RunButton(debriefSheet,"Новый забег  →",22,bottom+16,400,66,()=>{if(Commit(()=>{FinishExpedition(win);profile.run=null;}))Switch("contracts");},true);
+            debriefHome=RunButton(debriefSheet,"В главное меню",22,bottom+94,400,48,()=>{if(Commit(()=>{FinishExpedition(win);profile.run=null;}))Switch("home");});
         }
         async Task VerifySourceDebrief(){
             var saved=ProfileStoreGodot.Copy(profile);
@@ -92,13 +103,20 @@ namespace Overstack {
                 await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
                 if(!debriefDamage.Text.Contains("Выстрел 5")||!debriefLastHit.Text.Contains(CombatRules.BossName(3))||debriefSheet.GetGlobalRect().End.Y>854||profile.runs!=1)
                     throw new Exception("Source failure debrief");
+                if(debriefArtifacts!=null||debriefSheet.Size.Y>=650)throw new Exception("Empty debrief reserves loot space");
                 await Capture("source_debrief_failure");
                 debriefHome.EmitSignal(Button.SignalName.Pressed);
                 if(screen!="home"||R!=null||profile.runs!=1)throw new Exception("Debrief record duplication");
                 profile=copy;FinishExpedition(true);Switch("debrief");dirty=false;BuildPage();
                 await Capture("source_debrief_success");
                 if(profile.runs!=1||profile.wins!=1||!debriefAgain.Visible)throw new Exception("Source success debrief");
-                GD.Print("G1_R_SOURCE_DEBRIEF_OK actual_damage=true last_hit=true ledger_restore=true records_once=true");
+                foreach(var artifact in CombatRules.Catalog.Take(13))R.artifacts.Add(new ArtifactStack{id=artifact.id,count=1});
+                dirty=false;BuildPage();await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+                if(debriefArtifacts==null||Math.Abs(debriefArtifacts.Size.Y-144)>.1f||
+                    debriefSheet.GetGlobalRect().End.Y>854||debriefHome.GetGlobalRect().End.Y>debriefSheet.GetGlobalRect().End.Y)
+                    throw new Exception("Debrief complete rows/scroll");
+                await Capture("source_debrief_inventory");
+                GD.Print("G1_R_SOURCE_DEBRIEF_OK actual_damage=true last_hit=true ledger_restore=true records_once=true adaptive_content=true");
             }finally{profile=saved;Rebuild();Switch("world");dirty=false;BuildPage();}
         }
     }

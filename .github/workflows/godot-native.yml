@@ -90,8 +90,8 @@ jobs:
           grep -q 'G1_R_SOURCE_FEED_OK.*source_lighting=true' godot-render.log
           grep -q 'G1_R_SOURCE_REWARD_SHEET_OK.*detail_geometry=true' godot-render.log
           grep -q 'G1_R_SOURCE_RUN_MENUS_OK.*evacuation=true' godot-render.log
-          grep -q 'G1_R_SOURCE_DEBRIEF_OK.*records_once=true' godot-render.log
-          for image in source_debrief_failure source_debrief_success; do test -s "captures/$image.png"; done
+          grep -q 'G1_R_SOURCE_DEBRIEF_OK.*adaptive_content=true' godot-render.log
+          for image in source_debrief_failure source_debrief_success source_debrief_inventory; do test -s "captures/$image.png"; done
           for image in source_pause_menu source_supply_critical source_supply_repaired source_evacuation_decision; do test -s "captures/$image.png"; done
           for image in reward_source_sheet reward_source_detail; do test -s "captures/$image.png"; done
           for image in source_feed_armed source_feed_preview_full source_feed_arrived; do test -s "captures/$image.png"; done
