@@ -69,8 +69,8 @@ namespace Overstack {
         static AttackZone[] EnemyZones(Expedition r,EnemyState e){
             if(e.kind=="boss")return BossTactics.Zones(r,e);
             float a=Mathf.Atan2(e.aimZ-e.z,e.aimX-e.x);
-            if(e.kind=="mortar")return new[]{e.cryo?CombatSimulation.CryoZone(e):new AttackZone{kind="disk",x=e.aimX,z=e.aimZ,outer=.82f}};
-            if(e.kind=="ram")return new[]{new AttackZone{kind="lane",x=e.x,z=e.z,angle=a,length=2.35f,half=.44f}};
+            if(e.kind=="mortar")return new[]{e.cryo?CombatSimulation.CryoZone(e):new AttackZone{kind="disk",x=e.aimX,z=e.aimZ,outer=CombatSimulation.MortarRadius}};
+            if(e.kind=="ram")return new[]{new AttackZone{kind="lane",x=e.x,z=e.z,angle=a,length=CombatSimulation.RamSpeed*CombatSimulation.RamCharge,half=(CombatRules.EnemyRadius(e)+12)/50}};
             if(e.kind=="sniper"||e.kind=="turret")return new[]{new AttackZone{kind="lane",x=e.x,z=e.z,angle=a,length=9,half=.25f}};
             if(e.kind=="mite"||e.kind=="interceptor"||e.kind=="chameleon")return new[]{new AttackZone{kind="disk",x=e.x,z=e.z,outer=.72f}};
             return new[]{new AttackZone{kind="lane",x=e.x,z=e.z,angle=a,length=2.8f,half=.08f}};
@@ -88,7 +88,7 @@ namespace Overstack {
                     if(zones.Length==0){n.Visible=false;continue;}
                     n.Mesh=ZoneMesh(zones,false);n.GetNode<MeshInstance3D>("Boundary").Mesh=ZoneMesh(zones,true);warningKeys[e.id]=key;
                 }
-                n.Visible=true;float duration=e.windTotal>0?e.windTotal:e.kind=="mortar"?.78f:e.kind=="ram"?.48f:e.kind=="sniper"?.65f:.28f;
+                n.Visible=true;float duration=e.windTotal>0?e.windTotal:e.kind=="mortar"?CombatSimulation.MortarWind:e.kind=="ram"?CombatSimulation.RamWind:e.kind=="sniper"?.65f:.28f;
                 float t=1-Mathf.Clamp(e.wind/duration,0,1);
                 var tint=e.cryo?new Color("#b4e2eb"):Threat;
                 ((StandardMaterial3D)n.MaterialOverride).AlbedoColor=new Color(tint,.10f+.19f*t);

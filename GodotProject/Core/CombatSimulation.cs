@@ -19,14 +19,6 @@ namespace Overstack {
             float dx=e.aimX-e.x,dz=e.aimZ-e.z,angle=(float)Math.Atan2(dz,dx),length=Math.Max(.001f,CombatRules.Distance(e.x,e.z,e.aimX,e.aimZ));
             if(e.kind=="mite"||e.kind=="interceptor"||e.kind=="chameleon"){
                 if(Dist(r,e)<.72f)CombatRules.Hurt(r,damage,fx);
-            }else if(e.kind=="ram"){
-                float endX=Clamp(e.x+dx/length*2.35f,-3.3f,3.3f),endZ=Clamp(e.z+dz/length*2.35f,-4.8f,4.8f);
-                float lx=endX-e.x,lz=endZ-e.z,den=Math.Max(.0001f,lx*lx+lz*lz),t=Clamp(((r.x-e.x)*lx+(r.z-e.z)*lz)/den,0,1);
-                if(CombatRules.Distance(r.x,r.z,e.x+lx*t,e.z+lz*t)<.44f)CombatRules.Hurt(r,damage,fx);
-                fx?.Invoke(e.x,e.z,endX,endZ,"ram");e.x=endX;e.z=endZ;
-            }else if(e.kind=="mortar"){
-                fx?.Invoke(e.aimX,e.aimZ,e.aimX,e.aimZ,"mortar");
-                if(CombatRules.Distance(r.x,r.z,e.aimX,e.aimZ)<.82f)CombatRules.Hurt(r,damage,fx);
             }else if(e.kind=="sniper"||e.kind=="turret"){
                 float px=r.x-e.x,pz=r.z-e.z;
                 if((px*dx+pz*dz)/length>0&&Math.Abs(px*dz-pz*dx)/length<.25f)CombatRules.Hurt(r,damage,fx);
@@ -41,7 +33,8 @@ namespace Overstack {
         }
         static void EnemyTick(Expedition r,EnemyState e,float dt,CombatRules.Effect fx){
             if(e.hp<=0)return;
-            if(e.cryo&&e.kind=="mortar"){CryoTick(r,e,dt,fx);return;}
+            if(e.kind=="ram"){TickRam(r,e,dt,fx);return;}
+            if(e.kind=="mortar"){if(e.cryo)CryoTick(r,e,dt,fx);else TickMortar(r,e,dt,fx);return;}
             if(e.kind=="boss"){BossTactics.Tick(r,e,dt,fx);return;}var def=CombatRules.Enemies[e.kind];
             e.slow=Math.Max(0,e.slow-dt);
             if(e.wind>0){e.wind-=dt;if(e.wind<=0){e.wind=0;Attack(r,e,fx);e.attack=e.kind=="boss"?1.5f:e.kind=="sniper"?2.4f:e.kind=="mortar"?2.1f:e.kind=="ram"?1.65f:1.15f;}return;}
@@ -52,6 +45,59 @@ namespace Overstack {
             else if(dist<range*.60f&&e.kind!="ram"&&e.kind!="mite"&&e.kind!="interceptor"&&e.kind!="chameleon"&&dist>.001f){e.x=Clamp(e.x-dx/dist*speed*.45f*dt,-3.3f,3.3f);e.z=Clamp(e.z-dz/dist*speed*.45f*dt,-4.8f,4.8f);}
             e.attack-=dt;
             if(e.attack<=0&&dist<=range+.22f){e.aimX=r.x;e.aimZ=r.z;e.wind=e.kind=="boss"?.85f:e.kind=="mortar"?.78f:e.kind=="sniper"?.65f:e.kind=="ram"?.48f:.28f;e.windTotal=e.wind;}
+        }
+        public const float RamWind=.8f,RamCharge=.54f,RamSpeed=5.2f;
+        public const float MortarWind=1.05f,MortarRadius=.86f;
+        static float EnemyMoveSpeed(Expedition r,EnemyState e)=>CombatRules.Enemies[e.kind].speed/50f*
+            (e.kind=="ram"?1.18f:1)*Math.Min(1.35f,(float)Math.Pow(CombatRules.Difficulty(r),.15))*(e.slow>0?.6f:1)*e.speedScale;
+        static float EnemyDamage(Expedition r,EnemyState e)=>CombatRules.Enemies[e.kind].damage*(float)Math.Pow(CombatRules.Difficulty(r),.65)*e.damageScale;
+        // Source enemyTickCore420: locked direction, continuous charge, at
+        // most one collision per charge even if invulnerability blocked it.
+        public static void TickRam(Expedition r,EnemyState e,float dt,CombatRules.Effect fx){
+            if(r.phase!="combat"||r.hp<=0||e.kind!="ram"||e.hp<=0||dt<0)return;
+            e.attack-=dt;e.slow=Math.Max(0,e.slow-dt);
+            if(e.wind>0){
+                e.wind=Math.Max(0,e.wind-dt);
+                if(e.wind<=0){
+                    float dx=e.aimX-e.x,dz=e.aimZ-e.z,len=CombatRules.Distance(e.x,e.z,e.aimX,e.aimZ);
+                    float den=len>.000001f?len:1f;
+                    e.chargeVX=dx/den*RamSpeed;e.chargeVZ=dz/den*RamSpeed;
+                    e.chargeTime=RamCharge;e.chargeHit=false;
+                    fx?.Invoke(e.x,e.z,e.x+e.chargeVX*RamCharge,e.z+e.chargeVZ*RamCharge,"ram-launch");
+                }
+                return;
+            }
+            if(e.chargeTime>0){
+                e.chargeTime=Math.Max(0,e.chargeTime-dt);
+                e.x=Clamp(e.x+e.chargeVX*dt,-3.28f,3.28f);e.z=Clamp(e.z+e.chargeVZ*dt,-4.88f,4.88f);
+                if(!e.chargeHit&&Dist(r,e)<(CombatRules.EnemyRadius(e)+12)/50){
+                    e.chargeHit=true;CombatRules.Hurt(r,EnemyDamage(r,e),fx);
+                }
+                if(e.chargeTime<=0){e.attack=2.5f;e.chargeVX=e.chargeVZ=0;}
+                return;
+            }
+            float d=Dist(r,e),speed=EnemyMoveSpeed(r,e);
+            if(d>1.5f){e.x+=(r.x-e.x)/Math.Max(d,.02f)*speed*dt;e.z+=(r.z-e.z)/Math.Max(d,.02f)*speed*dt;}
+            if(e.attack<=0&&d<3.3f){e.wind=e.windTotal=RamWind;e.aimX=r.x;e.aimZ=r.z;}
+        }
+        // Source mortarTick: static committed impact point, midrange retreat,
+        // 43px disk + 8px player padding, 2.65s recovery.
+        public static void TickMortar(Expedition r,EnemyState e,float dt,CombatRules.Effect fx){
+            if(r.phase!="combat"||r.hp<=0||e.kind!="mortar"||e.cryo||e.hp<=0||dt<0)return;
+            e.attack-=dt;e.slow=Math.Max(0,e.slow-dt);
+            if(e.wind>0){
+                e.wind=Math.Max(0,e.wind-dt);
+                if(e.wind<=0){
+                    fx?.Invoke(e.aimX,e.aimZ,MortarRadius,0,"mortar-impact");
+                    if(CombatRules.Distance(r.x,r.z,e.aimX,e.aimZ)<MortarRadius+.16f)CombatRules.Hurt(r,EnemyDamage(r,e),fx);
+                    e.attack=2.65f;
+                }
+                return;
+            }
+            float d=Dist(r,e),speed=EnemyMoveSpeed(r,e),factor=d>2.96f?1:d<1.9f?-.55f:0;
+            e.x=Clamp(e.x+(r.x-e.x)/Math.Max(d,.02f)*speed*dt*factor,-3.24f,3.24f);
+            e.z=Clamp(e.z+(r.z-e.z)/Math.Max(d,.02f)*speed*dt*factor,-4.84f,4.84f);
+            if(e.attack<=0&&d<4.4f){e.wind=e.windTotal=MortarWind;e.aimX=r.x;e.aimZ=r.z;}
         }
         // Original cryo462: 1.35s wind-up, annulus 24..58 source pixels,
         // 8px player padding, 3.1s recovery and 148px stand-off.
@@ -82,6 +128,11 @@ namespace Overstack {
         static bool Precise(Expedition r,float ox,float oz){
             if(r.invulnerability>0||CombatRules.Distance(ox,oz,r.x,r.z)<.7f)return false;
             if(r.projectiles.Any(p=>p.life>0&&Closest(ox,oz,p,.2f)<.28f&&Closest(r.x,r.z,p,.4f)>.38f))return true;
+            foreach(var e in r.enemies.Where(e=>e.hp>0&&e.kind=="ram"&&e.chargeTime>0&&!e.chargeHit)){
+                var threat=new ProjectileState{x=e.x,z=e.z,vx=e.chargeVX,vz=e.chargeVZ,life=e.chargeTime};
+                float radius=(CombatRules.EnemyRadius(e)+12)/50;
+                if(Closest(ox,oz,threat,.2f)<radius&&Closest(r.x,r.z,threat,.4f)>radius+.1f)return true;
+            }
             if(r.enemies.Any(e=>e.hp>0&&e.kind=="boss"&&e.wind>0&&e.wind<=.30f&&e.attackPattern!="volley"&&BossTactics.Zones(r,e).Any(zone=>zone.Hits(ox,oz,.16f))&&!BossTactics.Zones(r,e).Any(zone=>zone.Hits(r.x,r.z,.26f))))return true;
             return r.enemies.Any(e=>e.hp>0&&e.wind>0&&e.wind<=.30f&&e.kind=="mortar"&&(e.cryo?CryoZone(e).Hits(ox,oz,.16f)&&!CryoZone(e).Hits(r.x,r.z,.26f):CombatRules.Distance(ox,oz,e.aimX,e.aimZ)<1.02f&&CombatRules.Distance(r.x,r.z,e.aimX,e.aimZ)>1.12f));
         }
@@ -273,7 +324,7 @@ namespace Overstack {
             foreach(var e in r.enemies.ToArray())EnemyTick(r,e,dt,fx);
             // Separate actors without frame-dependent overlap or clipping.
             for(int i=0;i<r.enemies.Count;i++)for(int j=i+1;j<r.enemies.Count;j++){
-                var a=r.enemies[i];var b=r.enemies[j];if(a.hp<=0||b.hp<=0||a.kind=="boss"||b.kind=="boss"||a.kind=="turret"||b.kind=="turret")continue;
+                var a=r.enemies[i];var b=r.enemies[j];if(a.hp<=0||b.hp<=0||a.wind>0||b.wind>0||a.chargeTime>0||b.chargeTime>0||a.kind=="boss"||b.kind=="boss"||a.kind=="turret"||b.kind=="turret")continue;
                 float dx=b.x-a.x,dz=b.z-a.z,l=CombatRules.Distance(a.x,a.z,b.x,b.z),gap=(CombatRules.EnemyRadius(a)+CombatRules.EnemyRadius(b)+3)/50;
                 if(l>.001f&&l<gap){float push=Math.Min((gap-l)*.5f,.7f*dt);a.x=Clamp(a.x-dx/l*push,-3.3f,3.3f);a.z=Clamp(a.z-dz/l*push,-4.8f,4.8f);b.x=Clamp(b.x+dx/l*push,-3.3f,3.3f);b.z=Clamp(b.z+dz/l*push,-4.8f,4.8f);}
             }

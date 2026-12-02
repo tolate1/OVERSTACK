@@ -1,0 +1,4 @@
+# R9.19 — source ram and mortar behavior
+
+
+R9.19 candidate: R9.18 campaign 46802727886 passed; native 46802727893 compile and headless smoke passed at inspection. Source 023.part enemyTickCore420/mortarTick/evadeThreat: ram .8s committed warning, .54s continuous 260px/s charge, radius+12 collision once, 2.5s recovery; charge state saved and validated. Preserve old save defaults, restore directional atlas pose and active charge threat dodge. Standard mortar 1.05s wind, 43px impact +8px padding, 2.65s recovery, original midrange approach/retreat. Warning geometry updated; native launch/impact presentation source-inspired approximations. Controlled native disk round-trip and four screenshots, domain fixture. Elite role variants, exact source render effects, other enemy archetypes and original global tick order remain open. No changes to cryo logic. R9.19 CI pending, 46% remains.

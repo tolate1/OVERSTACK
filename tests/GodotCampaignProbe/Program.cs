@@ -266,8 +266,39 @@ static class Probe {
         if(Math.Abs(CombatSimulation.FocusMultiplier(r,other,fx)-1.6f)>.001f||r.focusHits!=0||!events.Contains("focus"))throw new Exception("Third hit");
         Console.WriteLine("GODOT_PILOT_DOMAIN_OK vector refund boundary focus reset third shot");
     }
+    static void CheckEnemyCharge(){
+        var r=new Expedition{hull="vector",hp=90,phase="combat",x=0,z=0};
+        CombatRules.Initialize(r);
+        var e=CombatRules.Spawn(r,"ram",-1.5f,0);e.attack=0;
+        CombatSimulation.TickRam(r,e,0,null);
+        if(e.wind!=.8f)throw new Exception("Ram wind duration");
+        CombatSimulation.TickRam(r,e,.81f,null);
+        if(e.chargeTime!=.54f||e.x!=-1.5f)throw new Exception("Ram cannot teleport");
+        CombatSimulation.TickRam(r,e,.1f,null);
+        if(Math.Abs(e.x+.98f)>.001f||e.chargeHit)throw new Exception("Ram step");
+        float hp=r.hp;CombatSimulation.TickRam(r,e,.1f,null);
+        if(r.hp>=hp||!e.chargeHit)throw new Exception("Ram damage");
+        hp=r.hp;r.invulnerability=0;CombatSimulation.TickRam(r,e,.1f,null);
+        if(r.hp!=hp)throw new Exception("Ram repeat");
+        CombatSimulation.TickRam(r,e,.25f,null);
+        if(e.chargeTime!=0||e.attack!=2.5f)throw new Exception("Ram recovery");
+        r.enemies.Clear();e=CombatRules.Spawn(r,"ram",-1,0);e.chargeTime=.54f;e.chargeVX=5.2f;
+        r.x=r.z=0;r.facingX=0;r.facingZ=1;r.dashClock=0;r.invulnerability=0;
+        CombatSimulation.Dash(r,null);
+        if(r.counterClock!=1.6f||Math.Abs(r.dashClock-CombatRules.DashCooldown(r)*.6f)>.001f)throw new Exception("Ram dodge");
+        r.enemies.Clear();r.x=r.z=0;r.invulnerability=0;
+        var m=CombatRules.Spawn(r,"mortar",0,2);m.cryo=false;m.attack=0;
+        CombatSimulation.TickMortar(r,m,0,null);
+        if(m.wind!=1.05f)throw new Exception("Mortar warning");
+        r.x=1.03f;hp=r.hp;CombatSimulation.TickMortar(r,m,1.06f,null);
+        if(r.hp!=hp||m.attack!=2.65f)throw new Exception("Mortar miss");
+        m.wind=1.05f;m.aimX=m.aimZ=0;r.x=.95f;
+        CombatSimulation.TickMortar(r,m,1.06f,null);
+        if(r.hp>=hp)throw new Exception("Mortar padded disk");
+        Console.WriteLine("GODOT_ENEMY_CHARGE_OK ram warning travel one hit dodge recovery mortar disk");
+    }
     static int Main(string[] args){
-        CheckRocket();CheckLance();CheckAuxiliary();CheckDefenseRelay();CheckProcBudget();CheckPilot();
+        CheckRocket();CheckLance();CheckAuxiliary();CheckDefenseRelay();CheckProcBudget();CheckPilot();CheckEnemyCharge();
         var attempts=new List<Attempt>();
         foreach(int seed in new[]{12345,20261201,777})
             foreach(string hull in new[]{"scout","tank","striker","vector","frontier"}){

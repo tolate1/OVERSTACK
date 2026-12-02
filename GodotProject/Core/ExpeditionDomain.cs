@@ -56,6 +56,11 @@ namespace Overstack {
         public bool phase2,attackPhase2;
         public float windTotal,damageScale=1,speedScale=1,radiusOverride;
         public bool cryo;
+        // Zero chargeTime is the backwards-compatible idle state.
+        public float chargeTime,chargeVX,chargeVZ;
+        public bool chargeHit;
+        public bool ValidCharge()=>float.IsFinite(chargeTime)&&float.IsFinite(chargeVX)&&float.IsFinite(chargeVZ)&&
+            chargeTime>=0&&chargeTime<=.54001f&&(chargeTime==0||kind=="ram"&&wind<=0&&chargeVX*chargeVX+chargeVZ*chargeVZ<=27.041f);
         public float x,z,hp,maxHp,attack,slow,wind,aimX,aimZ,heatUntil;
     }
     [Serializable] public sealed class RocketState {

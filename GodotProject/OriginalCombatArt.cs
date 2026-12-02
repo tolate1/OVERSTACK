@@ -26,6 +26,7 @@ namespace Overstack {
             if(e.wind>0)return Mathf.FloorToInt(6*progress*progress*(3-2*progress)+.5f);
             float age=time-fireAt;
             if(age>=0&&age<.32f)return Mathf.FloorToInt(-6*Mathf.Exp(-age*12)*(1-age/.32f)+.5f);
+            if(e.kind=="ram"&&e.chargeTime>0)return 6;
             if(e.kind=="mite")return Mathf.FloorToInt(3*Mathf.Sin(time*15+e.id)+.5f);
             if(e.kind=="splitter")return Mathf.FloorToInt(6*Mathf.Clamp((.55f-e.hp/Math.Max(.001f,e.maxHp))/.55f,0,1)+.5f);
             return 0;
@@ -79,7 +80,7 @@ namespace Overstack {
             // Lock facing on the aim point during windup. This preserves the
             // committed direction of the native attack warning, not player tracking.
             float tx=e.wind>0?e.aimX:R.x,tz=e.wind>0?e.aimZ:R.z;
-            float facing=Mathf.Atan2(tx-e.x,tz-e.z);
+            float facing=e.kind=="ram"&&e.chargeTime>0?Mathf.Atan2(e.chargeVX,e.chargeVZ):Mathf.Atan2(tx-e.x,tz-e.z);
             v.pivot.Rotation=new Vector3(0,facing,0);
             if(v.shadowPivot!=null)v.shadowPivot.Rotation=v.pivot.Rotation;
             float alpha=1;
