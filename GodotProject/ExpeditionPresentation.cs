@@ -161,19 +161,38 @@ namespace Overstack {
             LayoutOriginalCrateItem(p,n);
             itemLayout[p.id]=key;
         }
+        Vector2 WorldUiPoint(Vector3 point)=>cam.UnprojectPosition(point)+view.Position;
+        Button SourceWorldButton(string description,Action action){
+            var b=Btn(page,"",0,0,84,72,action);b.TooltipText=description;
+            foreach(string k in new[]{"normal","hover","pressed","disabled","focus"}){
+                var style=new StyleBoxFlat{BgColor=Colors.Transparent,BorderColor=k=="hover"?new Color("#b4cbaa"):Colors.Transparent};
+                style.SetBorderWidthAll(1);style.SetCornerRadiusAll(6);b.AddThemeStyleboxOverride(k,style);
+            }
+            return b;
+        }
+        void PlaceWorldButton(Button button,Vector3 point,bool visible,string description){
+            if(!GodotObject.IsInstanceValid(button))return;
+            button.Visible=visible;button.Disabled=!visible;
+            if(!visible)return;
+            button.Position=WorldUiPoint(point)-button.Size*.5f;
+            button.TooltipText=description;
+        }
         void MarkerAt(Label marker,Vector3 point,string text){
             if(!GodotObject.IsInstanceValid(marker))return;
-            marker.Text=text;var p=cam.UnprojectPosition(point);p+=view.Position;marker.Position=new Vector2(Mathf.Clamp(p.X-72,8,328),Mathf.Clamp(p.Y+18,ArenaTop+8,ArenaTop+ArenaHeight-34));
+            marker.Text=text;var p=WorldUiPoint(point);
+            marker.Position=new Vector2(Mathf.Clamp(p.X-marker.Size.X/2,8,480-8-marker.Size.X),Mathf.Clamp(p.Y+37,ArenaTop+8,ArenaTop+ArenaHeight-marker.Size.Y));
         }
         void WorldFeedback(){
             bool exit=R.phase=="exit"&&!Pending;
             bool available=exit&&Rules.Buyer(R.room)!=null&&R.trade==null;
-            bool near=Near(CratePos(),1.18f);
-            if(GodotObject.IsInstanceValid(crateAction)){crateAction.Disabled=false;crateAction.Text=near?(R.crate.opened?"Груз":"Открыть контейнер"):"Подлететь к контейнеру";}
-            if(GodotObject.IsInstanceValid(traderAction)){traderAction.Disabled=false;traderAction.Text=Near(TraderPos(),1.5f)?"Торговля":"Подлететь к торговцу";}
+            bool near=Near(CratePos(),1.18f),nearTrader=Near(TraderPos(),1.5f);
+            bool openingNow=screen=="opening";
+            bool crateVisible=exit&&(screen=="world"||openingNow)&&(!R.crate.opened||R.crate.hold.items.Count>0||openingNow);
+            PlaceWorldButton(crateAction,CratePos(),crateVisible,openingNow?"Пропустить":near?(R.crate.opened?"Груз":"Открыть"):"Подлететь к контейнеру");
+            PlaceWorldButton(traderAction,TraderPos(),available&&screen=="world",nearTrader?"Торговля":"Подлететь к торговцу");
             if(GodotObject.IsInstanceValid(dashAction)){dashAction.Disabled=screen!="world"||(R.phase!="combat"&&!Pending)||R.dashClock>0;dashAction.Text=R.dashClock>0?Mathf.CeilToInt(R.dashClock)+" с":"Рывок";}
-            if(GodotObject.IsInstanceValid(crateMarker)){crateMarker.Visible=screen=="world"&&exit&&near&&R.crate.hold.items.Count>0;MarkerAt(crateMarker,CratePos(),R.crate.opened?"КОНТЕЙНЕР":"СИГНАЛ ГРУЗА");}
-            if(GodotObject.IsInstanceValid(traderMarker)){traderMarker.Visible=available&&Near(TraderPos(),1.5f);MarkerAt(traderMarker,TraderPos(),"ТОРГОВЕЦ");}
+            if(GodotObject.IsInstanceValid(crateMarker)){crateMarker.Visible=crateVisible&&near;MarkerAt(crateMarker,CratePos(),openingNow?"Пропустить":R.crate.opened?"Груз":"Открыть");}
+            if(GodotObject.IsInstanceValid(traderMarker)){traderMarker.Visible=available&&screen=="world"&&nearTrader;MarkerAt(traderMarker,TraderPos(),"Торговля");}
             if(GodotObject.IsInstanceValid(objectiveMarker)){objectiveMarker.Visible=Pending; if(Pending)MarkerAt(objectiveMarker,R.trade.Blocked?RelayPos(R.trade.relayDone):DockPos(),R.trade.Blocked?"РЕЛЕ СВЯЗИ":"ПОГРУЗКА");}
         }
         Label WorldMarker(string text){

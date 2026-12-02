@@ -112,7 +112,7 @@ namespace Overstack {
             var pressureColor=new Color(difficulty>=2?"#e98a72":difficulty>=1.35f?"#e8c08a":"#c8d8d5");
             difficultyHud.AddThemeColorOverride("font_color",pressureColor);battlePressure.FillColor=pressureColor;battlePressure.Value=(difficulty-1)/2;
             var boss=R.enemies.FirstOrDefault(e=>e.hp>0&&e.kind=="boss");
-            bool bossVisible=boss!=null&&R.phase=="combat";
+            bool bossVisible=boss!=null&&(R.phase=="combat"||Pending);
             battleBossName.Visible=battleBossTrack.Visible=bossVisible;
             battleGlyph.Visible=battleEnemyCount.Visible=battleEnemyTrack.Visible=!bossVisible;
             if(bossVisible){
@@ -120,7 +120,7 @@ namespace Overstack {
                 battleBossName.TooltipText=Mathf.CeilToInt(boss.hp)+" / "+Mathf.CeilToInt(boss.maxHp);
                 battleBossTrack.Value=boss.hp/Math.Max(.001f,boss.maxHp);
             }else{
-                int remaining=R.enemies.Count(e=>e.hp>0)+R.reserve.Count,total=BattleEncounterTotal(remaining);
+                int remaining=R.enemies.Count(e=>e.hp>0)+R.reserve.Count,total=Pending?Math.Max(remaining,R.encounterTotal):BattleEncounterTotal(remaining);
                 battleEnemyCount.Text=remaining.ToString();battleEnemyTrack.Value=total>0?remaining/(float)total:0;
                 var focus=R.enemies.FirstOrDefault(e=>e.hp>0&&e.wind>0)??R.enemies.FirstOrDefault(e=>e.hp>0&&e.kind=="mortar")??R.enemies.FirstOrDefault(e=>e.hp>0);
                 string key=focus==null?"combat_atlas/enemy_mite":EnemyAtlas(focus,0);
@@ -132,7 +132,7 @@ namespace Overstack {
             buildHud.Text=count==0?"Сборка":"Сборка "+count;
             var ids=R.artifacts.Where(a=>a.count>0).Take(2).Select(a=>a.id).ToArray();string bag=string.Join(":",ids);
             if(bag!=battleBagKey){battleBagKey=bag;for(int i=0;i<2;i++){battleBag[i].Visible=i<ids.Length;if(i<ids.Length)battleBag[i].Texture=ArtifactImage(ids[i]);}}
-            bool teach=R.phase=="combat"&&R.room==1&&R.elapsed<2.8f&&R.hp>=max-.001f&&!PilotActive&&Math.Abs(R.x)<.02f&&Math.Abs(R.z+3.4f)<.02f&&!R.enemies.Any(e=>e.wind>0);
+            bool teach=R.phase=="combat"&&R.room==1&&R.elapsed<2.8f&&R.hp>=max-.001f&&!PilotActive&&Math.Abs(R.x)<.02f&&Math.Abs(R.z-SourceArena.Z(350))<.02f&&!R.enemies.Any(e=>e.wind>0);
             status.Visible=Pending||R.phase=="exit"||teach;
             status.Text=Pending?(R.trade.Blocked?(Near(RelayPos(R.trade.relayDone),.7f)?"Восстановление связи ":"Сигнал потерян · к реле ")+(R.trade.relayDone+1)+"/"+R.trade.relays:R.trade.held>=R.trade.required?"Груз передан · устрани перехватчиков":!Near(DockPos(),1.12f)?"Вернись в зону погрузки · "+Mathf.RoundToInt(R.trade.held/R.trade.required*100)+"%":"Погрузка "+Mathf.RoundToInt(R.trade.held/R.trade.required*100)+"%"):R.phase=="exit"?"Контейнер "+(Near(CratePos(),1.18f)?"рядом":"на поле"):"Веди пальцем";
             progress.Visible=Pending;if(Pending)progress.Value=R.trade.Blocked?R.trade.relayHeld/1.2f:R.trade.held/R.trade.required;
@@ -141,7 +141,7 @@ namespace Overstack {
             var snapshot=ProfileStoreGodot.Copy(profile);
             try{
                 R.room=1;R.phase="combat";R.enemies.Clear();R.reserve.Clear();R.reserve.AddRange(new[]{"ram","mite","mite"});
-                R.encounterTotal=6;R.x=0;R.z=-3.4f;R.hp=CombatRules.MaxHp(R);R.elapsed=0;
+                R.encounterTotal=6;R.x=0;R.z=SourceArena.Z(350);R.hp=CombatRules.MaxHp(R);R.elapsed=0;
                 CombatRules.Spawn(R,"dart",-1,2);CombatRules.Spawn(R,"mite",0,2);CombatRules.Spawn(R,"mite",1,2);
                 Rebuild();Switch("world");dirty=false;BuildPage();
                 if(Math.Abs(ArenaWidth/ArenaHeight-360f/520)>.00001f||battleBackdrop.Texture==null)throw new Exception("Source arena fit/backdrop");

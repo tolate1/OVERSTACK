@@ -3,7 +3,7 @@ namespace Overstack {
     // the standalone behavioral QA. No scene dependencies and no QA-only grants.
     public static class ExpeditionFlow {
         public static void EnterBattle(Expedition r,int room){
-            r.room=room;r.trade=null;r.x=0;r.z=-3.4f;r.crate=Rules.Generate(r.seed,room);
+            r.room=room;r.trade=null;r.x=SourceArena.X(180);r.z=SourceArena.Z(350);r.crate=Rules.Generate(r.seed,room);
             r.bonusUsed=false;r.supplyVisited=false;r.repaired=false;r.rerolled=false;r.supply.Clear();r.offered.Clear();r.shotClock=.12f;
             CombatRules.Begin(r,false);
         }
@@ -34,8 +34,8 @@ namespace Overstack {
             float length=(float)System.Math.Sqrt(right*right+forward*forward);
             if(length>1){right/=length;forward/=length;}
             if(length>.1f){float n=(float)System.Math.Sqrt(right*right+forward*forward);r.facingX=right/n;r.facingZ=forward/n;}
-            r.x=System.Math.Clamp(r.x+right*CombatRules.Speed(r)*dt,-3.35f,3.35f);
-            r.z=System.Math.Clamp(r.z+forward*CombatRules.Speed(r)*dt,-4.85f,4.85f);
+            r.x=System.Math.Clamp(r.x+right*CombatRules.Speed(r)*dt,-SourceArena.MoveX,SourceArena.MoveX);
+            r.z=System.Math.Clamp(r.z+forward*CombatRules.Speed(r)*dt,-SourceArena.MoveZ,SourceArena.MoveZ);
         }
     }
 }

@@ -214,8 +214,8 @@ namespace Overstack {
             if(Rules.Biome(room)==4){int j=first.IndexOf("mite");first[j<0?0:j]="mortar";}
             p.first=first.ToArray();p.reserve=reserve.ToArray();return p;
         }
-        // Original field 360x520; native +Z points toward source y=0.
-        static ArrivalPoint FromPixel(float x,float y)=>new ArrivalPoint{x=(x-180)/50,z=(260-y)/50};
+        // Source screen coordinates use the actual overhead camera convention.
+        static ArrivalPoint FromPixel(float x,float y)=>SourceArena.Point(x,y);
         // spawnOne consumes placement RNG even when a forced point overrides it.
         static ArrivalPoint RandomSpawn(Expedition r){
             ArrivalPoint p=null;
@@ -223,7 +223,7 @@ namespace Overstack {
                 p=FromPixel(24+(float)Next(ref r.spawnRng)*312,30+(float)Next(ref r.spawnRng)*450);
                 if(Distance(r.x,r.z,p.x,p.z)>2.1f)return p;
             }
-            return FromPixel(r.x<0?336:24,r.z>0?490:30);
+            return FromPixel(r.x>0?336:24,r.z>0?490:30);
         }
         public static EnemyState Spawn(Expedition r,string kind,float x,float z,int bossIndex=-1,bool mini=false,bool randomPosition=false,bool encounterModifiers=true){
             var random=RandomSpawn(r);if(randomPosition){x=random.x;z=random.z;}

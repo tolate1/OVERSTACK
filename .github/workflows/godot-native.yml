@@ -82,6 +82,8 @@ jobs:
           grep -q 'G1_R_FEEL_MOVEMENT_OK.*burst_cap=180' godot-render.log
           grep -q 'G1_R_FEEL_PROC_CASCADE_OK.*damage_immediate=true' godot-render.log
           grep -q 'G1_R_SOURCE_BATTLE_HUD_OK.*compact=true' godot-render.log
+          grep -q 'G1_R_SOURCE_ARENA_OK.*world_click=true' godot-render.log
+          for image in source_arena_entry source_crate_world_action; do test -s "captures/$image.png"; done
           for image in battle_hud_reference battle_hud_boss_reference; do test -s "captures/$image.png"; done
           for image in feel_dash_wake feel_engine_thrust feel_burst_particles feel_proc_frost feel_proc_storm feel_cascade_wave feel_repair_dash_ready; do test -s "captures/$image.png"; done
           for image in feel_directed_impact feel_tank_muzzle feel_boss_break; do test -s "captures/$image.png"; done

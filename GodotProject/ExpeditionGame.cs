@@ -59,7 +59,6 @@ namespace Overstack {
         string currentDeck="";
         static readonly string[] Biomes={"transit","thermal","bio","signal","cryo"};
         static readonly string[] Contracts={"free","courier","collector","frontier"};
-        static readonly Vector2[] Spots={new(-1.872f,2.08f),new(1.872f,2.08f),new(-1.872f,-.624f),new(1.872f,-.624f),new(0,2.808f)};
         static readonly Color Ink=new("#e7ebde"),Muted=new("#a4b8aa"),Accent=new("#c1d7a4"),Gold=new("#e7c581"),PanelColor=new("#18211e"),Card=new("#29392f");
         bool Pending=>R?.trade!=null&&!R.trade.done&&!R.trade.aborted;
         static Vector3 P(float x,float z,float y=0)=>new(x,y,z);
@@ -103,8 +102,8 @@ namespace Overstack {
             if(original){gun.Visible=false;BuildOriginalHull(n,hull);}
             return n;
         }
-        Vector3 CratePos()=>P(Spots[R.crate.spot].X,Spots[R.crate.spot].Y);
-        Vector3 TraderPos()=>P(CratePos().X<0?1.8f:-1.8f,2.08f);
+        Vector3 CratePos(){var p=SourceArena.CratePoint(R.crate);return P(p.x,p.z);}
+        Vector3 TraderPos()=>P(R.crate.projectionVersion==0?(CratePos().X<0?1.8f:-1.8f):(CratePos().X>0?-1.8f:1.8f),2.08f);
         Vector3 DockPos()=>TraderPos()+P(0,-2.22f);
         Vector3 RelayPos(int i)=>i==0?P(TraderPos().X<0?2.232f:-2.232f,1.352f):P(TraderPos().X,3.432f);
         bool Near(Vector3 p,float radius)=>CombatRules.Distance(R.x,R.z,p.X,p.Z)<=radius;
@@ -259,7 +258,8 @@ namespace Overstack {
             // No separate close-up camera: the original crate opens in the existing arena.
         }
         void OpenCrate(){
-            if(screen!="world"||R.phase!="exit"||Pending)return;
+            if(screen!="world"||R.phase!="exit"||Pending||R.crate.opened&&R.crate.hold.items.Count==0)return;
+            ReleasePilot();
             if(!Near(CratePos(),1.18f)){flightTarget="crate";return;}
             bool first=!R.crate.opened;
             if(first&&!Commit(()=>R.crate.opened=true))return;
@@ -340,6 +340,7 @@ namespace Overstack {
         }
         void OpenTrade(){
             if(screen!="world"||R.phase!="exit"||Pending||R.trade!=null||Rules.Buyer(R.room)==null)return;
+            ReleasePilot();
             if(!Near(TraderPos(),1.5f)){flightTarget="merchant";return;}
             selection.Clear();Switch("trade");
         }
@@ -357,12 +358,12 @@ namespace Overstack {
         }
         void SpawnTradeGuard(Trade t,string kind,float x,float z){
             var guard=CombatRules.Spawn(R,kind,x,z);
-            guard.hp*=t.hpScale;guard.maxHp=guard.hp;guard.damageScale=t.damageScale;guard.attack=Math.Max(guard.attack,1.2f);
+            guard.hp*=t.hpScale;guard.maxHp=guard.hp;guard.damageScale=t.damageScale;guard.attack=Math.Max(guard.attack,1.2f);R.encounterTotal++;
         }
         void StartTrade(){
             var t=Rules.Quote(R,selection);if(t==null)return;
             FreezeTradeThreat(R,t);tradeAbortConfirm=false;
-            if(Commit(()=>{R.trade=t;R.enemies.Clear();R.projectiles.Clear();R.mines.Clear();R.cells.Clear();R.outpost=null;R.rocket=null;R.fireLinkId=0;R.fireLinkRoom=0;R.fireLinkUntil=0;R.reserve.Clear();R.arrivals.Clear();R.encounter="trade466";R.roomTime=0;
+            if(Commit(()=>{R.trade=t;R.enemies.Clear();R.projectiles.Clear();R.mines.Clear();R.cells.Clear();R.outpost=null;R.rocket=null;R.fireLinkId=0;R.fireLinkRoom=0;R.fireLinkUntil=0;R.reserve.Clear();R.arrivals.Clear();R.encounter="trade466";R.encounterTotal=0;R.roomTime=0;
                 if(t.relays>0){
                     SpawnTradeGuard(t,t.buyer=="runner"?"ram":"dart",0,3.744f);
                     if(t.buyer=="runner")SpawnTradeGuard(t,"mortar",2.304f,3.64f);
@@ -579,10 +580,10 @@ namespace Overstack {
                 case "opening":case "world":{
                     BuildBattleHud();
                     if(screen=="opening"){
-                        Btn(page,"Пропустить",252,663,212,48,FinishCrateOpening,true);
+                        crateAction=SourceWorldButton("Пропустить",FinishCrateOpening);
                     }else if(R.phase=="exit"&&!Pending){
-                        crateAction=Btn(page,"Контейнер",16,590,218,43,OpenCrate,false);
-                        if(Rules.Buyer(R.room)!=null&&R.trade==null)traderAction=Btn(page,"Торговля",246,590,218,43,OpenTrade,false);
+                        crateAction=SourceWorldButton("Подлететь к контейнеру",OpenCrate);
+                        if(Rules.Buyer(R.room)!=null&&R.trade==null)traderAction=SourceWorldButton("Подлететь к торговцу",OpenTrade);
                         Btn(page,R.room==16?"К эвакуации":"↑ Следующий бой",16,638,448,48,Next,true);
                         if(CombatRules.CanTrial(R))Btn(page,"Испытание +12 с",16,690,218,29,()=>Switch("trial"));
                         if(Rules.ShopRoom(R.room+1)&&R.room!=16)Btn(page,"Снабжение",246,690,218,29,VisitSupply);
@@ -820,6 +821,7 @@ namespace Overstack {
                 await VerifyHullIndicators();
                 await VerifyEnemyStatusArt();
                 await VerifySourceBattleHud();
+                await VerifySourceArenaProjection();
                 await VerifyFeelCombatFX();
                 await VerifyFeelMovementAndParticles();
                 await VerifyFeelProcAndCascade();

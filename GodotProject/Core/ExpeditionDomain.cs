@@ -37,6 +37,8 @@ namespace Overstack {
     }
     [Serializable] public sealed class Crate {
         public string id,family; public int room,spot;
+        // Missing/zero preserves the location of already committed native crates.
+        public int projectionVersion;
         public bool opened; public Hold hold=new Hold();
         public List<string> revealed=new List<string>();
     }
@@ -184,7 +186,7 @@ namespace Overstack {
             int w=f=="supply"?3:f=="boss"?5:4,h=f=="sealed"||f=="boss"?4:3;
             if(p.w>w||p.h>h){f="sealed";w=h=4;}
             int count=f=="supply"?3:f=="industrial"?4:f=="sealed"?5:6;
-            var c=new Crate{id="sector-"+room+"-cache",family=f,room=room,hold=new Hold{width=w,height=h}};
+            var c=new Crate{id="sector-"+room+"-cache",family=f,room=room,projectionVersion=1,hold=new Hold{width=w,height=h}};
             Func<Item,bool> add=src=>{var i=src.Copy();i.id=c.id+"-"+c.hold.items.Count;var q=c.hold.Place(i);if(q==null)return false;c.hold.items.Add(q);return true;};
             add(p);for(int i=1;i<count;i++)if(!add(Extras[(int)(rng()*Extras.Length)])&&!add(Extras[0]))break;
             c.spot=(int)(rng()*5);return c;
