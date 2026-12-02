@@ -245,8 +245,29 @@ static class Probe {
         if(e.hp>0)throw new Exception("Cold fracture threshold");
         Console.WriteLine("GODOT_PROC_BUDGET_OK root=64 tick=256 direct hit preserved critical piercer cold fracture");
     }
+    static void CheckPilot(){
+        var r=new Expedition{hull="vector",hp=90,phase="combat",x=0,z=0,facingX=1,facingZ=0};
+        CombatRules.Initialize(r);
+        foreach(string id in new[]{"focus","spark","pulse","cooler","damper","orbit","stride"})CombatRules.Grant(r,id);
+        r.dashClock=0;r.invulnerability=0;r.orbitClock=1;
+        r.projectiles.Add(new ProjectileState{x=0,z=.15f,vx=0,vz=-1,life=1});
+        var e=CombatRules.Spawn(r,"ram",1.76f,1);e.hp=e.maxHp=10000;
+        float hp=e.hp;var events=new List<string>();
+        CombatRules.Effect fx=(x,z,tx,tz,kind)=>events.Add(kind);
+        CombatSimulation.Dash(r,fx);
+        if(Math.Abs(r.dashClock-CombatRules.DashCooldown(r)*.6f)>.001f||r.counterClock!=1.6f||!r.damperArmed||r.orbitClock!=0||!events.Contains("perfect-dodge")||e.hp>=hp)throw new Exception("Precise vector dodge");
+        r.x=3.30f;r.z=0;r.facingX=1;r.dashClock=0;r.invulnerability=0;r.counterClock=0;r.orbitClock=1;r.damperArmed=false;
+        CombatSimulation.Dash(r,fx);
+        if(r.counterClock!=0||r.damperArmed||r.orbitClock!=1||Math.Abs(r.x-3.32f)>.001f)throw new Exception("Boundary false dodge");
+        var other=CombatRules.Spawn(r,"ram",e.x+.5f,e.z);other.hp=other.maxHp=10000;
+        r.focusId=0;r.focusHits=0;
+        if(CombatSimulation.FocusMultiplier(r,e,fx)!=1||CombatSimulation.FocusMultiplier(r,e,fx)!=1||CombatSimulation.FocusMultiplier(r,other,fx)!=1)throw new Exception("Focus target reset");
+        CombatSimulation.FocusMultiplier(r,other,fx);
+        if(Math.Abs(CombatSimulation.FocusMultiplier(r,other,fx)-1.6f)>.001f||r.focusHits!=0||!events.Contains("focus"))throw new Exception("Third hit");
+        Console.WriteLine("GODOT_PILOT_DOMAIN_OK vector refund boundary focus reset third shot");
+    }
     static int Main(string[] args){
-        CheckRocket();CheckLance();CheckAuxiliary();CheckDefenseRelay();CheckProcBudget();
+        CheckRocket();CheckLance();CheckAuxiliary();CheckDefenseRelay();CheckProcBudget();CheckPilot();
         var attempts=new List<Attempt>();
         foreach(int seed in new[]{12345,20261201,777})
             foreach(string hull in new[]{"scout","tank","striker","vector","frontier"}){

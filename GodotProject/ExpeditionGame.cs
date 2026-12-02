@@ -161,6 +161,9 @@ namespace Overstack {
                 OriginalKill(a,r,boss);Cue(boss?"boss-impact":"enemy-break");return;
             }
             if(kind=="dash"){OriginalDash(a,b);Cue("dash-burst");return;}
+            if(kind=="perfect-dodge"||kind=="counter-shot"||kind=="frontier-range"){OriginalPilotTrace(a,b,kind);return;}
+            if(kind=="focus"||kind=="reflect"){OriginalFocusedTrace(a,b,kind=="reflect");return;}
+            if(kind=="mine-wave"||kind=="pulse-wave"){OriginalArtifactWave(a,tx,kind=="mine-wave",tz>0);return;}
             if(kind=="cryo-ring"){Cue("enemy-break");ImpactRing(x,z,tx,new Color("#b4e2eb"),tz);return;}
             if(kind=="boss-disk"||kind=="boss-ring"){Cue("boss-impact");ImpactRing(x,z,tx,Threat,kind=="boss-ring"?tz:0);return;}
             if(kind=="phase"||kind=="mine"||kind=="mortar"||kind=="heal"){
@@ -851,6 +854,7 @@ namespace Overstack {
                 await VerifyAuxiliarySynergies();
                 await VerifyDefensiveFX();
                 await VerifyFractureFX();
+                await VerifyPilotEffects();
                 AdvanceNativeFX(2);
                 if(nativeFX.Count!=0)throw new Exception("Original FX cleanup");
                 await VerifyExpeditionRoute();
