@@ -95,6 +95,10 @@ jobs:
           grep -q 'G1_R_ENEMY_ART_FACING_OK.*source_shadow=true' godot-render.log
           grep -q G1_R_ORIGINAL_FX_OK godot-render.log
           grep -q G1_R_CARGO_PARITY_OK godot-render.log
+          grep -q 'G1_R_SALVAGE_LAYOUT_OK.*hidden_art=true' godot-render.log
+          grep -q 'G1_R_TRADE_LAYOUT_OK.*quote_exact=true' godot-render.log
+          grep -q 'G1_R_RECEIPT_LAYOUT_OK.*balance_exact=true' godot-render.log
+          for image in salvage_unidentified salvage_selected; do test -s "captures/$image.png"; done
           grep -q G1_R_TRADE_POSE_OK godot-render.log
           grep -q G1_R_TRADE_RISK_OK godot-render.log
           grep -q G1_R_AUDIO_ROUTING_OK godot-render.log

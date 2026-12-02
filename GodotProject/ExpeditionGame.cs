@@ -536,7 +536,7 @@ namespace Overstack {
             if(!GetViewport().GuiIsDragging())dragGrid=null;
             if(dirty&&!CargoTouchActive&&!GetViewport().GuiIsDragging()){dirty=false;BuildPage();}
             if(screen=="world"&&status!=null){UpdateHUD();WorldFeedback();}
-            if(screen=="receipt"&&GodotObject.IsInstanceValid(receiptTotal)){receiptAt+=(float)delta;float t=Mathf.Clamp(receiptAt/.65f,0,1);receiptTotal.Text="+"+Mathf.RoundToInt((R.trade.amount+R.trade.bonus)*Mathf.SmoothStep(0,1,t))+" кр.";}
+            if(screen=="receipt"&&GodotObject.IsInstanceValid(receiptTotal)){receiptAt+=(float)delta;SyncSourceReceipt();}
         }
         Control Rect(Control parent,string name,float x,float y,float w,float h){var n=new Control{Name=name,Position=new Vector2(x,y),Size=new Vector2(w,h),MouseFilter=Control.MouseFilterEnum.Ignore};parent.AddChild(n);return n;}
         void Fill(Control p,float x,float y,float w,float h,Color color){p.AddChild(new ColorRect{Position=new Vector2(x,y),Size=new Vector2(w,h),Color=color,MouseFilter=Control.MouseFilterEnum.Ignore});}
@@ -591,72 +591,11 @@ namespace Overstack {
                      crateMarker=WorldMarker("СИГНАЛ ГРУЗА");traderMarker=WorldMarker("ТОРГОВЕЦ");objectiveMarker=WorldMarker("ПОГРУЗКА");
                     UpdateHUD();WorldFeedback();break;
                 }
-                case "cargo":case "cargoOnly":{
-                    bool both=screen=="cargo";Header(both?"Контейнер":"Грузовой отсек","Груз "+R.cargo.Value+" кр.",()=>Switch(both?"world":"pause"));
-                    // Actual hold dimensions: never overlap a 4-row crate.
-                    float y=92,cell=48;
-                    if(both){
-                        int hidden=R.crate.hold.items.Count(p=>!Known("crate",p));
-                        Fill(page,16,y,448,40,new Color("#202e27"));
-                        Text(page,hidden>0?"Поиск · осталось "+hidden:"Поиск завершён · "+R.crate.hold.items.Count+" шт.",26,y,276,40,15,Muted);
-                        Btn(page,"Раскрыть всё",316,y+3,144,34,()=>Reveal(true),false,hidden>0);
-                        y+=45;Text(page,"КОНТЕЙНЕР",20,y,220,23,14,Muted);
-                        Text(page,R.crate.hold.Cells+" / "+(R.crate.hold.width*R.crate.hold.height),360,y,100,23,14,Muted);
-                        y+=26;Grid("crate",y,cell);y+=R.crate.hold.height*cell+9;
-                    }
-                    Text(page,"ГРУЗОВОЙ ОТСЕК",20,y,290,25,14,Muted);
-                    Text(page,R.cargo.Cells+" / 30",360,y,100,25,14,Muted);
-                    y+=28;Grid("cargo",y,cell);y+=R.cargo.height*cell+10;
-                    var item=selectedHold==null?null:HoldAt(selectedHold).items.Find(p=>p.id==selectedId);
-                    Fill(page,16,y,448,50,new Color("#202f26"));
-                    Text(page,item==null?"Выбери или перетащи предмет":item.name,26,y+1,428,24,17,Ink);
-                    Text(page,item==null?"Перенос между ячейками · R — поворот":item.w+"×"+item.h+" · "+item.value+" кр. · "+new[]{"I","II","III","IV"}[item.rarity],26,y+24,428,24,13,Muted);
-                    Text(page,message,20,692,440,23,13,new Color("#e1bd9f"));
-                    Btn(page,cargoTurn?"Поворот выбран":"Повернуть",16,720,140,52,RotateSelected,false,item!=null&&item.w!=item.h);
-                    if(both){
-                        Btn(page,"Перенести",170,720,140,52,()=>{if(item!=null)Move(selectedHold,item.id,selectedHold=="crate"?"cargo":"crate",-1,-1,cargoTurn);},false,item!=null);
-                        Btn(page,"Взять всё",324,720,140,52,All,true,R.crate.hold.items.Any(p=>Known("crate",p)));
-                    }else Btn(page,discardId!=""?"Подтвердить удаление":"Выбросить",170,720,294,52,DiscardSelected,false,item!=null);
-                    Btn(page,"Закрыть отсек",16,786,448,52,()=>Switch(both?"world":"pause"));
-                    break;}
+                case "cargo":case "cargoOnly":RenderSalvageWorkspace();break;
                 case "reward":RenderReward();break;
                 case "supply":RenderSupply();break;
-                case "trade":{
-                    var buyer=Rules.Buyer(R.room);
-                    Header(buyer.name,"ТОРГОВАЯ ТОЧКА "+R.room,()=>Switch("world"));
-                    Fill(page,16,92,448,110,new Color("#26382e"));MerchantCard(22,95,118,104);
-                    string risk=buyer.id=="broker"?"Безопасно":buyer.id=="runner"?"Пиратский рейд":"Перехват";
-                    string desc=buyer.id=="broker"?"Защищённая стыковка. Без охраны.":buyer.id=="industry"?"Доплата 20% за технические детали. Восстанови канал связи.":buyer.id=="collector"?"Доплата 25% за редкие предметы. Защити передачу и восстанови связь.":"Доплата 35% за груз. Два реле и атака пиратов.";
-                    Text(page,risk,150,99,298,30,19,Gold);Text(page,desc,150,130,298,64,15,Muted);
-                    Text(page,"Выбери груз",20,209,196,38,16);
-                    Btn(page,"Всё",230,209,84,38,()=>{foreach(var p in R.cargo.items)selection.Add(p.id);});Btn(page,"Снять выбор",320,209,144,38,()=>selection.Clear());
-                    Grid("cargo",255,48,true);
-                    var quote=Rules.Quote(R,selection);int baseValue=quote?.lines.Sum(l=>l.baseValue)??0,payout=quote?.amount??0,bonus=quote?.bonus??0;
-                    Text(page,selection.Count+" шт. к продаже · "+(R.cargo.items.Count-selection.Count)+" шт. останется ("+(R.cargo.Value-baseValue)+" кр.)",20,502,440,30,14,Muted);
-                    Fill(page,16,538,448,196,new Color("#202e26"));
-                    TradeSummaryRow("Базовая цена",baseValue.ToString(),545);TradeSummaryRow("Доплата покупателя","+"+(payout-baseValue),574);TradeSummaryRow("Премия контракта","+"+bonus,603);
-                    Fill(page,28,633,424,1,new Color("#51675a"));TradeSummaryRow("К получению",(payout+bonus)+" кр.",640,true);
-                    Text(page,"Погрузка "+(quote?.required??buyer.time).ToString("0.0")+" с"+(buyer.relays>0?" · "+buyer.relays+" реле связи":"")+". Несданный груз при гибели потерян.",28,680,424,48,13,Muted);
-                    Btn(page,"Начать передачу",16,786,448,52,StartTrade,true,quote!=null);
-                    break;}
-                case "receipt":{
-                    Header("Груз принят","ПЕРЕДАЧА ЗАВЕРШЕНА");
-                    Fill(page,16,94,448,130,new Color("#26382e"));MerchantCard(22,98,136,122);
-                    Text(page,"КРЕДИТЫ СОХРАНЕНЫ",170,108,278,27,13,Muted);
-                    receiptTotal=Text(page,"+"+(R.trade.amount+R.trade.bonus)+" кр.",170,140,278,66,34,Gold);
-                    var scroll=new ScrollContainer{Position=new Vector2(20,236),Size=new Vector2(440,260)};page.AddChild(scroll);
-                    var list=new VBoxContainer{CustomMinimumSize=new Vector2(420,0)};scroll.AddChild(list);
-                    foreach(var line in R.trade.lines){
-                        var row=new HBoxContainer{CustomMinimumSize=new Vector2(420,44)};list.AddChild(row);
-                        row.AddChild(new TextureRect{ExpandMode=TextureRect.ExpandModeEnum.IgnoreSize,Texture=OriginalTexture("world_item_"+line.kind),CustomMinimumSize=new Vector2(42,40),StretchMode=TextureRect.StretchModeEnum.KeepAspectCentered});
-                        var name=new Label{Text=line.name,SizeFlagsHorizontal=Control.SizeFlags.ExpandFill};name.AddThemeFontSizeOverride("font_size",15);row.AddChild(name);
-                        var linePrice=new Label{Text=line.value+" кр.",HorizontalAlignment=HorizontalAlignment.Right};linePrice.AddThemeColorOverride("font_color",Gold);row.AddChild(linePrice);
-                    }
-                    Fill(page,16,514,448,198,new Color("#202e26"));
-                    TradeSummaryRow("Продажа",R.trade.amount.ToString(),524);TradeSummaryRow("Контракт","+"+R.trade.bonus,558);
-                    TradeSummaryRow("Осталось в трюме",R.cargo.items.Count+" шт. · "+R.cargo.Value+" кр.",592);
-                    Fill(page,28,632,424,1,new Color("#51675a"));TradeSummaryRow("Баланс гаража",profile.credits+" кр.",650,true);
-                    Btn(page,"Продолжить экспедицию",16,786,448,52,()=>Switch("world"),true);break;}
+                case "trade":RenderSourceTrade();break;
+                case "receipt":RenderSourceReceipt();break;
                 case "pause":
                     Header("Пауза","Сектор "+R.room.ToString("00")+" · Корпус "+Mathf.CeilToInt(R.hp)+"/"+CombatRules.MaxHp(R));
                     Btn(page,"Продолжить  →",20,110,440,58,()=>Switch("world"),true);
@@ -767,6 +706,7 @@ namespace Overstack {
                 if(CargoGrid.SearchDelay(0)!=.21f||CargoGrid.SearchDelay(3)!=.54f)throw new Exception("Original scan duration");
                 var corner=CargoGrid.PlanCell(new Vector2(287,239),48,new Vector2(.1f,.1f),2,3,6,5);
                 if(corner!=new Vector2I(4,2))throw new Exception("Original drag edge clamp");
+                await VerifySalvageWorkspace();
                 Reveal(true);
                 await VerifyCargoGestures();
                 await VerifyCargoTouch();
@@ -793,7 +733,7 @@ namespace Overstack {
                 var heldItems=R.cargo.items.ToArray();R.cargo.items.Clear();OpenTrade();
                 if(screen!="trade"||Rules.Quote(R,selection)!=null)throw new Exception("G1-R empty merchant access");
                 R.cargo.items.AddRange(heldItems);Switch("world");OpenTrade();selection.Add(id);
-                dirty=false;BuildPage();await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);await Capture("trade_negotiation");
+                dirty=false;BuildPage();await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);VerifySourceTradeWorkspace();await Capture("trade_negotiation");
                 StartTrade();VerifyTradePose();
                 R.x=DockPos().X;R.z=DockPos().Z;
                 R.trade.held=R.trade.required*.15f;SyncArt(0);await Capture("trade_scan");
@@ -806,7 +746,7 @@ namespace Overstack {
                 R.x=DockPos().X;R.z=DockPos().Z;for(int i=0;i<180&&Pending;i++)AdvanceTrade(.05f);
                 if(R.trade==null||!R.trade.done||profile.credits<=0||R.cargo.items.Count!=1||R.cargo.items[0].id!=keep.id)throw new Exception("partial settlement");
                 int bank=profile.credits;if(Rules.Settle(profile)||profile.credits!=bank)throw new Exception("duplicate payout");
-                await ToSignal(GetTree().CreateTimer(.8),SceneTreeTimer.SignalName.Timeout);await Capture("receipt");
+                await ToSignal(GetTree().CreateTimer(.8),SceneTreeTimer.SignalName.Timeout);VerifySourceReceipt();await Capture("receipt");
                 CombatRules.PrepareSupply(R);Switch("supply");dirty=false;BuildPage();await Capture("supply_original");Switch("receipt");
                 // Controlled risky route fixtures: interruption, retained relay progress, abort and immutable quote.
                 var checkpoint=ProfileStoreGodot.Copy(profile);

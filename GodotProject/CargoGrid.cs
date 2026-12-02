@@ -21,6 +21,7 @@ namespace Overstack {
         static StyleBoxFlat Border(Color bg,Color edge,int width=1){
             var s=new StyleBoxFlat{BgColor=bg,BorderColor=edge};s.SetBorderWidthAll(width);s.SetCornerRadiusAll(1);return s;
         }
+        internal bool IsItemArtVisible(string id)=>tiles.TryGetValue(id,out var tile)&&tile.GetNodeOrNull<TextureRect>("SourceItemArt")!=null;
         internal Rect2? TileRect(string id)=>tiles.TryGetValue(id,out var tile)&&GodotObject.IsInstanceValid(tile)?tile.GetGlobalRect():null;
         Rect2? released;
         internal Rect2? DragRect=>released??(GodotObject.IsInstanceValid(ghostFrame)?ghostFrame.GetGlobalRect():(Rect2?)null);
@@ -51,14 +52,21 @@ namespace Overstack {
             foreach(var p in hold.items){
                 bool known=Game.Known(Location,p),selected=Game.IsSelected(Location,p);
                 var tile=new Panel{Position=new Vector2(p.x*Cell+1,p.y*Cell+1),Size=new Vector2(p.w*Cell-2,p.h*Cell-2),MouseFilter=MouseFilterEnum.Ignore,ClipContents=true};
-                tile.AddThemeStyleboxOverride("panel",Border(known?selected?new Color("#354b36"):new Color("#314136"):new Color("#29362e"),known?selected?new Color("#d6e5bb"):Rarity[p.rarity]:new Color("#7a8a7e"),selected?2:1));
+                var edge=known?(selected?new Color(Trade?"#d5e6ae":"#d6e5bb"):Trade?new Color("#87978b"):Rarity[p.rarity]):new Color("#7a8a7e");
+                var bg=known?(selected?new Color(Trade?"#445b38":"#354b36"):new Color(Trade?"#26382d":"#314136")):new Color("#29362e");
+                tile.AddThemeStyleboxOverride("panel",Border(bg,edge,selected?2:1));
                 AddChild(tile);tiles[p.id]=tile;
+                var surface=new CargoTileSurface{Known=known,Selected=selected,Trade=Trade,Position=Vector2.Zero,Size=tile.Size,MouseFilter=MouseFilterEnum.Ignore};
+                tile.AddChild(surface);
                 if(known){
                     var texture=GD.Load<Texture2D>("res://Assets/OriginalArt/world_item_"+p.kind+".png");
-                    var icon=new TextureRect{ExpandMode=TextureRect.ExpandModeEnum.IgnoreSize,Texture=texture,Position=new Vector2(4,4),Size=new Vector2(tile.Size.X-8,tile.Size.Y-23),StretchMode=TextureRect.StretchModeEnum.KeepAspectCentered,MouseFilter=MouseFilterEnum.Ignore};
+                    var icon=new TextureRect{Name="SourceItemArt",ExpandMode=TextureRect.ExpandModeEnum.IgnoreSize,Texture=texture,Position=new Vector2(4,4),Size=new Vector2(tile.Size.X-8,tile.Size.Y-23),StretchMode=TextureRect.StretchModeEnum.KeepAspectCentered,MouseFilter=MouseFilterEnum.Ignore};
                     tile.AddChild(icon);FitIcon(icon,p,tile.Size);
-                    var tier=new Label{Text=Trade&&selected?"✓":Tier[p.rarity],Position=new Vector2(3,1),Size=new Vector2(25,15),MouseFilter=MouseFilterEnum.Ignore};
-                    tier.AddThemeFontSizeOverride("font_size",11);tier.AddThemeColorOverride("font_color",Rarity[p.rarity]);tile.AddChild(tier);
+                    if(!Trade||selected){
+                        var tier=new Label{Text=Trade?"✓":Tier[p.rarity],Position=new Vector2(3,3),Size=new Vector2(27,17),MouseFilter=MouseFilterEnum.Ignore};
+                        tier.AddThemeFontSizeOverride("font_size",13);tier.AddThemeColorOverride("font_color",Trade?new Color("#deefc9"):Rarity[p.rarity]);
+                        tier.AddThemeStyleboxOverride("normal",Border(new Color("#132019aa"),Colors.Transparent,0));tile.AddChild(tier);
+                    }
                     if(Game.NewlyRevealed(p.id)){
                         tile.Modulate=new Color(.5f,.5f,.5f,.55f);float duration=RevealTimes[p.rarity];var tween=tile.CreateTween();
                         tween.TweenProperty(tile,"modulate",new Color(1.16f,1.16f,1.16f,1),duration*.65f);
@@ -66,8 +74,11 @@ namespace Overstack {
                     }
                     if(Game.TakeCargoMotion(Location,p.id,out var source))Game.AnimateCargo(p,tile,source);
                 }
-                var label=new Label{Text=known?Game.Price(p).ToString():"?",Position=new Vector2(2,known?tile.Size.Y-21:5),Size=new Vector2(tile.Size.X-4,known?19:tile.Size.Y-10),HorizontalAlignment=known?HorizontalAlignment.Right:HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,MouseFilter=MouseFilterEnum.Ignore};
-                label.AddThemeFontSizeOverride("font_size",known?12:24);label.AddThemeColorOverride("font_color",known?new Color("#ecedda"):new Color("#87988c"));tile.AddChild(label);
+                var value=known?Game.Price(p).ToString():"?";
+                float badgeWidth=known?Math.Min(tile.Size.X-4,value.Length*8+8):tile.Size.X-4;
+                var label=new Label{Text=value,Position=new Vector2(known?tile.Size.X-badgeWidth-3:2,known?tile.Size.Y-21:2),Size=new Vector2(badgeWidth,known?18:tile.Size.Y-4),HorizontalAlignment=known?HorizontalAlignment.Right:HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,MouseFilter=MouseFilterEnum.Ignore};
+                label.AddThemeFontSizeOverride("font_size",known?13:33);label.AddThemeColorOverride("font_color",known?new Color(Trade?"#e6dcb5":"#ecedda"):new Color("#87988c"));
+                if(known)label.AddThemeStyleboxOverride("normal",Border(new Color("#132019aa"),Colors.Transparent,0));tile.AddChild(label);
             }
         }
         public override void _GuiInput(InputEvent e){
@@ -138,7 +149,7 @@ namespace Overstack {
             if(!show){previewVisible=false;if(GodotObject.IsInstanceValid(outline))outline.Visible=false;return;}
             if(!GodotObject.IsInstanceValid(outline)){outline=new ColorRect{MouseFilter=MouseFilterEnum.Ignore,ZIndex=10};AddChild(outline);}
             outline.Visible=true;outline.Position=previewRect.Position;outline.Size=previewRect.Size;
-            ((ColorRect)outline).Color=previewValid?new Color(.65f,.91f,.52f,.45f):new Color(.96f,.35f,.25f,.48f);
+            ((ColorRect)outline).Color=previewValid?new Color("#99bd8450"):new Color("#bd776b44");
         }
         public override void _DropData(Vector2 atPosition,Variant data){
             if(!Plan(atPosition,data,out var from,out var id,out int x,out int y,out _,out _,out bool rotated)||!Game.CanMove(from,id,Location,x,y,rotated))return;
