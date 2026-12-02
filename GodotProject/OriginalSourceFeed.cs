@@ -23,10 +23,13 @@ namespace Overstack {
         static float FeedThreshold()=>Math.Min(108*FeedScale,Math.Max(78*FeedScale,FeedHeight*.16f));
         bool CanSourceFeed()=>R!=null&&!Pending&&(screen=="world"&&R.phase=="exit"||screen=="reward"&&R.phase=="reward"&&R.offered.Contains(rewardChoice));
         TextureRect FeedImage(Control parent,Texture2D texture,Vector2 position,Vector2 size,float rotation=0,float alpha=1){
-            var n=new TextureRect{Texture=texture,Position=position,Size=size,ExpandMode=TextureRect.ExpandModeEnum.IgnoreSize,
-                StretchMode=TextureRect.StretchModeEnum.Scale,MouseFilter=Control.MouseFilterEnum.Ignore,
-                PivotOffset=size*.5f,Rotation=rotation,Modulate=new Color(1,1,1,alpha)};
-            parent.AddChild(n);return n;
+            // IgnoreSize must be set BEFORE attaching the texture or assigning
+            // Size; otherwise TextureRect clamps to the source texture minimum.
+            var n=new TextureRect{ExpandMode=TextureRect.ExpandModeEnum.IgnoreSize,StretchMode=TextureRect.StretchModeEnum.Scale,
+                MouseFilter=Control.MouseFilterEnum.Ignore,Modulate=new Color(1,1,1,alpha)};
+            parent.AddChild(n);n.Texture=texture;n.Position=position;n.Size=size;n.PivotOffset=size*.5f;n.Rotation=rotation;
+            n.SetMeta("source_feed_size",size);
+            return n;
         }
         Vector2 FeedProject(float x,float z)=>new(ArenaLeft+SourceArena.ScreenX(x)*ArenaWidth/360,ArenaTop+SourceArena.ScreenY(z)*ArenaHeight/520);
         void FeedActor(Control parent,Texture2D tex,float x,float z,float sourceSize,float angle,float opacity=1){
@@ -65,7 +68,8 @@ namespace Overstack {
             FeedImage(panel,gt,Vector2.Zero,new Vector2(480,130));
             BoldHud(Text(panel,"Сектор "+next.ToString("00"),24,16,215,32,21,new Color("#f4f3ea")));
             var plan=CombatRules.Plan(copy.seed,next,false,copy.routeRoom==next?copy.routeVariant:-1);
-            var title=Text(panel,plan.name+(plan.reserve.Length>0?" · 2 волны":""),240,16,216,32,18,new Color("#f4f3ea"));title.HorizontalAlignment=HorizontalAlignment.Right;
+            var title=Text(panel,plan.name+(plan.reserve.Length>0?" · 2 волны":""),204,16,252,32,18,new Color("#f4f3ea"));
+            title.Name="SourceFeedEncounterName";title.HorizontalAlignment=HorizontalAlignment.Right;FitSalvageLine(title,18,12,252,32);
             sourceFeedPrompt=BoldHud(Text(panel,"⌃  Продолжай тянуть",24,55,432,30,22,new Color("#f0f3eb")));
             Fill(panel,24,97,432,3,new Color("#ffffff38"));
             sourceFeedProgress=new ColorRect{Position=new Vector2(24,97),Size=new Vector2(0,3),Color=new Color("#dae7c9"),MouseFilter=Control.MouseFilterEnum.Ignore};panel.AddChild(sourceFeedProgress);
@@ -171,7 +175,20 @@ namespace Overstack {
                 if(feedPreviewRun==null||feedPreviewRun.room!=Rules.NextRoom(room)||sourceFeedPrompt.Text!="⌃  Отпусти — в бой")throw new Exception("Feed preview");
                 if(R.spawnRng!=spawn||R.combatRng!=combat||R.lootRng!=loot||R.room!=room||R.cargo.Value!=value||profile.credits!=bank)throw new Exception("Feed preview mutation");
                 var predicted=feedPreviewRun.enemies.Select(e=>(e.kind,e.x,e.z)).ToArray();
+                // The generated preview must use exactly the requested sizes,
+                // even after layout/texture minimum-size propagation.
+                await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+                foreach(var image in sourceFeedPage.GetChildren().OfType<TextureRect>()){
+                    var expected=image.GetMeta("source_feed_size").AsVector2();
+                    if(image.Size.DistanceTo(expected)>.1f)throw new Exception("Feed image size "+image.Name+": "+image.Size+" vs "+expected);
+                }
+                var title=sourceFeedPage.GetNode<Label>("SourceFeedEncounterName");
+                if(title.AutowrapMode!=TextServer.AutowrapMode.Off||SalvageMeasure(title.GetThemeFont("font"),title.Text,title.GetThemeFontSize("font_size"))>title.Size.X+.1f)
+                    throw new Exception("Feed encounter label overflow");
                 await Capture("source_feed_armed");
+                PositionSourceFeed(-FeedHeight);
+                await Capture("source_feed_preview_full");
+                if(R.room!=room||R.spawnRng!=spawn)throw new Exception("Full preview committed prematurely");
                 SettleSourceFeed(false,0);AdvanceSourceFeed(.5f);
                 if(SourceFeedBusy||page.Position!=Vector2.Zero||R.room!=room||R.spawnRng!=spawn)throw new Exception("Feed cancel");
                 var vp=GetViewport();var start=new Vector2(240,480);var end=start-new Vector2(0,FeedThreshold()+20);
@@ -193,7 +210,7 @@ namespace Overstack {
                 CancelSourceFeed();if(R.artifacts.Sum(a=>a.count)!=before||R.room!=room||R.phase!="reward")throw new Exception("Reward feed cancellation");
                 BeginSourceFeed();AdvanceSourceFeed(.5f);
                 if(R.artifacts.Sum(a=>a.count)!=before+1||R.room!=Rules.NextRoom(room))throw new Exception("Reward feed commit");
-                GD.Print("G1_R_SOURCE_FEED_OK preview_rng=true cancel=true touch=true reward_once=true");
+                GD.Print("G1_R_SOURCE_FEED_OK preview_rng=true cancel=true touch=true reward_once=true image_geometry=true");
             }finally{CancelSourceFeed();profile=snapshot;Rebuild();Switch("world");dirty=false;BuildPage();}
         }
     }
