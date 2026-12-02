@@ -118,7 +118,7 @@ namespace Overstack {
         void Enter(int room)=>ExpeditionFlow.EnterBattle(R,room);
         void StartRun(){
             if(R!=null)return;
-            if(Commit(()=>{profile.run=new Expedition{id=Guid.NewGuid().ToString("N"),seed=smoke?12345:System.Environment.TickCount,hull=profile.hull,weapon=profile.weapon,contract=Contracts[contract],hp=Rules.Hull(profile.hull).hp};Enter(1); })){Switch("world");Rebuild();}
+            if(Commit(()=>{profile.run=new Expedition{id=Guid.NewGuid().ToString("N"),seed=smoke?12345:System.Environment.TickCount,damageTrackingVersion=1,hull=profile.hull,weapon=profile.weapon,contract=Contracts[contract],hp=Rules.Hull(profile.hull).hp};Enter(1); })){Switch("world");Rebuild();}
         }
         void Resume(){
             if(R==null)return;
@@ -818,6 +818,7 @@ namespace Overstack {
                 await VerifySourceFeed();
                 await VerifySourceRewardSheet();
                 await VerifySourceRunMenus();
+                await VerifySourceDebrief();
                 await VerifyFeelCombatFX();
                 await VerifyFeelMovementAndParticles();
                 await VerifyFeelProcAndCascade();

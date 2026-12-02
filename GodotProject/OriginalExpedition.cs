@@ -33,21 +33,7 @@ namespace Overstack {
                 bool ok=false;if(Commit(()=>ok=CombatRules.StartTrial(R))&&ok){Switch("world");Rebuild();}
             },true,CombatRules.CanTrial(R));
         }
-        void RenderDebrief(){
-            bool win=R.phase=="complete";
-            Header(win?"Ты выжил":"Забег окончен",win?"Эвакуация успешна":"Корпус потерян");
-            Text(page,"Сектор "+R.room+" · "+Rules.Hull(R.hull).name,20,110,440,34,19,Muted);
-            MenuArt(BayImage(R.hull,"hangar"),92,148,296,235);
-            RouteTrack(400,Math.Min(16,R.room));
-            StatTile(20,428,140,R.room.ToString(),"СЕКТОР");StatTile(170,428,140,R.kills.ToString(),"ЦЕЛИ");
-            StatTile(320,428,140,R.artifacts.Sum(a=>a.count).ToString(),"АРТЕФАКТЫ");
-            Text(page,"Активный бой "+Mathf.FloorToInt(R.activeTime)+" с · Угроза "+Mathf.FloorToInt(R.elapsed)+" с",20,525,440,40,16,Muted);
-            Text(page,"Продано "+R.sales.Sum(s=>s.amount+s.bonus)+" кр.",20,579,440,40,22,Gold);
-            Text(page,"Несданный груз "+R.cargo.Value+" кр.",20,623,440,40,17,Muted);
-            Btn(page,"В главное меню",20,774,440,60,()=>{
-                if(Commit(()=>{FinishExpedition(win);profile.run=null;}))Switch("home");
-            },true);
-        }
+        void RenderDebrief()=>RenderSourceDebrief();
         // Real isolated disk writes, read-back and backup fallback. Never touch
         // the actual user save in smoke; test the same serialization/file path implementation.
         static Profile RoundTripFixture(Profile value,string path){

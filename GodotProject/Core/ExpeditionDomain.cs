@@ -76,7 +76,7 @@ namespace Overstack {
         public bool Valid()=>new[]{x,z,tx,tz,visualX,visualZ,age,radius,damage,angle}.All(float.IsFinite)&&
             age>=0&&age<CombatSimulation.RocketFlight&&damage>0&&Math.Abs(radius-(paired?1.04f:.76f))<.0001f;
     }
-    [Serializable] public sealed class ProjectileState { public float x,z,vx,vz,damage,life,radius=.13f; public string source; }
+    [Serializable] public sealed class ProjectileState { public float x,z,vx,vz,damage,life,radius=.13f; public string source; public int bossIndex=-1; }
     [Serializable] public sealed class ArtifactStack { public string id; public int count; }
     [Serializable] public sealed class ArrivalPoint {
         public float x,z;
@@ -90,11 +90,25 @@ namespace Overstack {
     [Serializable] public sealed class MineState { public float x,z,arm=.45f,life=6; }
     [Serializable] public sealed class OutpostState { public float x,z,life=5,shot=.55f,last=-100,angle; }
     [Serializable] public sealed class SupplyOffer { public string id; public int price; public bool bought; }
+    [Serializable] public sealed class RecordedHit {
+        public string source;
+        public float amount,time;
+        public int room,bossIndex=-1;
+        public bool Valid(int currentRoom)=>!string.IsNullOrEmpty(source)&&source.Length<=80&&float.IsFinite(amount)&&amount>=0&&float.IsFinite(time)&&time>=0&&room>=1&&room<=currentRoom&&bossIndex>=-1&&bossIndex<12;
+    }
     [Serializable] public sealed class Expedition {
         public string id,hull="scout",weapon="pulse",contract="free",phase="combat";
         public int seed,room=1,shards;
         // Presentation denominator; optional for legacy saves, rebuilt from plan when absent.
         public int encounterTotal;
+        // Zero in older saves: damage before the update is unknown, not zero.
+        public int damageTrackingVersion;
+        public Dictionary<string,double> damageBySource=new();
+        public double hitTaken;
+        public RecordedHit lastHit;
+        public bool ValidDamageLedger()=>damageTrackingVersion>=0&&damageTrackingVersion<=1&&double.IsFinite(hitTaken)&&hitTaken>=0&&
+            damageBySource!=null&&damageBySource.Count<=128&&damageBySource.All(k=>!string.IsNullOrEmpty(k.Key)&&k.Key.Length<=80&&double.IsFinite(k.Value)&&k.Value>=0)&&
+            (lastHit==null||lastHit.Valid(room));
         public float hp=100,x=0,z=-3,shotClock,weaponClock,dashClock;
         public float activeTime;
         // Transient simulation budget; reset each combat tick, not saved.

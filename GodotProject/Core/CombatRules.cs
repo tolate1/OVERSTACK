@@ -303,6 +303,12 @@ namespace Overstack {
             }
             float oldHp=e.hp,dealt=Math.Min(e.hp,amount);
             e.hp-=amount;
+            // Source damage(): count actual damage, not overkill, once per
+            // successful damage call, including secondary proc events.
+            string ledgerKey=string.IsNullOrEmpty(source)||source.Length>80?"unknown":source;
+            if(!r.damageBySource.ContainsKey(ledgerKey)&&r.damageBySource.Count>=127)ledgerKey="unknown";
+            r.damageBySource.TryGetValue(ledgerKey,out double previousDamage);
+            r.damageBySource[ledgerKey]=previousDamage+dealt;
             if(e.kind=="boss"&&e.hp>0)fx?.Invoke(e.x,e.z,e.id,oldHp,"boss-armor-hit");
             bool visualCritical=source=="shot"&&amount>baseDamage*1.5f;
             fx?.Invoke(e.x,e.z,dealt,0,visualCritical?"critical-number":"hit-number");
@@ -389,11 +395,18 @@ namespace Overstack {
                     Hit(r,o,.75f*baseDamage,"bounce",fx,depth+1,mask|4,chain,root,.45f);
                 }
         }
-        public static void Hurt(Expedition r,float amount,Effect fx=null){
+        public static void Hurt(Expedition r,float amount,Effect fx=null,string source="unknown",int bossIndex=-1){
             if(r.invulnerability>0||r.hp<=0||amount<=0||!float.IsFinite(amount))return;
             amount*=100f/(100+8*N(r,"shell"));
             if(r.damperArmed&&N(r,"damper")>0){r.damperArmed=false;amount*=1-Math.Min(.70f,Math.Min(.60f,.35f+.10f*(N(r,"damper")-1))+(Pair(r,"damper","shell")?.10f:0));fx?.Invoke(r.x,r.z,r.x,r.z,"damper-absorb");}
-            r.hp=Math.Max(0,r.hp-amount);r.invulnerability=.38f;fx?.Invoke(r.x,r.z,r.x,r.z,"player-hit");
+            r.hp=Math.Max(0,r.hp-amount);
+            // Source hurt(): post-armor damage is recorded before inverter
+            // healing, with the original 1-decimal hit readout.
+            r.hitTaken+=amount;
+            r.lastHit=new RecordedHit{source=string.IsNullOrEmpty(source)||source.Length>80?"unknown":source,
+                amount=(float)Math.Round(amount,1,MidpointRounding.AwayFromZero),room=r.room,
+                time=(float)Math.Round(r.elapsed,2,MidpointRounding.AwayFromZero),bossIndex=source=="boss"&&bossIndex>=0&&bossIndex<12?bossIndex:-1};
+            r.invulnerability=.38f;fx?.Invoke(r.x,r.z,r.x,r.z,"player-hit");
             if(r.phase=="combat"&&r.hp>0&&r.hp<=MaxHp(r)*.4f&&N(r,"inverter")>0&&r.inverterClock<=0){
                 var targets=Targets(r,r.x,r.z,1.4f,5,includeCloaked:true).ToArray();
                 if(targets.Length>0){

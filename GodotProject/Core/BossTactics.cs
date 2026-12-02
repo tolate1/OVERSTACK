@@ -64,7 +64,7 @@ namespace Overstack {
             }
         }
         static void Fire(Expedition r,EnemyState e,float a,float speed,float damage){
-            if(r.projectiles.Count<100)r.projectiles.Add(new ProjectileState{x=e.x,z=e.z,vx=(float)Math.Cos(a)*speed,vz=(float)Math.Sin(a)*speed,life=3,damage=damage,source="boss"});
+            if(r.projectiles.Count<100)r.projectiles.Add(new ProjectileState{x=e.x,z=e.z,vx=(float)Math.Cos(a)*speed,vz=(float)Math.Sin(a)*speed,life=3,damage=damage,source="boss",bossIndex=e.bossIndex});
         }
         public static void Tick(Expedition r,EnemyState e,float dt,CombatRules.Effect fx){
             if(r.phase!="combat"||r.hp<=0||e.hp<=0||e.kind!="boss"||dt<0)return;
@@ -89,7 +89,7 @@ namespace Overstack {
                     foreach(float o in offsets)Fire(r,e,angle+o,4.2f,damage*.72f);e.attack=2.3f;
                 }else{
                     var zones=Zones(r,e);
-                    if(zones.Any(z=>Hits(z,r.x,r.z,.16f)))CombatRules.Hurt(r,damage,fx);
+                    if(zones.Any(z=>Hits(z,r.x,r.z,.16f)))CombatRules.Hurt(r,damage,fx,"boss",e.bossIndex);
                     foreach(var z in zones){
                         if(z.kind=="lane")fx?.Invoke(z.x,z.z,z.x+(float)Math.Cos(z.angle)*z.length,z.z+(float)Math.Sin(z.angle)*z.length,"boss-lane");
                         else fx?.Invoke(z.x,z.z,z.outer,z.inner,z.kind=="annulus"?"boss-ring":"boss-disk");
