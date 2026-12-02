@@ -401,7 +401,7 @@ namespace Overstack {
             Switch("pause");Check(!PilotActive&&PilotMotion()==Vector2.Zero,"screen transition release");
             Mouse(outside,false);Switch("world");dirty=false;BuildPage();
             Mouse(center,true);Check(mousePilot,"return to arena");
-            _Notification(NotificationApplicationFocusOut);
+            _Notification(checked((int)NotificationApplicationFocusOut));
             Check(!PilotActive&&!engineMoving&&flightTarget=="","focus loss reset");
             Mouse(outside,false);
             // Real GUI dispatch: pause button must never acquire flight input.
