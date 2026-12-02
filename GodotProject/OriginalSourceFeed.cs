@@ -39,7 +39,7 @@ namespace Overstack {
         void FeedLight(Control parent,string color,float x,float z,float radius,float opacity){
             float d=2*radius*ArenaHeight/520;
             var n=FeedImage(parent,OriginalTexture("fx_light_"+color),FeedProject(x,z)-new Vector2(d,d)*.5f,new Vector2(d,d),0,opacity);
-            n.Name="SourceFeedFloorLight_"+color;
+            n.Name="SourceFeedFloorLight_"+color;n.SetMeta("source_feed_light",true);
             // Same native approximation as the world renderer; original Canvas
             // uses screen blend, not strictly additive.
             n.Material=new CanvasItemMaterial{BlendMode=CanvasItemMaterial.BlendModeEnum.Add};
@@ -208,7 +208,7 @@ namespace Overstack {
                 await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
                 var glow=sourceFeedPage.GetNodeOrNull<TextureRect>("SourceFeedHullGlow");
                 if(glow==null||glow.Texture==null||Math.Abs(glow.Modulate.A-.78f)>.001f||
-                    sourceFeedPage.GetChildren().OfType<TextureRect>().Count(n=>n.Name.ToString().StartsWith("SourceFeedFloorLight_"))!=1+Math.Min(16,feedPreviewRun.enemies.Count))
+                    sourceFeedPage.GetChildren().OfType<TextureRect>().Count(n=>n.HasMeta("source_feed_light"))!=1+Math.Min(16,feedPreviewRun.enemies.Count))
                     throw new Exception("Source feed lighting");
                 foreach(var image in sourceFeedPage.GetChildren().OfType<TextureRect>()){
                     var expected=image.GetMeta("source_feed_size").AsVector2();

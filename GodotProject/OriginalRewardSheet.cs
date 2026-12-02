@@ -1,6 +1,7 @@
 using Godot;
 using System;
 using System.Linq;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 namespace Overstack {
     public partial class ExpeditionGame {
@@ -10,6 +11,36 @@ namespace Overstack {
         Button rewardAdvanceButton,rewardStayButton,rewardInfoButton;
         bool rewardSheetEntered;
         float rewardSheetAge,rewardSheetY;
+        readonly List<Label> rewardDetailLines=new();
+        string RewardDetailText(string id){
+            var a=CombatRules.Artifact(id);var m=RewardMetric(R,id);string sy=RewardSynergy(R,id);
+            return RewardRarity(id)+" · "+m.label+": "+m.before+" → "+m.after+". "+a.description+
+                (string.IsNullOrEmpty(m.extra)?"":" "+m.extra)+(sy!=""?" · "+sy:"");
+        }
+        static string[] WrapRewardDetail(string text,Font font,int size,float width){
+            var result=new List<string>();string line="";
+            foreach(string word in text.Split(' ',StringSplitOptions.RemoveEmptyEntries)){
+                string candidate=line.Length==0?word:line+" "+word;
+                if(SalvageMeasure(font,candidate,size)<=width){line=candidate;continue;}
+                if(line.Length>0){result.Add(line);line="";}
+                foreach(char c in word){
+                    if(line.Length>0&&SalvageMeasure(font,line+c,size)>width){result.Add(line);line="";}
+                    line+=c;
+                }
+            }
+            if(line.Length>0)result.Add(line);
+            return result.ToArray();
+        }
+        (string[] lines,int size,float lineHeight,float height) RewardDetailLayout(string id,float available){
+            var font=ThemeDB.FallbackFont;string text=RewardDetailText(id);
+            for(int size=19;size>=13;size--){
+                float lineHeight=Mathf.Ceil(font.GetHeight(size))+2;
+                var lines=WrapRewardDetail(text,font,size,408);
+                float h=14+lines.Length*lineHeight;
+                if(h<=available||size==13)return (lines,size,lineHeight,Math.Min(h,available));
+            }
+            throw new InvalidOperationException("Reward detail layout");
+        }
         readonly Color rewardText=new("#f4f4f4"),rewardMuted=new("#a0a0a0"),rewardPositive=new("#acd8b7"),rewardDanger=new("#ed8e7c");
         static readonly (string a,string b,string name)[] RewardPairs={
             ("blast","surge","Каскад"),("spark","frost","Проводимость"),("pulse","cooler","Форсаж"),("lens","needle","Пробой"),
@@ -70,9 +101,12 @@ namespace Overstack {
             if(rewardChoice==null||!R.offered.Contains(rewardChoice))rewardChoice=R.offered.FirstOrDefault(id=>!Anomaly.Contains(id));
             // Original CSS hides #arena:after while .field-reward is open.
             Fill(page,0,0,480,854,new Color("#00000066"));
-            float detailsH=rewardDetails&&rewardChoice!=null?118:0;
+            rewardDetailLines.Clear();
             float cards=R.offered.Sum(RewardCardHeight)+Math.Max(0,R.offered.Count-1)*4.5f;
-            float height=15+36+6+cards+6+66+(detailsH>0?detailsH+6:0)+6+90+15;
+            float baseHeight=15+36+6+cards+6+66+6+90+15;
+            var detail=rewardDetails&&rewardChoice!=null?RewardDetailLayout(rewardChoice,Math.Max(36,854-baseHeight-6)):(Array.Empty<string>(),19,0f,0f);
+            float detailsH=detail.Item4;
+            float height=baseHeight+(detailsH>0?detailsH+6:0);
             rewardSheetY=854-height;rewardSheet=Rect(page,"SourceRewardSheet",0,rewardSheetY,480,height);
             var background=new Panel{Position=Vector2.Zero,Size=new Vector2(480,height),MouseFilter=Control.MouseFilterEnum.Ignore};
             var bg=new StyleBoxFlat{BgColor=new Color("#1c1c1c"),CornerRadiusTopLeft=30,CornerRadiusTopRight=30};
@@ -88,8 +122,21 @@ namespace Overstack {
             y+=66;
             if(detailsH>0){
                 y+=6;Fill(rewardSheet,18,y,444,detailsH,new Color("#242424"));
-                var a=CombatRules.Artifact(rewardChoice);var m=RewardMetric(R,rewardChoice);string sy=RewardSynergy(R,rewardChoice);
-                Text(rewardSheet,RewardRarity(rewardChoice)+" · "+m.label+": "+m.before+" → "+m.after+". "+a.description+" "+m.extra+(sy!=""?" · "+sy:""),29,y+7,422,104,19,rewardText);
+                float contentHeight=detail.Item1.Length*detail.Item3;
+                Control content=rewardSheet;float left=29,top=y+7;
+                if(contentHeight>detailsH-14+.1f){
+                    // Fixed compact layout fallback: preserve all text in a
+                    // bounded scroll region instead of clipping it offscreen.
+                    var scroll=new ScrollContainer{Position=new Vector2(29,y+7),Size=new Vector2(422,detailsH-14),
+                        HorizontalScrollMode=ScrollContainer.ScrollMode.Disabled};
+                    rewardSheet.AddChild(scroll);
+                    content=new Control{CustomMinimumSize=new Vector2(408,contentHeight),MouseFilter=Control.MouseFilterEnum.Ignore};scroll.AddChild(content);
+                    left=0;top=0;
+                }
+                foreach(string line in detail.Item1){
+                    var label=RewardLine(content,line,left,top,408,detail.Item3,detail.Item2,rewardText,false,detail.Item2);
+                    rewardDetailLines.Add(label);top+=detail.Item3;
+                }
                 y+=detailsH;
             }
             y+=6;
@@ -148,13 +195,25 @@ namespace Overstack {
                 SelectReward("hunger");rewardDetails=true;dirty=false;BuildPage();
                 if(rewardSheet.Position.Y<0||R.artifacts.Sum(a=>a.count)!=original||R.lootRng!=rng||R.spawnRng!=spawn)
                     throw new Exception("Reward detail mutation/geometry");
+                await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+                if(rewardDetailLines.Count<2||string.Join(" ",rewardDetailLines.Select(l=>l.Text))!=RewardDetailText("hunger")||
+                    rewardDetailLines.Any(l=>l.GetGlobalRect().End.X>462.1f||
+                        SalvageMeasure(l.GetThemeFont("font"),l.Text,l.GetThemeFontSize("font_size"))>l.Size.X+.1f))
+                    throw new Exception("Source reward detail text overflow");
                 await Capture("reward_source_detail");
+                // All 30 artifact descriptions must fit the measured wrapping
+                // algorithm at its chosen font size, even with multiple pairs.
+                foreach(var a in CombatRules.Catalog){
+                    var d=RewardDetailLayout(a.id,180);
+                    if(d.lines.Length==0||d.lines.Any(line=>SalvageMeasure(ThemeDB.FallbackFont,line,d.size)>408.1f))
+                        throw new Exception("Reward detail wrap "+a.id);
+                }
                 R.offered.Clear();R.offered.AddRange(new[]{"hunger","fracture","inverter"});rewardChoice=null;rewardDetails=false;dirty=false;BuildPage();
                 if(rewardChoice!=null||!rewardAdvanceButton.Disabled||!rewardInfoButton.Disabled||!rewardStayButton.Disabled)
                     throw new Exception("Anomaly explicit selection");
                 SelectReward("fracture");dirty=false;BuildPage();
                 if(rewardAdvanceButton.Disabled||R.artifacts.Sum(a=>a.count)!=original)throw new Exception("Reward anomaly selection");
-                GD.Print("G1_R_SOURCE_REWARD_SHEET_OK backdrop=true synergy=true anomaly_explicit=true ownership=true");
+                GD.Print("G1_R_SOURCE_REWARD_SHEET_OK backdrop=true synergy=true anomaly_explicit=true ownership=true detail_geometry=true");
             }finally{profile=saved;Rebuild();Switch("world");dirty=false;BuildPage();}
         }
     }

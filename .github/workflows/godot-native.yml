@@ -88,7 +88,7 @@ jobs:
           grep -q 'G1_R_SEALED_ENTRY_STATE_OK.*rng=true' godot-render.log
           test -s "captures/source_arena_entry.json"
           grep -q 'G1_R_SOURCE_FEED_OK.*source_lighting=true' godot-render.log
-          grep -q 'G1_R_SOURCE_REWARD_SHEET_OK.*ownership=true' godot-render.log
+          grep -q 'G1_R_SOURCE_REWARD_SHEET_OK.*detail_geometry=true' godot-render.log
           for image in reward_source_sheet reward_source_detail; do test -s "captures/$image.png"; done
           for image in source_feed_armed source_feed_preview_full source_feed_arrived; do test -s "captures/$image.png"; done
           for image in source_arena_entry source_crate_world_action; do test -s "captures/$image.png"; done
