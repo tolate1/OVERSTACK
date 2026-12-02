@@ -4,17 +4,16 @@ namespace Overstack {
     // Source tile material, drawn once per UI build; no simulation ownership.
     public partial class CargoTileSurface:Control {
         public bool Known,Selected,Trade;
-        static GradientTexture2D tileGradient;
-        static GradientTexture2D KnownGradient(){
-            if(tileGradient==null)tileGradient=new GradientTexture2D{
-                Gradient=new Gradient{Colors=new[]{new Color("#314136"),new Color("#1b2821")}},
-                Width=64,Height=64,FillFrom=Vector2.Zero,FillTo=new Vector2(.64f,1)};
-            return tileGradient;
+        void DrawKnownGradient(Rect2 inset){
+            var a=new Color("#314136");var b=new Color("#1b2821");
+            var p=inset.Position;var e=inset.End;
+            DrawPolygon(new[]{p,new Vector2(e.X,p.Y),e,new Vector2(p.X,e.Y)},
+                new[]{a,a.Lerp(b,.30f),b,a.Lerp(b,.70f)});
         }
         public override void _Draw(){
             var inset=new Rect2(1,1,Math.Max(0,Size.X-2),Math.Max(0,Size.Y-2));
             if(Known){
-                if(!Selected&&!Trade)DrawTextureRect(KnownGradient(),inset,false);
+                if(!Selected&&!Trade)DrawKnownGradient(inset);
                 return;
             }
             // Source repeating-linear-gradient(135deg) at 6 CSS pixels,

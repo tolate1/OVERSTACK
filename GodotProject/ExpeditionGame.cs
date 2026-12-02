@@ -831,8 +831,36 @@ namespace Overstack {
                 AdvanceNativeFX(2);
                 if(nativeFX.Count!=0)throw new Exception("Original FX cleanup");
                 await VerifyExpeditionRoute();
-                GD.Print("OVERSTACK_GODOT_SMOKE_OK");GetTree().Quit();
-            }catch(Exception e){GD.PushError(e.ToString());GetTree().Quit(1);}
+                GD.Print("OVERSTACK_GODOT_SMOKE_OK");FinishNativeSmoke(0);
+            }catch(Exception e){GD.PushError(e.ToString());FinishNativeSmoke(1);}
+        }
+        // Do not tear down the C# engine from inside the final async smoke
+        // continuation while queued nodes and their resource bindings live.
+        // Leave the actual process exit code and every assertion intact.
+        void FinishNativeSmoke(int code){
+            var tree=GetTree();
+            SetProcess(false);SetPhysicsProcess(false);SetProcessInput(false);SetProcessUnhandledInput(false);
+            CancelCargoDrag();CancelCargoVisuals();CancelHangarDemo();
+            foreach(var voice in voices)if(GodotObject.IsInstanceValid(voice)){voice.Stop();voice.Stream=null;}
+            if(GodotObject.IsInstanceValid(musicLoop)){musicLoop.Stop();musicLoop.Stream=null;}
+            if(GodotObject.IsInstanceValid(ambienceLoop)){ambienceLoop.Stop();ambienceLoop.Stream=null;}
+            ResetNativeFX();models.Clear();sounds.Clear();originalTextures.Clear();
+            QueueFree();
+            // The closure deliberately captures the SceneTree and scalar
+            // exit code only, never this ExpeditionGame or its fixtures.
+            ScheduleNativeSmokeExit(tree,code);
+        }
+        static void ScheduleNativeSmokeExit(SceneTree tree,int code){
+            int frames=0;Action onFrame=null;
+            onFrame=()=>{
+                frames++;
+                if(frames==3){GC.Collect();GC.WaitForPendingFinalizers();GC.Collect();}
+                if(frames<6)return;
+                tree.ProcessFrame-=onFrame;
+                GD.Print("G1_NATIVE_SMOKE_TEARDOWN_OK frames="+frames);
+                tree.Quit(code);
+            };
+            tree.ProcessFrame+=onFrame;
         }
         async System.Threading.Tasks.Task Capture(string name){
             if(DisplayServer.GetName()=="headless")return;
