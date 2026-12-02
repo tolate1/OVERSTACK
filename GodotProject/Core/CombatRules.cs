@@ -58,7 +58,8 @@ namespace Overstack {
             {"splitter",new EnemyDef(48,8,45,15,4)},{"boss",new EnemyDef(315,22,32,24,12)}
         };
         static readonly string[] BossNames={"Смотритель","Линзовик","Титан","Коронованный","Призма","Гравитон","Архитектор","Вихрь","Левиафан","Паразит","Бастион-страж","Импульсный дозор"};
-        static readonly string[][] Pairs={new[]{"blast","surge"},new[]{"spark","frost"},new[]{"pulse","cooler"},new[]{"lens","needle"},new[]{"shell","patch"},new[]{"orbit","stride"},new[]{"reflect","shell"},new[]{"focus","spark"},new[]{"mine","frost"},new[]{"damper","shell"},new[]{"outpost","spring"},new[]{"escort","orbit"}};
+        static readonly string[][] Pairs={new[]{"blast","surge"},new[]{"spark","frost"},new[]{"pulse","cooler"},new[]{"lens","needle"},new[]{"shell","patch"},new[]{"orbit","stride"},new[]{"mine","frost"},new[]{"reflect","shell"},new[]{"focus","spark"},new[]{"damper","shell"},new[]{"outpost","spring"},new[]{"escort","orbit"},
+            new[]{"escort","outpost"},new[]{"medic","reflect"},new[]{"lance","needle"},new[]{"rocket","blast"},new[]{"lance","rocket"},new[]{"relay","spark"},new[]{"fracture","frost"},new[]{"inverter","medic"}};
         public static int N(Expedition r,string id)=>r.Stacks(id);
         public static bool Pair(Expedition r,string a,string b)=>N(r,a)>0&&N(r,b)>0;
         public static float MaxHp(Expedition r)=>Math.Max(1,(float)Math.Floor((Rules.Hull(r.hull).hp+15*N(r,"core"))*Math.Max(.4f,1-.12f*N(r,"hunger"))+.5f));
@@ -93,10 +94,40 @@ namespace Overstack {
                 result.Add(a[j].id);a.RemoveAt(j);
             }
             if(synergy&&result.Count>=2){
-                var missing=Pairs.SelectMany(p=>N(r,p[0])>0&&N(r,p[1])==0?new[]{p[1]}:N(r,p[1])>0&&N(r,p[0])==0?new[]{p[0]}:Array.Empty<string>()).Distinct().ToList();
+                var missing=Pairs.SelectMany(p=>N(r,p[0])>0&&N(r,p[1])==0?new[]{p[1]}:N(r,p[1])>0&&N(r,p[0])==0?new[]{p[0]}:Array.Empty<string>()).ToList();
                 if(missing.Count>0&&!result.Any(missing.Contains))result[result.Count-1]=missing[(int)(Next(ref r.lootRng)*missing.Count)];
             }
             return result;
+        }
+        // Original miniReward442: local hash, never advance lootRng.
+        static uint MixMiniReward(uint x){
+            x=unchecked((x^(x>>16))*0x7feb352du);
+            x=unchecked((x^(x>>15))*0x846ca68bu);
+            return x^(x>>16);
+        }
+        public static List<string> ChooseSectorReward(Expedition r){
+            int count=(r.room==1||r.room%4==0)&&!r.bonusActive?3:2;
+            var list=Choose(r,count);
+            if(!r.bonusActive&&(Rules.CycleSlot(r.room)==6||Rules.CycleSlot(r.room)==14)){
+                var pool=Catalog.Where(a=>!list.Contains(a.id)).ToArray();
+                if(pool.Length>0){
+                    uint hash=MixMiniReward(unchecked((uint)r.seed^(uint)r.room*0x9e3779b9u^r.lootRng^0x442f3b1u));
+                    double pick=hash/4294967296.0*pool.Sum(a=>a.weight);
+                    int j=0;while(j<pool.Length-1&&pick>=pool[j].weight)pick-=pool[j++].weight;
+                    list.Add(pool[j].id);
+                }
+            }
+            // Original anomalyReward456 only on room 12, never bonus or later cycles.
+            if(r.room==12&&!r.bonusActive&&list.Count==3&&!list.Any(id=>Artifact(id).weight==.12)){
+                var all=Catalog.Where(a=>a.weight==.12).ToArray();
+                var fresh=all.Where(a=>N(r,a.id)==0).ToArray();
+                var pool=fresh.Length>0?fresh:all;
+                if(pool.Length>0){
+                    uint hash=unchecked(((uint)r.seed^0x456f19u)*0x9e3779b1u);
+                    list[2]=pool[(int)((hash>>16)%(uint)pool.Length)].id;
+                }
+            }
+            return list;
         }
         public static bool Grant(Expedition r,string id){
             if(Artifact(id)==null)return false;
@@ -123,9 +154,7 @@ namespace Overstack {
             r.cells.Clear();r.arrivals.Clear();
             r.shards+=r.bonusActive?6:4;r.projectiles.Clear();r.mines.Clear();r.outpost=null;r.rocket=null;r.fireLinkId=0;r.fireLinkRoom=0;r.fireLinkUntil=0;
             if(r.room%4==0&&!r.bonusActive)r.hp=Math.Min(MaxHp(r),r.hp+MaxHp(r)*.12f);
-            int count=(r.room==1||r.room%4==0)&&!r.bonusActive?3:2;
-            if((Rules.CycleSlot(r.room)==6||Rules.CycleSlot(r.room)==14)&&!r.bonusActive)count=3;
-            r.offered=Choose(r,count);r.phase="reward";
+            r.offered=ChooseSectorReward(r);r.phase="reward";
         }
         public static void PrepareSupply(Expedition r){
             if(r.supplyVisited)return;r.supplyVisited=true;

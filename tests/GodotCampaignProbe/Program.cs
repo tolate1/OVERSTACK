@@ -508,8 +508,36 @@ static class Probe {
         if(hidden.hp>=hp)throw new Exception("Focus arc reaches cloak");
         Console.WriteLine("GODOT_CLOAK_POLICY_OK strict radius direct aim orbit blast focus arc");
     }
+    // Golden vectors calculated from the sealed 5.08 JS catalog, chooseReward,
+    // miniReward442 and anomalyReward456; compare offers AND resulting RNG.
+    static void CheckRewardParity(){
+        void Verify(int seed,int room,string[] owned,bool bonus,string expected,uint rng){
+            var r=new Expedition{hull="scout",hp=100,phase="combat",room=room,seed=seed,bonusActive=bonus};
+            CombatRules.Initialize(r);
+            foreach(string id in owned)CombatRules.Grant(r,id);
+            uint spawn=r.spawnRng,combat=r.combatRng;
+            CombatRules.Clear(r);
+            if(string.Join(",",r.offered)!=expected||r.lootRng!=rng||r.spawnRng!=spawn||r.combatRng!=combat)
+                throw new Exception("Reward vector "+room+" "+string.Join(",",r.offered)+" "+r.lootRng);
+            if(r.offered.Distinct().Count()!=r.offered.Count)throw new Exception("Duplicate reward");
+        }
+        Verify(12345,1,Array.Empty<string>(),false,"stride,core,lens",2254028393u);
+        Verify(12345,6,Array.Empty<string>(),false,"stride,core,damper",741977778u);
+        Verify(12345,12,Array.Empty<string>(),false,"stride,core,inverter",2254028393u);
+        Verify(12345,12,new[]{"hunger"},false,"stride,core,fracture",2254028393u);
+        Verify(12345,14,new[]{"rocket","inverter"},false,"stride,lance,shell",2254028393u);
+        Verify(12345,14,new[]{"rocket","inverter"},true,"stride,lance",2254028393u);
+        Verify(777,5,new[]{"relay"},false,"pulse,spark",1595031385u);
+        Verify(20261201,22,new[]{"lance","outpost","medic"},false,"core,spring,cooler",527900145u);
+        var supply=new Expedition{hull="scout",hp=100,seed=12345,room=3,phase="supply"};
+        CombatRules.Initialize(supply);CombatRules.Grant(supply,"relay");CombatRules.PrepareSupply(supply);
+        if(string.Join(",",supply.supply.Select(a=>a.id))!="stride,core"||supply.lootRng!=741977778u)throw new Exception("Supply does not force synergy");
+        uint before=supply.lootRng;CombatRules.PrepareSupply(supply);
+        if(supply.lootRng!=before)throw new Exception("Supply reroll on reopen");
+        Console.WriteLine("GODOT_REWARD_PARITY_OK eight source golden vectors and supply RNG isolation");
+    }
     static int Main(string[] args){
-        CheckRocket();CheckLance();CheckAuxiliary();CheckDefenseRelay();CheckProcBudget();CheckPilot();CheckEnemyCharge();CheckBasicEnemies();CheckEnergyCells();CheckTacticalEnemies();CheckDeploymentEnemies();CheckBossRoster();CheckEncounters();CheckSpawnStatsAndOrder();CheckCloakEligibility();
+        CheckRocket();CheckLance();CheckAuxiliary();CheckDefenseRelay();CheckProcBudget();CheckPilot();CheckEnemyCharge();CheckBasicEnemies();CheckEnergyCells();CheckTacticalEnemies();CheckDeploymentEnemies();CheckBossRoster();CheckEncounters();CheckSpawnStatsAndOrder();CheckCloakEligibility();CheckRewardParity();
         var attempts=new List<Attempt>();
         foreach(int seed in new[]{12345,20261201,777})
             foreach(string hull in new[]{"scout","tank","striker","vector","frontier"}){
