@@ -713,7 +713,7 @@ namespace Overstack {
                 // Exercise first wave with ordinary simulation and movement, not a clear-state shortcut.
                 dirty=false;BuildPage();
                 await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
-                if(!GodotObject.IsInstanceValid(health)||!GodotObject.IsInstanceValid(buildHud)||health.Size.Y>5.01f||health.GetGlobalRect().End.Y>=buildHud.GetGlobalRect().Position.Y)throw new Exception("HUD meter missing or overlaps build label");
+                if(!GodotObject.IsInstanceValid(health)||!GodotObject.IsInstanceValid(buildHud)||Math.Abs(health.Size.Y-7*BattleUiScale)>.01f||health.GetGlobalRect().End.Y>=buildHud.GetGlobalRect().Position.Y)throw new Exception("HUD meter missing or overlaps build label");
                 VerifyPilotInput();
                 await Capture("arena_original");
                 engineMoving=true;SyncOriginalEngine();
