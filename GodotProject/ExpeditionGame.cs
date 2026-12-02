@@ -829,6 +829,7 @@ namespace Overstack {
                 GD.Print("G1_R_ORIGINAL_COMBAT_OK");
                 VerifyOriginalFX();
                 await Capture("original_combat_fx");
+                await VerifyProjectilePresentation();
                 AdvanceNativeFX(2);
                 if(nativeFX.Count!=0)throw new Exception("Original FX cleanup");
                 await VerifyExpeditionRoute();

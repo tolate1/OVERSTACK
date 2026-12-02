@@ -16,7 +16,9 @@ namespace Overstack {
         }
         readonly List<NativeFX> nativeFX=new();
         readonly Dictionary<int,MeshInstance3D> actorLights=new();
-        MeshInstance3D playerLight;
+        MeshInstance3D playerLight,incomingTrace;
+        readonly Dictionary<ProjectileState,MeshInstance3D> projectileLights=new();
+        const int ProjectileLightCapacity=28;
         const int FXCapacity=100;
         static Vector3 FloorPoint(Vector3 v)=>new(v.X,0,v.Z);
         static Color Fade(Color c,float a)=>new(c.R,c.G,c.B,c.A*Mathf.Clamp(a,0,1));
@@ -44,7 +46,7 @@ namespace Overstack {
                 e.update(p,1-p);
             }
         }
-        void ResetNativeFX(){nativeFX.Clear();actorLights.Clear();playerLight=null;}
+        void ResetNativeFX(){nativeFX.Clear();actorLights.Clear();projectileLights.Clear();playerLight=incomingTrace=null;}
         static void FXVert(SurfaceTool t,Vector3 p,Color c){t.SetColor(c);t.AddVertex(p);}
         static void Strip(SurfaceTool t,Vector3 a,Vector3 b,float width,Color ca,Color cb){
             a=FloorPoint(a);b=FloorPoint(b);
@@ -89,6 +91,51 @@ namespace Overstack {
                 if(!actorLights.TryGetValue(e.id,out var n)){n=FXLight(world,"ActorLight","warm",(e.kind=="boss"?52:19)/ArtPixelsPerUnit,Vector3.Zero);actorLights[e.id]=n;}
                 n.Position=P(e.x,e.z,.005f);n.Visible=active;SetFXAlpha(n,e.wind>0?.58f:.19f);
             }
+            SyncProjectileLights(active);
+            SyncIncomingTrace();
+        }
+        // 019.part artLights: at most 28 projectile floor lights, radius 12px, alpha .46.
+        void SyncProjectileLights(bool active){
+            var list=active?R.projectiles.Take(ProjectileLightCapacity).ToArray():Array.Empty<ProjectileState>();
+            foreach(var p in projectileLights.Keys.Where(p=>!list.Contains(p)).ToArray()){
+                Remove(projectileLights[p]);projectileLights.Remove(p);
+            }
+            foreach(var p in list){
+                if(!projectileLights.TryGetValue(p,out var light)){
+                    light=FXLight(world,"ProjectileLight","warm",12/ArtPixelsPerUnit,Vector3.Zero);
+                    projectileLights[p]=light;SetFXAlpha(light,.46f);
+                }
+                light.Position=P(p.x,p.z,.005f);
+            }
+        }
+        // Reference draw(): first threatening projectile, look ahead .38 seconds,
+        // 14px closest approach; no trace while the player is invulnerable.
+        static bool IncomingSegment(Expedition r,out Vector3 start,out Vector3 end){
+            start=end=Vector3.Zero;
+            if(r.phase!="combat"||r.invulnerability>0)return false;
+            foreach(var p in r.projectiles){
+                if(p.life<=0)continue;
+                float vv=p.vx*p.vx+p.vz*p.vz;
+                float t=Math.Clamp(((r.x-p.x)*p.vx+(r.z-p.z)*p.vz)/Math.Max(1f/(ArtPixelsPerUnit*ArtPixelsPerUnit),vv),0,Math.Min(.38f,p.life));
+                var a=P(p.x,p.z);var b=P(p.x+p.vx*t,p.z+p.vz*t);
+                if(CombatRules.Distance(r.x,r.z,b.X,b.Z)>=14/ArtPixelsPerUnit)continue;
+                if(a.DistanceTo(b)<.001f)return false;
+                start=a;end=b;return true;
+            }
+            return false;
+        }
+        void SyncIncomingTrace(){
+            if(!IncomingSegment(R,out var a,out var b)){
+                if(GodotObject.IsInstanceValid(incomingTrace))incomingTrace.Visible=false;
+                return;
+            }
+            if(!GodotObject.IsInstanceValid(incomingTrace)){
+                incomingTrace=GradientMesh(world,"IncomingProjectileTrace",t=>Strip(t,Vector3.Zero,Vector3.Back,2.4f/ArtPixelsPerUnit,new Color("#ffb18ccc"),new Color("#ff846000")),.29f,3);
+            }
+            var d=b-a;incomingTrace.Visible=true;
+            incomingTrace.Position=a+Vector3.Up*.29f;
+            incomingTrace.Rotation=new Vector3(0,Mathf.Atan2(d.X,d.Z),0);
+            incomingTrace.Scale=new Vector3(1,1,d.Length());
         }
         MeshInstance3D BuildOriginalProjectile(ProjectileState p){
             // Exact source tail times .085/.025s, original 5/2.2px widths,
@@ -214,10 +261,23 @@ namespace Overstack {
                 Billboard=BaseMaterial3D.BillboardModeEnum.Enabled,NoDepthTest=true
             };
             root.AddChild(label);
+            // 019.part: four 3px hit strokes for the first .14 seconds.
+            var rays=new MeshInstance3D[4];
+            for(int i=0;i<4;i++){
+                rays[i]=GradientMesh(root,"HitRay"+i,t=>Strip(t,Vector3.Zero,new Vector3(3/ArtPixelsPerUnit,0,0),1.5f/ArtPixelsPerUnit,new Color("#fff2c5"),new Color("#fff2c5")),.31f,4);
+                rays[i].Rotation=new Vector3(0,-i*Mathf.Pi*.5f,0);
+            }
             AddNativeFX(root,"hit",.36f,critical?4:1,(p,left)=>{
                 label.Position=new Vector3(0,.35f,.30f+.36f*p*27/ArtPixelsPerUnit);
                 label.Modulate=Fade(new Color(critical?"#ffe09c":"#f0efd4"),Math.Min(1,left*.36f*5));
                 label.OutlineModulate=Fade(new Color("#101416"),Math.Min(1,left*.36f*5));
+                float k=Mathf.Clamp((left*.36f-.22f)/.14f,0,1);
+                float radius=(4+(1-k)*7)/ArtPixelsPerUnit;
+                for(int i=0;i<4;i++){
+                    var ray=rays[i];float angle=i*Mathf.Pi*.5f;
+                    ray.Visible=k>0;ray.Position=new Vector3(Mathf.Cos(angle)*radius,.31f,Mathf.Sin(angle)*radius);
+                    SetFXAlpha(ray,k*.8f);
+                }
             });
         }
         void VerifyOriginalFX(){
