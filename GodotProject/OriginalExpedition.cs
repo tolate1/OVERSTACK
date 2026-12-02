@@ -21,19 +21,7 @@ namespace Overstack {
         void StatTile(float x,float y,float width,string value,string label){
             Text(page,value,x,y,width,54,32,Ink);Text(page,label,x,y+54,width,28,13,Muted);
         }
-        void RenderEvacuation(){
-            Fill(page,0,0,480,854,new Color("#111518"));MenuArt(HomeLandscape(),0,0,480,320,true);
-            FrontPanel(16,310,448,528);
-            Text(page,"Маршрут завершён",30,326,310,32,17,Muted);Text(page,"16 / 16",350,326,100,32,17);
-            Text(page,"Путь домой",30,375,420,58,39);
-            Text(page,"Твой корпус выдержал четыре стадии. Можно завершить экспедицию или продолжить с этой сборкой.",30,440,420,84,17,Muted);
-            StatTile(30,542,144,Mathf.CeilToInt(R.hp).ToString(),"HP из "+Mathf.CeilToInt(CombatRules.MaxHp(R)));
-            StatTile(184,542,128,R.kills.ToString(),"Врагов");
-            StatTile(326,542,122,R.artifacts.Sum(a=>a.count).ToString(),"Артефактов");
-            FrontButton("Эвакуироваться  →",30,642,420,58,Evacuate,true);
-            FrontButton("Продолжить забег  ›",30,712,420,52,ContinueCycle);
-            Text(page,"Далее — Криокомплекс. Угроза растёт, сборка сохраняется.",30,777,420,46,14,Muted);
-        }
+        void RenderEvacuation()=>RenderSourceEvacuation();
         void RenderTrial(){
             Header("Испытание","Дополнительный бой",()=>Switch("world"));
             MenuArt(OriginalTexture("actor_ram"),92,130,148,148);

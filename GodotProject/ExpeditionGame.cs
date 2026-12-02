@@ -247,7 +247,7 @@ namespace Overstack {
         }
         void SetCamera(){
             if(cam==null)return;
-            bool hangar=screen=="hangar";view.Visible=screen=="world"||screen=="opening"||screen=="reward"||hangar;
+            bool hangar=screen=="hangar";view.Visible=screen=="world"||screen=="opening"||screen=="reward"||screen=="pause"||hangar;
             battleBackdrop.Visible=!hangar&&view.Visible&&R!=null;
             // Keep the playable viewport at the exact source aspect and
             // render the source terrain beyond it using the backdrop.
@@ -600,17 +600,7 @@ namespace Overstack {
                 case "supply":RenderSupply();break;
                 case "trade":RenderSourceTrade();break;
                 case "receipt":RenderSourceReceipt();break;
-                case "pause":
-                    Header("Пауза","Сектор "+R.room.ToString("00")+" · Корпус "+Mathf.CeilToInt(R.hp)+"/"+CombatRules.MaxHp(R));
-                    Btn(page,"Продолжить  →",20,110,440,58,()=>Switch("world"),true);
-                    if(Pending)Btn(page,tradeAbortConfirm?"Отменить сделку · груз останется":"Отменить передачу",20,180,440,54,Abort);
-                    else Btn(page,"Грузовой отсек",20,180,440,54,()=>{selectedHold=selectedId=null;Switch("cargoOnly");});
-                    Btn(page,profile.sound?"Звук: вкл":"Звук: выкл",20,246,440,48,ToggleOriginalSound);
-                    AudioSettings(314,true);
-                    Btn(page,"Настройки  ›",20,455,440,54,()=>{settingsReturn="pause";Switch("settings");});
-                    Btn(page,"Сохранить и выйти",20,540,440,54,()=>{if(Save())Switch("home");});
-                    Btn(page,"Начать заново  ›",20,606,440,54,()=>{restartReturn="pause";Switch("restart");});
-                    break;
+                case "pause":RenderSourcePause();break;
                 case "hangar":
                     Fill(page,0,0,480,78,PanelColor);Btn(page,"‹",16,12,54,54,()=>Switch("home"));Text(page,"АНГАР · "+profile.credits+" кр.",84,12,380,54,25);
                     Fill(page,0,488,480,366,PanelColor);var h=Rules.Hulls[viewHull];var weapon=Rules.Weapons[viewGun];int price=Rules.Prices[viewGun];bool owned=profile.owned.Contains(weapon);
@@ -827,6 +817,7 @@ namespace Overstack {
                 await VerifySourceArenaProjection();
                 await VerifySourceFeed();
                 await VerifySourceRewardSheet();
+                await VerifySourceRunMenus();
                 await VerifyFeelCombatFX();
                 await VerifyFeelMovementAndParticles();
                 await VerifyFeelProcAndCascade();

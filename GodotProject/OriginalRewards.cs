@@ -71,29 +71,7 @@ namespace Overstack {
             if(Commit(()=>ok=CombatRules.TakeReward(R,rewardChoice))&&ok){Cue("loot-reveal");Switch("world");if(advance)Next();}
         }
         void RenderReward()=>RenderSourceRewardSheet();
-        void RenderSupply(){
-            Header("Снабжение","Сектор "+R.room+" · Осколки "+R.shards,R.phase=="supply"?null:()=>Switch("world"));
-            float y=104;
-            foreach(var offer in R.supply){
-                var a=CombatRules.Artifact(offer.id);
-                bool enabled=!offer.bought&&R.shards>=offer.price;
-                Btn(page,"",16,y,448,130,()=>{if(Commit(()=>CombatRules.BuySupply(R,offer.id)))Cue("loot-reveal");},false,enabled);
-                MenuArt(ArtifactImage(offer.id),24,y+12,100,106);
-                Text(page,a.name,136,y+10,310,32,21);
-                Text(page,a.description,136,y+43,310,44,15,Muted);
-                Text(page,offer.bought?"Куплено":enabled?"Купить "+offer.price+" ◇ · останется "+(R.shards-offer.price):offer.price+" ◇ · не хватает "+(offer.price-R.shards),136,y+91,310,28,15,enabled?Gold:Muted);
-                y+=138;
-            }
-            int cost=CombatRules.Price(R,8);
-            float max=CombatRules.MaxHp(R),target=Math.Min(max,R.hp+max*.25f);
-            Text(page,"Корпус",20,426,205,32,17);Text(page,Mathf.CeilToInt(R.hp)+" / "+Mathf.CeilToInt(max)+" HP",245,426,215,32,17);
-            Fill(page,20,465,440,8,new Color("#2d3735"));Fill(page,20,465,440*target/max,8,new Color("#50695a"));Fill(page,20,465,440*R.hp/max,8,new Color("#b5d8c1"));
-            bool repair=!R.repaired&&R.hp<max&&R.shards>=cost;
-            Btn(page,"",16,490,448,108,()=>{if(Commit(()=>CombatRules.Repair(R)))Cue("ui-confirm");},false,repair);
-            MenuArt(ArtifactImage("patch"),26,500,83,85);Text(page,"Ремонт корпуса",120,502,330,32,21);
-            Text(page,R.repaired?"Уже выполнен":R.hp>=max?"Корпус цел":Mathf.CeilToInt(R.hp)+" → "+Mathf.CeilToInt(target)+" HP · "+cost+" ◇",120,540,330,38,16,Muted);
-            Btn(page,"Продолжить экспедицию  →",16,774,448,60,()=>{Next();},true);
-        }
+        void RenderSupply()=>RenderSourceSupply();
         void VerifyRewardAssets(){
             foreach(var a in CombatRules.Catalog)ArtifactImage(a.id);
             var sample=new Expedition{hull="scout",hp=100};
