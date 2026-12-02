@@ -71,7 +71,7 @@ namespace Overstack {
             int id=Math.Max(0,Math.Min(11,e.bossIndex));bool mini=id>=10,classic=id<4;
             e.attack-=dt;e.slow=Math.Max(0,e.slow-dt);if(mini&&r.roomTime<.85f)return;
             if(!e.phase2&&e.hp<e.maxHp*.5f){
-                e.phase2=true;fx?.Invoke(e.x,e.z,e.x,e.z,"phase");
+                e.phase2=true;fx?.Invoke(e.x,e.z,CombatRules.EnemyRadius(e),0,"feel-phase-shift");fx?.Invoke(e.x,e.z,e.x,e.z,"phase");
                 if(!mini)for(int side=-1;side<=1;side+=2){
                     var unit=CombatRules.Spawn(r,id==4||id==8?"dart":"mite",Clamp(e.x+side*(classic?1.2f:1.28f),-3.2f,3.2f),Clamp(e.z+(classic?.8f:.84f),-4.8f,4.8f));
                     if(id>=8)unit.attack=1.6f;
@@ -84,6 +84,7 @@ namespace Overstack {
                 float angle=(float)Math.Atan2(e.aimZ-e.z,e.aimX-e.x);
                 int stage=(r.room-1)/4+1;
                 if(e.attackPattern=="volley"){
+                    fx?.Invoke(e.x,e.z,CombatRules.EnemyRadius(e),angle,"feel-enemy-fire");
                     var offsets=stage%4==2?new[]{-.42f,-.21f,0,.21f,.42f}:stage%4==0?new[]{-.6f,-.3f,0,.3f,.6f}:new[]{-.23f,0,.23f};
                     foreach(float o in offsets)Fire(r,e,angle+o,4.2f,damage*.72f);e.attack=2.3f;
                 }else{

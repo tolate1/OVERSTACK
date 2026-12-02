@@ -162,6 +162,9 @@ namespace Overstack {
             }
             if(kind=="feel-blast-wave"){OriginalFeelWave(a,tx,true,tz);return;}
             if(kind=="feel-repair"){OriginalFeelRepair(a);return;}
+            if(kind=="feel-enemy-fire"){OriginalFeelEnemyFire(a,tx,tz);return;}
+            if(kind=="feel-ram-fire"){OriginalFeelRamFire(a,tx,tz);return;}
+            if(kind=="feel-phase-shift"){OriginalFeelPhaseShift(a,tx);return;}
             if(kind=="feel-dash-ready"){OriginalFeelDashReady(a);return;}
             if(kind=="feel-counter-impact"){OriginalFeelImpact(a,P(R.x,R.z),true);return;}
             if(kind.StartsWith("feel-proc-",StringComparison.Ordinal)){OriginalFeelProc(a,tx,kind.Substring(10),P(R.x,R.z));return;}
@@ -899,6 +902,7 @@ namespace Overstack {
                 await VerifyFeelCombatFX();
                 await VerifyFeelMovementAndParticles();
                 await VerifyFeelProcAndCascade();
+                await VerifyFeelEnemyEvents();
                 await VerifyBasicEnemyBehavior();
                 await VerifyEnergyCells();
                 await VerifyTacticalEnemies();

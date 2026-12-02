@@ -152,6 +152,7 @@ namespace Overstack {
                     float den=len>.000001f?len:1f;
                     e.chargeVX=dx/den*RamSpeed;e.chargeVZ=dz/den*RamSpeed;
                     e.chargeTime=RamCharge;e.chargeHit=false;
+                    fx?.Invoke(e.x,e.z,CombatRules.EnemyRadius(e),(float)Math.Atan2(dz,dx),"feel-ram-fire");
                     fx?.Invoke(e.x,e.z,e.x+e.chargeVX*RamCharge,e.z+e.chargeVZ*RamCharge,"ram-launch");
                 }
                 return;
@@ -180,6 +181,7 @@ namespace Overstack {
                     float dx=e.aimX-e.x,dz=e.aimZ-e.z,len=CombatRules.Distance(e.x,e.z,e.aimX,e.aimZ);
                     float den=len>.000001f?len:1f;
                     if(r.projectiles.Count<100)r.projectiles.Add(new ProjectileState{x=e.x,z=e.z,vx=dx/den*4.6f,vz=dz/den*4.6f,life=3,damage=EnemyDamage(r,e),source="dart"});
+                    fx?.Invoke(e.x,e.z,CombatRules.EnemyRadius(e),(float)Math.Atan2(dz,dx),"feel-enemy-fire");
                     fx?.Invoke(e.x,e.z,e.aimX,e.aimZ,"dart-launch");
                     e.attack=e.role=="strafe"?1.35f:1.65f;
                 }
@@ -215,6 +217,7 @@ namespace Overstack {
             if(e.wind>0){
                 e.wind=Math.Max(0,e.wind-dt);
                 if(e.wind<=0){
+                    fx?.Invoke(e.aimX,e.aimZ,20,0,"feel-ram-fire");
                     fx?.Invoke(e.aimX,e.aimZ,MortarRadius,0,"mortar-impact");
                     if(CombatRules.Distance(r.x,r.z,e.aimX,e.aimZ)<MortarRadius+.16f)CombatRules.Hurt(r,EnemyDamage(r,e),fx);
                     e.attack=2.65f;
