@@ -100,7 +100,11 @@ namespace Overstack {
             if(N(r,"pulse")>0)foreach(var e in CombatRules.Targets(r,r.x,r.z,boosted?2.3f:1.7f,30)){Beam(fx,r.x,r.z,e,"pulse");CombatRules.Hit(r,e,.8f*CombatRules.Damage(r)*N(r,"pulse")*(boosted?1.5f:1),"pulse",fx,1);}
         }
         public static (float x,float z) EscortPosition(Expedition r){
-            double angle=r.elapsed*1.65+Math.PI;return (Clamp(r.x+(float)Math.Cos(angle)*.86f,-3.35f,3.35f),Clamp(r.z-(float)Math.Sin(angle)*.86f,-4.85f,4.85f));
+            double angle=r.activeTime*1.65+Math.PI;return (Clamp(r.x-(float)Math.Cos(angle)*.86f,-3.36f,3.36f),Clamp(r.z-(float)Math.Sin(angle)*.86f,-4.96f,4.96f));
+        }
+        public static (float x,float z) MedicPosition(Expedition r){
+            double angle=-r.activeTime*1.1+.65;
+            return (Clamp(r.x-(float)Math.Cos(angle)*1.06f,-3.32f,3.32f),Clamp(r.z-(float)Math.Sin(angle)*1.06f,-4.92f,4.92f));
         }
         // Original 4.50/4.51/4.52: single persistent missile; fixed target,
         // impact after .65 active seconds. No combat RNG at launch.
@@ -184,7 +188,7 @@ namespace Overstack {
                 r.weaponClock=r.weapon=="tesla"?6:5;
             }
             var orb=Target(r,2);if(N(r,"orbit")>0&&orb!=null&&r.orbitClock<=0){Beam(fx,r.x,r.z,orb,"orbit");CombatRules.Hit(r,orb,.55f*damage*N(r,"orbit"),"orbit",fx,1);r.orbitClock=1.5f;}
-            if(N(r,"medic")>0&&r.medicClock<=0&&r.hp<CombatRules.MaxHp(r)){r.hp=Math.Min(CombatRules.MaxHp(r),r.hp+CombatRules.MaxHp(r)*.03f*N(r,"medic"));r.medicClock=8;fx?.Invoke(r.x,r.z,r.x,r.z,"heal");}
+            if(N(r,"medic")>0&&r.medicClock<=0&&r.hp<CombatRules.MaxHp(r)){r.hp=Math.Min(CombatRules.MaxHp(r),r.hp+CombatRules.MaxHp(r)*.03f*N(r,"medic"));r.medicClock=8;r.medicLast=r.activeTime;var p=MedicPosition(r);fx?.Invoke(p.x,p.z,r.x,r.z,"medic-pulse");}
             TickLance(r,fx);
             TickRocket(r,dt,fx);
             foreach(var m in r.mines.ToArray()){
@@ -196,11 +200,13 @@ namespace Overstack {
             if(r.outpost!=null){
                 var u=r.outpost;u.life-=dt;u.shot-=dt;
                 if(u.life<=0)r.outpost=null;
-                else if(u.shot<=0){var e=CombatRules.Targets(r,u.x,u.z,2.8f,1).FirstOrDefault();if(e!=null){Beam(fx,u.x,u.z,e,"outpost");CombatRules.Hit(r,e,.6f*damage*N(r,"outpost"),"outpost",fx,1);u.shot=CombatRules.Pair(r,"outpost","spring")?.8f:1.1f;}}
+                else if(u.shot<=0){var e=CombatRules.Targets(r,u.x,u.z,2.8f,1).FirstOrDefault();if(e!=null){u.angle=(float)Math.Atan2(e.z-u.z,e.x-u.x);u.last=r.activeTime;
+                    Beam(fx,u.x+(float)Math.Cos(u.angle)*.26f,u.z+(float)Math.Sin(u.angle)*.26f,e,"outpost");CombatRules.Hit(r,e,.6f*damage*N(r,"outpost"),"outpost",fx,1);u.shot=CombatRules.Pair(r,"outpost","spring")?.8f:1.1f;}}
             }
             if(N(r,"escort")>0&&r.escortClock<=0){
                 var p=EscortPosition(r);var e=CombatRules.Targets(r,p.x,p.z,2.4f,1).FirstOrDefault();
-                if(e!=null){Beam(fx,p.x,p.z,e,"escort");CombatRules.Hit(r,e,.75f*damage*N(r,"escort"),"escort",fx,1);r.escortClock=CombatRules.Pair(r,"escort","orbit")?1.2f:1.8f;}
+                if(e!=null){r.escortAngle=(float)Math.Atan2(e.z-p.z,e.x-p.x);r.escortLast=r.activeTime;
+                    Beam(fx,p.x+(float)Math.Cos(r.escortAngle)*.24f,p.z+(float)Math.Sin(r.escortAngle)*.24f,e,"escort");CombatRules.Hit(r,e,.75f*damage*N(r,"escort"),"escort",fx,1);r.escortClock=CombatRules.Pair(r,"escort","orbit")?1.2f:1.8f;}
             }
             foreach(var e in r.enemies.ToArray())EnemyTick(r,e,dt,fx);
             // Separate actors without frame-dependent overlap or clipping.

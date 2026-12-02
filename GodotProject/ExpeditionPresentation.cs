@@ -8,9 +8,7 @@ namespace Overstack {
         // Presentation nodes have no authority over damage, item ownership or payouts.
         readonly Dictionary<int,MeshInstance3D> warnings=new();
         readonly Dictionary<int,string> warningKeys=new();
-        readonly Dictionary<MineState,Node3D> mineArt=new();
         readonly Dictionary<string,string> itemLayout=new();
-        Node3D outpostArt,escortArt,orbitArt;
          readonly List<AudioStreamPlayer> voices=new();
         int voiceCursor;
         Button crateAction,traderAction,dashAction;
@@ -20,8 +18,8 @@ namespace Overstack {
         float lastHp=-1;
         static readonly Color Threat=new("#f2a05d");
         void ResetPresentation(){
-            warnings.Clear();warningKeys.Clear();mineArt.Clear();itemLayout.Clear();
-            outpostArt=escortArt=orbitArt=null;lastHp=-1;
+            warnings.Clear();warningKeys.Clear();itemLayout.Clear();
+            ResetAuxiliaryArt();lastHp=-1;
         }
         // Build a single immediate mesh for each warning, rather than one node per segment.
         MeshInstance3D Overlay(Node3D parent,Color color){
@@ -134,31 +132,6 @@ namespace Overstack {
             Cue(weapon=="tesla"?"tesla-arc":weapon=="rail"?"rail-shot":"pulse-shot");return points.Length;
         }
         void PreviewFire(string weapon)=>BeginHangarDemo(weapon);
-        Node3D Gadget(string name,Vector3 pos,bool drone=false){
-            var n=new Node3D{Name=name,Position=pos};world.AddChild(n);
-            string key=name=="Mine"?"gadget_mine":name=="Outpost"?"gadget_outpost":name=="Escort"?"gadget_escort":"gadget_satellite";
-            Model(key,n,Vector3.Zero,.25f);return n;
-        }
-        void SyncGadgets(){
-            foreach(var m in mineArt.Keys.Where(m=>!R.mines.Contains(m)).ToArray()){Remove(mineArt[m]);mineArt.Remove(m);}
-            foreach(var m in R.mines){
-                if(!mineArt.TryGetValue(m,out var n)){n=Gadget("Mine",P(m.x,m.z));mineArt[m]=n;}
-                n.Scale=Vector3.One*(m.arm>0?.65f:.82f);
-            }
-            if(R.outpost!=null){
-                if(!GodotObject.IsInstanceValid(outpostArt))outpostArt=Gadget("Outpost",P(R.outpost.x,R.outpost.z));
-                var target=CombatRules.Targets(R,R.outpost.x,R.outpost.z,2.8f,1).FirstOrDefault();
-                if(target!=null)outpostArt.Rotation=new Vector3(0,Mathf.Atan2(target.x-R.outpost.x,target.z-R.outpost.z),0);
-            }else{Remove(outpostArt);outpostArt=null;}
-            if(R.Stacks("escort")>0){
-                if(!GodotObject.IsInstanceValid(escortArt))escortArt=Gadget("Escort",Vector3.Zero,true);
-                var p=CombatSimulation.EscortPosition(R);escortArt.Position=P(p.x,p.z,.32f);escortArt.Scale=Vector3.One*.72f;
-            }else{Remove(escortArt);escortArt=null;}
-            if(R.Stacks("orbit")>0){
-                if(!GodotObject.IsInstanceValid(orbitArt))orbitArt=Gadget("Satellite",Vector3.Zero,true);
-                orbitArt.Position=P(R.x+Mathf.Cos(R.elapsed*2)*.73f,R.z+Mathf.Sin(R.elapsed*2)*.73f,.22f);orbitArt.Scale=Vector3.One*.48f;
-            }else{Remove(orbitArt);orbitArt=null;}
-        }
         static Aabb BoundsOf(Node3D root){
             var first=true;Aabb box=default;
             void Visit(Node n){

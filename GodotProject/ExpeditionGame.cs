@@ -170,6 +170,7 @@ namespace Overstack {
             if(kind=="rocket-launch"){Cue("rail-shot");return;}
             if(kind=="rocket-impact"){OriginalRocketImpact(a,tx,tz);Cue("enemy-break");return;}
             if(kind=="thermal-impact"){OriginalThermalImpact(a);return;}
+            if(kind=="medic-pulse"){OriginalMedicPulse(a,b);return;}
             if(kind=="lance"){OriginalLance(a,b);Cue("rail-shot");return;}
             if(kind=="lance-impact"){OriginalLanceImpact(a);return;}
             if(kind=="escort"||kind=="outpost"){OriginalAuxiliaryShot(a,b,kind=="escort");return;}
@@ -840,6 +841,7 @@ namespace Overstack {
                 await VerifyRocketFlight();
                 await VerifyLanceMount();
                 await VerifyHullEvolution();
+                await VerifyAuxiliaryArt();
                 AdvanceNativeFX(2);
                 if(nativeFX.Count!=0)throw new Exception("Original FX cleanup");
                 await VerifyExpeditionRoute();

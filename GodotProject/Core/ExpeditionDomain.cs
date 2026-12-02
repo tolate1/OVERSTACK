@@ -67,7 +67,7 @@ namespace Overstack {
     [Serializable] public sealed class ProjectileState { public float x,z,vx,vz,damage,life,radius=.13f; }
     [Serializable] public sealed class ArtifactStack { public string id; public int count; }
     [Serializable] public sealed class MineState { public float x,z,arm=.45f,life=6; }
-    [Serializable] public sealed class OutpostState { public float x,z,life=5,shot=.55f; }
+    [Serializable] public sealed class OutpostState { public float x,z,life=5,shot=.55f,last=-100,angle; }
     [Serializable] public sealed class SupplyOffer { public string id; public int price; public bool bought; }
     [Serializable] public sealed class Expedition {
         public string id,hull="scout",weapon="pulse",contract="free",phase="combat";
@@ -80,7 +80,7 @@ namespace Overstack {
         public List<MineState> mines=new List<MineState>();
         public OutpostState outpost;
         public RocketState rocket;
-        public float lanceLast=-100,lanceAngle;
+        public float lanceLast=-100,lanceAngle,escortLast=-100,escortAngle,medicLast=-100;
         public uint combatRng,lootRng,spawnRng; public bool combatInitialized,bonusActive,bonusUsed,supplyVisited,repaired;
         public int nextEnemyId=1,focusId,focusHits,kills;
         public string encounter;
