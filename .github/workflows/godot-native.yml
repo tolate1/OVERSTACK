@@ -75,6 +75,8 @@ jobs:
           grep -q G1_R_ORIGINAL_COMBAT_OK godot-render.log
           grep -q 'G1_R_BOSS_HARDWARE_OK.*idempotent=true' godot-render.log
           grep -q 'G1_R_BOSS_ATMOSPHERE_OK.*floor_emitters=7' godot-render.log
+          grep -q 'G1_R_BOSS_ARMOR_ARRIVAL_OK.*parts=468' godot-render.log
+          for image in boss_arrival_source boss_detached_armor_source; do test -s "captures/$image.png"; done
           for image in boss_prism_floor boss_damage_smoke_sparks boss_coil_floor; do test -s "captures/$image.png"; done
           for image in boss_reactor_4_charging boss_reactor_4_recoil boss_reactor_5_charging boss_reactor_5_recoil boss_rotor_7_charging boss_rotor_11_charging; do test -s "captures/$image.png"; done
           grep -q 'G1_R_ENEMY_MOTION_ART_OK.*exhaust_frames=299' godot-render.log

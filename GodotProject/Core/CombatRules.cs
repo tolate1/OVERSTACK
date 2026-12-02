@@ -291,8 +291,9 @@ namespace Overstack {
                 float ratio=Math.Min(.20f,.08f+.04f*(N(r,"fracture")-1))+(Pair(r,"fracture","frost")&&e.slow>0?.05f:0);
                 if(e.hp-amount<=e.maxHp*ratio+.000001f){amount=e.hp;fx?.Invoke(e.x,e.z,EnemyRadius(e)/50,0,"fracture");}
             }
-            float dealt=Math.Min(e.hp,amount);
+            float oldHp=e.hp,dealt=Math.Min(e.hp,amount);
             e.hp-=amount;
+            if(e.kind=="boss"&&e.hp>0)fx?.Invoke(e.x,e.z,e.id,oldHp,"boss-armor-hit");
             bool visualCritical=source=="shot"&&amount>baseDamage*1.5f;
             fx?.Invoke(e.x,e.z,dealt,0,visualCritical?"critical-number":"hit-number");
             // Presentation only; identify the surviving unit, not a nearby target.

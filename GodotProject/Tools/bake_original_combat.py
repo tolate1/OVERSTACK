@@ -169,8 +169,26 @@ with sync_playwright() as pw:
         (out/(name+'.png')).write_bytes(data)
         report['reactors'][name]={'sha256':hashlib.sha256(data).hexdigest(),'tile':192,'pitch':194,
             'columns':13,'charge_samples':13,'phase_samples':12,'recoil_samples':6,'frames':162}
+    report['armor_parts']={}
     for index in range(12):
         for stage in range(4):bake(f'boss_{index}_armor_{stage}','boss',index,stage)
+        # Exact source part-only renders, not clipped approximations.
+        encoded=page.evaluate("""index=>{
+          const atlas=document.createElement('canvas');atlas.width=2522;atlas.height=582;
+          const g=atlas.getContext('2d');
+          for(let part=0;part<3;part++)for(let pose=-6;pose<=6;pose++){
+            const c=bossDesign427(index,pose,0,part),d=c.getContext('2d').getImageData(0,0,192,192).data;
+            let count=0;for(let i=3;i<d.length;i+=4)if(d[i]>8)count++;
+            if(count<50)throw Error('Missing source armor part '+index+'/'+part+'/'+pose);
+            g.drawImage(c,(pose+6)*194+1,part*194+1);
+          }
+          return atlas.toDataURL('image/png').split(',')[1];
+        }""",index)
+        data=base64.b64decode(encoded,validate=True)
+        assert data.startswith(b'\x89PNG\r\n\x1a\n') and struct.unpack('>II',data[16:24])==(2522,582)
+        name='boss_'+str(index)+'_parts'
+        (out/(name+'.png')).write_bytes(data)
+        report['armor_parts'][name]={'sha256':hashlib.sha256(data).hexdigest(),'tile':192,'pitch':194,'columns':13,'parts':3,'frames':39}
     # The original smokeArt454() is isolated from source, not re-painted.
     smoke_js=section('function smokeArt454()','function paintSmoke454(')
     page.add_script_tag(content='let smoke454=null;'+smoke_js)
@@ -196,6 +214,23 @@ with sync_playwright() as pw:
       return c.toDataURL('image/png').split(',')[1];
     }""")
     save_fx('fx_enemy_contact_shadow',contact)
+    for name in ('armor_shadow','armor_spark','boss_arrival'):
+        encoded=page.evaluate("""name=>{
+          const c=document.createElement('canvas');c.width=c.height=128;
+          const g=c.getContext('2d');
+          if(name==='armor_shadow'){
+            g.fillStyle='#071014';g.beginPath();g.ellipse(64,64,62,62,0,0,Math.PI*2);g.fill();
+          }else if(name==='armor_spark'){
+            c.width=36;c.height=16;g.scale(4,4);g.strokeStyle='#ffd6a1';g.lineWidth=1.4;
+            g.beginPath();g.moveTo(2,2);g.lineTo(7,2);g.stroke();
+          }else{
+            const v=g.createRadialGradient(64,64,0,64,64,64);
+            v.addColorStop(0,'rgba(198,180,145,1)');v.addColorStop(1,'rgba(198,180,145,0)');
+            g.fillStyle=v;g.fillRect(0,0,128,128);
+          }
+          return c.toDataURL('image/png').split(',')[1];
+        }""",name)
+        save_fx('fx_'+name,encoded)
     # Original bossDamage423 and reactor430Floor use these exact radial
     # colors, with per-instance radius and alpha evaluated in native code.
     for name,rgb in [('boss_smoke','35,32,29'),('reactor_prism','103,212,191'),('reactor_coil','157,137,231')]:
@@ -319,6 +354,6 @@ with sync_playwright() as pw:
             'tile':272,'pitch':274,'columns':7,'layers':26,'golden_tile':27,
             'comparison_cases':result['cases'],'max_premultiplied_error':result['peak'],'mean_error':result['mean']}
     browser.close()
-assert len(report['atlases'])==60 and len(report['fx'])==10 and len(report['hull_evolution'])==5
+assert len(report['atlases'])==60 and len(report['fx'])==13 and len(report['armor_parts'])==12 and len(report['hull_evolution'])==5
 (out/'provenance.json').write_text(json.dumps(report,indent=2)+'\n',encoding='utf-8')
-print('G1_R_ORIGINAL_COMBAT_BAKE_OK: 60 atlases, 780 source pose frames; 5 evolution atlases, 30 source comparisons; 121 lance poses; 299 interceptor exhaust frames; 8 rotor tiles; 324 reactor frames')
+print('G1_R_ORIGINAL_COMBAT_BAKE_OK: 60 atlases, 780 source pose frames; 5 evolution atlases, 30 source comparisons; 121 lance poses; 299 interceptor exhaust frames; 8 rotor tiles; 324 reactor frames; 468 source armor parts')

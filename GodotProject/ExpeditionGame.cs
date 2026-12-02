@@ -127,7 +127,7 @@ namespace Overstack {
         }
         void Rebuild(){
             foreach(var n in world.GetChildren())Remove(n);
-            ResetPresentation();ResetArrivalArt();ResetCellArt();ResetOriginalRocket();ResetLanceMount();ResetHullEvolution();ResetNativeFX();ResetTradePresentation();ResetCryoAtmosphere();enemies.Clear();originalEnemyVisuals.Clear();bullets.Clear();crateItems.Clear();merchant=null;currentDeck="";
+            ResetPresentation();ResetArrivalArt();ResetCellArt();ResetOriginalRocket();ResetLanceMount();ResetHullEvolution();ResetNativeFX();ResetBossArmor();ResetTradePresentation();ResetCryoAtmosphere();enemies.Clear();originalEnemyVisuals.Clear();bullets.Clear();crateItems.Clear();merchant=null;currentDeck="";
             if(GodotObject.IsInstanceValid(showroom))showroom.Visible=false;
             if(R==null)return;
             world.Visible=true;currentDeck=Biomes[Rules.Biome(R.room)];
@@ -152,6 +152,7 @@ namespace Overstack {
         }
         void FX(float x,float z,float tx,float tz,string kind){
             var a=P(x,z);var b=P(tx,tz);
+            if(kind=="boss-armor-hit"){RegisterBossArmorHit((int)tx,tz);return;}
             if(kind=="enemy-body-impact"){RegisterEnemyImpact((int)tx,x,z,tz>0);return;}
             if(kind=="player-hit"){Cue("player-hit");return;}
             if(kind=="hit-number"||kind=="critical-number"){OriginalHitNumber(a,tx,kind=="critical-number");return;}
@@ -209,7 +210,7 @@ namespace Overstack {
             }
             foreach(var p in bullets.Keys.Where(p=>!R.projectiles.Contains(p)).ToArray()){Remove(bullets[p]);bullets.Remove(p);}
             foreach(var p in R.projectiles){if(!bullets.TryGetValue(p,out var n)){n=BuildOriginalProjectile(p);bullets[p]=n;}n.Position=P(p.x,p.z,.28f);n.Rotation=new Vector3(0,Mathf.Atan2(p.vx,p.vz),0);}
-            SyncWarnings();SyncArrivalArt();SyncDeployArt();SyncGadgets();SyncCellArt();SyncActorLights();SyncOriginalRocket();SyncLanceMount();
+            SyncBossArmor();SyncWarnings();SyncArrivalArt();SyncDeployArt();SyncGadgets();SyncCellArt();SyncActorLights();SyncOriginalRocket();SyncLanceMount();
             // The same physical crate exists from sector entry, including during combat.
             crateBody.Visible=lid.Visible=R.phase=="combat"||R.phase=="reward"||R.phase=="exit";
             lidPose=R.crate.opened?(screen=="opening"?OriginalLidPose(opening):1f):0f;
@@ -500,7 +501,7 @@ namespace Overstack {
         }
         void Dash(){if(screen=="world"&&(R.phase=="combat"||Pending))CombatSimulation.Dash(R,FX);}
         public override void _Process(double delta){
-            if(screen=="world"||screen=="reward")AdvanceNativeFX(Math.Min((float)delta,.1f));
+            if(screen=="world"||screen=="reward"){AdvanceNativeFX(Math.Min((float)delta,.1f));if(R!=null)SyncBossArmor();}
             if(screen=="opening"&&!captureOpeningPose){opening+=(float)delta;if(!openingHinge&&opening>=CrateLatch){openingHinge=true;CargoCue("hinge486");}SyncArt((float)delta);if(opening>=CrateWorkspace)FinishCrateOpening();}
             if(screen=="cargo"&&!CargoTouchActive&&!GetViewport().GuiIsDragging()&&!smoke){revealClock-=(float)delta;if(revealClock<=0)Reveal(false);SyncArt((float)delta);}
             if(screen=="hangar"&&GodotObject.IsInstanceValid(preview))AdvanceHangar((float)delta);
@@ -873,6 +874,7 @@ namespace Overstack {
                 await VerifyEnemyMotionArt();
                 await VerifyBossHardware();
                 await VerifyBossAtmosphere();
+                await VerifyBossArmorAndArrival();
                 await VerifyBasicEnemyBehavior();
                 await VerifyEnergyCells();
                 await VerifyTacticalEnemies();
