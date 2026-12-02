@@ -1,0 +1,3 @@
+# R9.49 — matched sealed browser visual fixtures
+
+Adds separate reference workflow job checking out the exact sealed original 5.08 commit and an independently versioned harness. Fixed seed 12345, real non-debug scout entry, exact source coordinates, original full feed preview, two viewport sizes, source SHA and state/RNG metadata. A controlled clearance is not a natural combat win. No change to sealed browser code, no automatic visual acceptance, no weakening of existing QA. Existing native R9.48 run passed; R9.48a screenshot correction testing concurrently. The new reference harness is a candidate until its own CI proves the source fixture and captures.
