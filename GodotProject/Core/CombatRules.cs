@@ -293,7 +293,10 @@ namespace Overstack {
             }
             float dealt=Math.Min(e.hp,amount);
             e.hp-=amount;
-            fx?.Invoke(e.x,e.z,dealt,0,source=="shot"&&amount>baseDamage*1.5f?"critical-number":"hit-number");
+            bool visualCritical=source=="shot"&&amount>baseDamage*1.5f;
+            fx?.Invoke(e.x,e.z,dealt,0,visualCritical?"critical-number":"hit-number");
+            // Presentation only; identify the surviving unit, not a nearby target.
+            if(source=="shot"&&e.hp>0)fx?.Invoke(e.x,e.z,e.id,visualCritical?1:0,"enemy-body-impact");
             if(e.hp<=0){
                 r.kills++;r.surge=3;DropCell(r,e);var d=Enemies[e.kind];
                 float factor=e.bossIndex>=10?.72f:r.encounter=="swarm"&&e.kind=="mite"?.65f:e.role=="elite"?1.5f:1;

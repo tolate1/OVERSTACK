@@ -10,7 +10,11 @@ namespace Overstack {
             public Node3D pivot,shadowPivot;
             public Node3D heatMarks;
             public MeshInstance3D designation;
-            public MeshInstance3D body,shadowA,shadowB;
+            public MeshInstance3D body,shadowA,shadowB,exhaust;
+            public int exhaustFrame=-1;
+            public double impactAt=-100;
+            public float impactLife=.19f;
+            public Vector2 impactDirection;
             public int pose=99,armor=-1;
             public float lastHp,lastWind,fireAt=-100,hitAt=-100;
         }
@@ -61,6 +65,10 @@ namespace Overstack {
             v.pivot=new Node3D{Name="ChassisPivot"};n.AddChild(v.pivot);
             string key=EnemyAtlas(e,ArmorStage(e.hp,e.maxHp));
             v.body=OriginalPlane(v.pivot,"Chassis",key,size,size,new Vector2(.5f,.5f),.23f,0);
+            if(e.kind=="interceptor"){
+                v.exhaust=OriginalPlane(v.pivot,"OriginalInterceptorExhaust","combat_atlas/interceptor_exhaust",size,size,new Vector2(.5f,.25f),.22f,-1);
+                v.exhaust.Visible=false;
+            }
             if(boss){
                 v.shadowPivot=new Node3D{Name="ShadowPivot",Position=ArtOffset(4,5,.008f)};n.AddChild(v.shadowPivot);
                 v.shadowA=OriginalPlane(v.shadowPivot,"OuterShadow",key,size*1.06f,size*1.06f,new Vector2(.5f,.5f),0,-5);
@@ -100,6 +108,8 @@ namespace Overstack {
             float brightness=time-v.hitAt<.12f?1.7f:1;
             if(brightness>1)alpha=1;
             ((StandardMaterial3D)v.body.MaterialOverride).AlbedoColor=new Color(brightness,brightness,brightness,alpha);
+            SyncEnemyImpact(e,v,Time.GetTicksMsec()/1000.0);
+            SyncInterceptorExhaust(e,v,pose,brightness>1);
             SyncHeatMarks(e,n,v);
             SyncDesignation(e,n,v);
         }

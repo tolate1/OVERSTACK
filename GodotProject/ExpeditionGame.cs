@@ -152,6 +152,7 @@ namespace Overstack {
         }
         void FX(float x,float z,float tx,float tz,string kind){
             var a=P(x,z);var b=P(tx,tz);
+            if(kind=="enemy-body-impact"){RegisterEnemyImpact((int)tx,x,z,tz>0);return;}
             if(kind=="player-hit"){Cue("player-hit");return;}
             if(kind=="hit-number"||kind=="critical-number"){OriginalHitNumber(a,tx,kind=="critical-number");return;}
             if(kind=="kill"){
@@ -869,6 +870,7 @@ namespace Overstack {
                 await VerifyFractureFX();
                 await VerifyPilotEffects();
                 await VerifyEnemyCharge();
+                await VerifyEnemyMotionArt();
                 await VerifyBasicEnemyBehavior();
                 await VerifyEnergyCells();
                 await VerifyTacticalEnemies();

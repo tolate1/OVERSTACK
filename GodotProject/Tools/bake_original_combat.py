@@ -83,6 +83,35 @@ with sync_playwright() as pw:
     assert data.startswith(b'\x89PNG\r\n\x1a\n') and struct.unpack('>II',data[16:24])==(1358,388)
     (out/'enemy_cryo.png').write_bytes(data)
     report['atlases']['enemy_cryo']=hashlib.sha256(data).hexdigest()
+    # The source exhaust routine renders directly into the actor context.
+    # Isolate it with synthetic render-only wind/recoil state and preserve
+    # every original path, gradient, and hinge transform.
+    page.add_script_tag(content="const feelExhaustState={};let S={phase:'active',activeTime:1};const recoil420=new WeakMap();"+section('function interceptorExhaust438(','function artifactModule441('))
+    exhaust=page.evaluate("""()=>{
+      const atlas=document.createElement('canvas');atlas.width=1666;atlas.height=1764;
+      const g=atlas.getContext('2d');
+      for(let pose=-6;pose<=6;pose++)for(let len=5;len<=27;len++){
+        const c=document.createElement('canvas');c.width=c.height=96;
+        ctx=c.getContext('2d');ctx.translate(48,24);
+        const p=Math.min(1,(len-5)/9),boost=Math.max(0,(len-5-9*p)/13);
+        const e={state:p>0?'wind':'move',timer:1-p,windDuration:1};
+        if(boost>0)recoil420.set(e,1-.32*(1-boost));
+        interceptorExhaust438(e,96,pose);
+        const d=ctx.getImageData(0,0,96,96).data;
+        let count=0;for(let i=3;i<d.length;i+=4)if(d[i]>8)count++;
+        if(count<10)throw Error('Empty interceptor exhaust '+pose+'/'+len);
+        for(let x=0;x<96;x++)if(d[x*4+3]||d[((95*96+x)*4)+3])throw Error('Exhaust vertical clipping');
+        for(let y=0;y<96;y++)if(d[(y*96)*4+3]||d[(y*96+95)*4+3])throw Error('Exhaust horizontal clipping');
+        const n=(pose+6)*23+len-5;
+        g.drawImage(c,n%17*98+1,Math.floor(n/17)*98+1);
+      }
+      return atlas.toDataURL('image/png').split(',')[1];
+    }""")
+    data=base64.b64decode(exhaust,validate=True)
+    assert data.startswith(b'\x89PNG\r\n\x1a\n') and struct.unpack('>II',data[16:24])==(1666,1764)
+    (out/'interceptor_exhaust.png').write_bytes(data)
+    report['interceptor_exhaust']={'sha256':hashlib.sha256(data).hexdigest(),
+        'poses':13,'length_samples':23,'tile':96,'pitch':98,'columns':17,'origin':[48,24]}
     for index in range(12):
         for stage in range(4):bake(f'boss_{index}_armor_{stage}','boss',index,stage)
     # The original smokeArt454() is isolated from source, not re-painted.
@@ -216,4 +245,4 @@ with sync_playwright() as pw:
     browser.close()
 assert len(report['atlases'])==60 and len(report['fx'])==5 and len(report['hull_evolution'])==5
 (out/'provenance.json').write_text(json.dumps(report,indent=2)+'\n',encoding='utf-8')
-print('G1_R_ORIGINAL_COMBAT_BAKE_OK: 60 atlases, 780 source pose frames; 5 evolution atlases, 30 source comparisons; 121 lance poses')
+print('G1_R_ORIGINAL_COMBAT_BAKE_OK: 60 atlases, 780 source pose frames; 5 evolution atlases, 30 source comparisons; 121 lance poses; 299 interceptor exhaust frames')
