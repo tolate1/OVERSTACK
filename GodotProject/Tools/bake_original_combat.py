@@ -95,6 +95,21 @@ with sync_playwright() as pw:
         (fx_out/(name+'.png')).write_bytes(data)
         report.setdefault('fx',{})[name]=hashlib.sha256(data).hexdigest()
     save_fx('fx_smoke',page.evaluate("smokeArt454().toDataURL('image/png').split(',')[1]"))
+    # Exact four source ellipse layers from actor() in 023.part,
+    # normalized to r=64. Runtime places the center at (3,r*.25+3).
+    contact=page.evaluate("""()=>{
+      const c=document.createElement('canvas');c.width=c.height=192;
+      const ctx=c.getContext('2d'),r=64,TAU=Math.PI*2;
+      for(let j=3;j>=0;j--){
+        ctx.fillStyle=`rgba(2,7,10,${.10+j*.01})`;ctx.beginPath();
+        ctx.ellipse(96,96,r*(.93+j*.13),r*(.78+j*.11),0,0,TAU);ctx.fill();
+      }
+      const d=ctx.getImageData(0,0,192,192).data;
+      const alpha=d[(96*192+96)*4+3];
+      if(alpha<96||alpha>103||d[3]!==0)throw Error('Contact shadow alpha '+alpha);
+      return c.toDataURL('image/png').split(',')[1];
+    }""")
+    save_fx('fx_enemy_contact_shadow',contact)
     # Same radial gradient stops and RGB as artLight() in 019.part.
     for name,rgb in [('blue','69,164,255'),('warm','255,137,64'),('gold','255,203,127')]:
         encoded=page.evaluate("""rgb=>{
@@ -199,6 +214,6 @@ with sync_playwright() as pw:
             'tile':272,'pitch':274,'columns':7,'layers':26,'golden_tile':27,
             'comparison_cases':result['cases'],'max_premultiplied_error':result['peak'],'mean_error':result['mean']}
     browser.close()
-assert len(report['atlases'])==60 and len(report['fx'])==4 and len(report['hull_evolution'])==5
+assert len(report['atlases'])==60 and len(report['fx'])==5 and len(report['hull_evolution'])==5
 (out/'provenance.json').write_text(json.dumps(report,indent=2)+'\n',encoding='utf-8')
 print('G1_R_ORIGINAL_COMBAT_BAKE_OK: 60 atlases, 780 source pose frames; 5 evolution atlases, 30 source comparisons; 121 lance poses')

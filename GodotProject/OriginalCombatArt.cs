@@ -31,6 +31,17 @@ namespace Overstack {
             if(e.kind=="splitter")return Mathf.FloorToInt(6*Mathf.Clamp((.55f-e.hp/Math.Max(.001f,e.maxHp))/.55f,0,1)+.5f);
             return 0;
         }
+        // 5.08 draw loop (024.part): most bosses rotate independently of
+        // aiming; Titan locks its windup/recoil direction and mini 10 aims.
+        // Canvas clockwise angle becomes negative Godot Y rotation.
+        static float EnemyFacing(EnemyState e,float time,float playerX,float playerZ,int pose){
+            bool boss=e.kind=="boss";
+            if(boss&&e.bossIndex!=2&&e.bossIndex!=10)return -time*.25f;
+            if(!boss&&e.kind=="ram"&&e.chargeTime>0)return Mathf.Atan2(e.chargeVX,e.chargeVZ);
+            bool locked=e.wind>0||(boss&&e.bossIndex==2&&pose<0);
+            float tx=locked?e.aimX:playerX,tz=locked?e.aimZ:playerZ;
+            return Mathf.Atan2(tx-e.x,tz-e.z);
+        }
         static string EnemyAtlas(EnemyState e,int armor)=>"combat_atlas/"+(e.cryo?"enemy_cryo":e.kind=="boss"?"boss_"+Math.Clamp(e.bossIndex,0,11)+"_armor_"+armor:"enemy_"+e.kind);
         static void SetPoseMaterial(MeshInstance3D mesh,Texture2D atlas,int pose){
             var mat=(StandardMaterial3D)mesh.MaterialOverride;
@@ -57,7 +68,7 @@ namespace Overstack {
                 ((StandardMaterial3D)v.shadowA.MaterialOverride).AlbedoColor=new Color(6/255f,16/255f,20/255f,.22f);
                 ((StandardMaterial3D)v.shadowB.MaterialOverride).AlbedoColor=new Color(6/255f,16/255f,20/255f,.33f);
             }else{
-                v.shadowA=OriginalPlane(n,"ContactShadow","hull_shadow",2*r*1.32f/ArtPixelsPerUnit,2*r*1.11f/ArtPixelsPerUnit,new Vector2(.5f,.5f),.008f,-5);
+                v.shadowA=OriginalPlane(n,"ContactShadow","fx_enemy_contact_shadow",3*r/ArtPixelsPerUnit,3*r/ArtPixelsPerUnit,new Vector2(.5f,.5f),.008f,-5);
                 v.shadowA.Position+=ArtOffset(3,r*.25f+3);
             }
             originalEnemyVisuals.Add(e.id,v);
@@ -65,11 +76,12 @@ namespace Overstack {
             return n;
         }
         void SyncOriginalEnemy(EnemyState e,Node3D n){
-            var v=originalEnemyVisuals[e.id];float time=R.elapsed;
+            var v=originalEnemyVisuals[e.id];float time=R.activeTime;
             if(v.lastWind>0&&e.wind<=0)v.fireAt=time;
             if(e.hp<v.lastHp)v.hitAt=time;
             v.lastWind=e.wind;v.lastHp=e.hp;
-            int pose=ArtPose(e,time,v.fireAt),armor=e.kind=="boss"?ArmorStage(e.hp,e.maxHp):0;
+            int pose=R.phase=="combat"?ArtPose(e,time,v.fireAt):e.kind=="boss"&&e.bossIndex==9&&e.phase2?3:0;
+            int armor=e.kind=="boss"?ArmorStage(e.hp,e.maxHp):0;
             if(pose!=v.pose||armor!=v.armor){
                 var atlas=OriginalTexture(EnemyAtlas(e,armor));
                 SetPoseMaterial(v.body,atlas,pose);
@@ -77,10 +89,7 @@ namespace Overstack {
                 v.pose=pose;v.armor=armor;
             }
             n.Position=P(e.x,e.z);
-            // Lock facing on the aim point during windup. This preserves the
-            // committed direction of the native attack warning, not player tracking.
-            float tx=e.wind>0?e.aimX:R.x,tz=e.wind>0?e.aimZ:R.z;
-            float facing=e.kind=="ram"&&e.chargeTime>0?Mathf.Atan2(e.chargeVX,e.chargeVZ):Mathf.Atan2(tx-e.x,tz-e.z);
+            float facing=EnemyFacing(e,time,R.x,R.z,pose);
             v.pivot.Rotation=new Vector3(0,facing,0);
             if(v.shadowPivot!=null)v.shadowPivot.Rotation=v.pivot.Rotation;
             float alpha=1;
@@ -109,6 +118,22 @@ namespace Overstack {
             if(ArtPose(e,0,-100)!=3)throw new InvalidOperationException("Windup pose");
             e.wind=0;
             if(ArtPose(e,0,0)!=-6||ArtPose(e,.4f,0)!=0)throw new InvalidOperationException("Recoil pose");
+            var shadow=OriginalTexture("fx_enemy_contact_shadow");
+            if(shadow.GetWidth()!=192||shadow.GetHeight()!=192)throw new InvalidOperationException("Contact shadow dimensions");
+            // Source facing vectors independent of actual combat state.
+            var b=new EnemyState{kind="boss",x=0,z=0,aimX=2,aimZ=0,wind=1};
+            for(int i=0;i<12;i++){
+                b.bossIndex=i;
+                float expected=i==2||i==10?Mathf.Pi/2:-.5f;
+                if(Math.Abs(EnemyFacing(b,2,0,2,3)-expected)>.0001f)throw new InvalidOperationException("Boss facing "+i);
+            }
+            b.bossIndex=2;b.wind=0;
+            if(Math.Abs(EnemyFacing(b,2,0,2,-3)-Mathf.Pi/2)>.0001f||Math.Abs(EnemyFacing(b,2,0,2,0))>.0001f)throw new InvalidOperationException("Titan recoil aim");
+            b.bossIndex=10;
+            if(Math.Abs(EnemyFacing(b,2,0,2,-3))>.0001f)throw new InvalidOperationException("Mini facing after shot");
+            e.x=e.z=0;e.chargeTime=1;e.chargeVX=-1;e.chargeVZ=0;
+            if(Math.Abs(EnemyFacing(e,2,0,2,6)+Mathf.Pi/2)>.0001f)throw new InvalidOperationException("Ram charge facing");
+            GD.Print("G1_R_ENEMY_ART_FACING_OK bosses=12 titan_recoil=true source_shadow=true");
         }
     }
 }

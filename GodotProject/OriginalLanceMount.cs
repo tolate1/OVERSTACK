@@ -39,7 +39,7 @@ namespace Overstack {
             SetLancePose(LancePose(charge));
         }
         void SyncHeatMarks(EnemyState e,Node3D n,EnemyVisual v){
-            bool hot=R.phase=="combat"&&e.hp>0&&CombatRules.Pair(R,"lance","rocket")&&e.heatUntil>R.activeTime&&!(e.kind=="chameleon"&&e.wind<=0&&CombatRules.Distance(R.x,R.z,e.x,e.z)>1.1f);
+            bool hot=R.phase=="combat"&&e.hp>0&&CombatRules.Pair(R,"lance","rocket")&&e.heatUntil>R.activeTime&&!CombatRules.Cloaked(R,e);
             if(!hot){if(GodotObject.IsInstanceValid(v.heatMarks))v.heatMarks.Visible=false;return;}
             if(!GodotObject.IsInstanceValid(v.heatMarks)){
                 v.heatMarks=new Node3D{Name="ThermalMarks451"};n.AddChild(v.heatMarks);

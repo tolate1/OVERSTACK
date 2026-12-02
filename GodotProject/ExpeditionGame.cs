@@ -847,6 +847,9 @@ namespace Overstack {
                 viewGun=0;Switch("world");Enter(8);Rebuild();
                 var boss=R.enemies.First(e=>e.kind=="boss");boss.attackPattern="prism";boss.aimX=R.x;boss.aimZ=R.z;boss.wind=boss.windTotal=1.2f;SyncArt(0);
                 if(!warnings.ContainsKey(boss.id)||warnings[boss.id].Mesh==null)throw new Exception("boss warning mesh");
+                var bossArt=originalEnemyVisuals[boss.id];
+                float expectedFacing=EnemyFacing(boss,R.activeTime,R.x,R.z,bossArt.pose);
+                if(Math.Abs(bossArt.pivot.Rotation.Y-expectedFacing)>.001f||Math.Abs(bossArt.shadowPivot.Rotation.Y-expectedFacing)>.001f)throw new Exception("Boss body/shadow facing");
                 await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);await Capture("boss_warning");
                 boss.hp=boss.maxHp*.19f;SyncArt(0);
                 if(originalEnemyVisuals[boss.id].armor!=3)throw new Exception("Original boss armor not updated");
