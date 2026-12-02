@@ -21,7 +21,7 @@ namespace Overstack {
         }
         void FrontPanel(float x,float y,float width,float height){
             var panel=new Panel{Position=new Vector2(x,y),Size=new Vector2(width,height),MouseFilter=Control.MouseFilterEnum.Ignore};
-            var s=new StyleBoxFlat{BgColor=new Color("#202020f5"),BorderColor=new Color("#ffffff25")};s.SetBorderWidthAll(1);s.SetCornerRadiusAll(18);
+            var s=new StyleBoxFlat{BgColor=new Color("#202020f5"),BorderColor=new Color("#ffffff25")};s.SetBorderWidthAll(1);s.SetCornerRadiusAll(30);
             panel.AddThemeStyleboxOverride("panel",s);page.AddChild(panel);
         }
         Button FrontButton(string text,float x,float y,float width,float height,Action action,bool primary=false){
@@ -49,26 +49,33 @@ namespace Overstack {
             var mark2=new Polygon2D{Polygon=new[]{new Vector2(15,32),new Vector2(28,10),new Vector2(40,10),new Vector2(27,32)},Color=new Color("#eeeee9"),Position=new Vector2(20,25)};page.AddChild(mark2);
             Text(page,"OVERSTACK",68,22,330,40,31,Colors.White);
             Text(page,"Экспедиция в неизвестность",68,61,340,23,14,new Color("#c1c6c4"));
-            Btn(page,"⚙",410,24,50,50,()=>{settingsReturn="home";Switch("settings");});
+            FrontButton("⚙",404,18,64,64,()=>{settingsReturn="home";Switch("settings");});
             // 5.08 uses the stationary hull at 8% / 3%, 84% / 66% of
             // a 760:460 diorama, with exact deck and support artwork.
-            const float dx=27,dy=184,dw=426,dh=426f*460/760;
+            const float dx=16,dy=126,dw=448,dh=448f*460/760;
             MenuArt(GD.Load<Texture2D>("res://Assets/OriginalArt/launch-support.svg"),dx,dy+dh*.74f,dw,dh);
             MenuArt(GD.Load<Texture2D>("res://Assets/OriginalArt/launch-deck.svg"),dx,dy,dw,dh);
             MenuArt(BayImage(R?.hull??profile.hull,"hangar"),dx+dw*.08f,dy+dh*.03f,dw*.84f,dh*.66f);
-            FrontPanel(16,490,448,216);
-            Text(page,R==null?"Новый забег":"Экспедиция",28,505,310,38,27,Ink);
-            Text(page,R==null?"16 секторов · 4 босса":Rules.Hull(R.hull).name,28,546,300,28,16,Muted);
-            Text(page,(R?.room??1).ToString("00")+(R?.room>16?" · Цикл":" / 16"),338,515,112,38,20,Gold);
-            RouteTrack(583,R?.room??1);
-            FrontButton(R==null?"Играть  →":"Продолжить  →",28,607,424,54,()=>{if(R==null)Switch("contracts");else Resume();},true);
-            if(R!=null)FrontButton("Новый забег  ›",28,666,424,34,()=>{restartReturn="home";Switch("restart");});
-            else FrontButton("Контракты  ›",28,666,424,34,()=>Switch("contracts"));
-            FrontButton("",16,722,218,82,Hangar);MenuArt(BayImage(profile.hull,"thumb"),24,734,58,58);
-            Text(page,"Ангар",90,732,135,27,17);Text(page,Rules.Hull(profile.hull).name,90,760,135,24,13,Muted);
-            FrontButton("",246,722,218,82,()=>Switch("records"));
-            Text(page,"▥",258,734,48,54,31);Text(page,"Рекорды",314,732,140,27,17);Text(page,profile.runs==0?"Нет забегов":"Сектор "+profile.best,314,760,140,24,13,Muted);
-            Text(page,profile.credits+" кр.",24,812,432,26,15,Gold);
+            // Screenshot audit: original compact 320x568 home, at the
+            // fixed native portrait design scale. Keep real buttons/actions.
+            FrontPanel(16,436,448,282);
+            BoldHud(Text(page,R==null?"Новый забег":"Экспедиция",34,448,310,47,34,new Color("#f4f4f4")));
+            Text(page,R==null?"16 секторов · 4 босса":Rules.Hull(R.hull).name,34,495,310,26,17,new Color("#a0a0a0"));
+            var step=BoldHud(Text(page,(((R?.room??1)-1)%16+1).ToString("00"),350,450,98,42,30,new Color("#f4f4f4")));
+            step.HorizontalAlignment=HorizontalAlignment.Right;
+            var stepCaption=Text(page,"из 16",350,492,98,23,15,new Color("#a0a0a0"));stepCaption.HorizontalAlignment=HorizontalAlignment.Right;
+            RouteTrack(532,((R?.room??1)-1)%16+1);
+            var play=FrontButton(R==null?"Играть":"Продолжить",34,553,412,72,()=>{if(R==null)Switch("contracts");else Resume();},true);
+            play.AddThemeFontSizeOverride("font_size",29);play.AddThemeFontOverride("font",HudBoldFont());play.Alignment=HorizontalAlignment.Left;
+            foreach(string k in new[]{"normal","hover","pressed","disabled"})if(play.GetThemeStylebox(k) is StyleBoxFlat box)box.ContentMarginLeft=20;
+            var arrow=Text(page,"→",391,553,45,72,32,new Color("#202020"));arrow.HorizontalAlignment=HorizontalAlignment.Center;
+            var secondary=FrontButton("",34,640,412,60,()=>{if(R==null)Switch("contracts");else{restartReturn="home";Switch("restart");}});
+            Text(page,R==null?"Контракты":"Новый забег",52,640,220,60,20,new Color("#f4f4f4"));
+            var sub=Text(page,R==null?"Новые экспедиции":"›",265,640,162,60,14,new Color("#a0a0a0"));sub.HorizontalAlignment=HorizontalAlignment.Right;
+            FrontButton("",16,736,218,96,Hangar);MenuArt(BayImage(profile.hull,"thumb"),24,749,66,66);
+            BoldHud(Text(page,"Ангар",94,748,130,34,23));Text(page,Rules.Hull(profile.hull).name,94,784,130,28,15,Muted);
+            FrontButton("",246,736,218,96,()=>Switch("records"));
+            Text(page,"▥",258,749,48,65,33);BoldHud(Text(page,"Рекорды",314,748,140,34,23));Text(page,profile.runs==0?"Нет забегов":"Сектор "+profile.best,314,784,140,28,15,Muted);
         }
         void RenderContracts(){
             Header("Экспедиция","Выбери контракт",()=>Switch("home"));

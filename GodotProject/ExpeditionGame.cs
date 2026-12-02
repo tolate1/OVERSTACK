@@ -31,7 +31,11 @@ namespace Overstack {
         Node3D world,ship,crateBody,lid,merchant,deck,showroom,preview;
         SubViewport viewport; SubViewportContainer view;
         Camera3D cam; Control root,page;
-        const float ArenaWidth=462, ArenaHeight=668,ArenaTop=86,ArenaLeft=9;
+        // Compact 320x568 browser reference mapped to the 480x854 design
+        // canvas (source dnaFit, top 81 / bottom 92 CSS px).
+        const float BattleUiScale=1.5f,ArenaTop=81*BattleUiScale,ArenaHeight=854-ArenaTop-92*BattleUiScale;
+        const float ArenaWidth=ArenaHeight*360/520,ArenaLeft=(480-ArenaWidth)/2;
+        TextureRect battleBackdrop;
         Label sectorHud,clockHud,difficultyHud,buildHud;
         HudMeter HudBar(float x,float y,float width,float height){
             var bar=new HudMeter{Position=new Vector2(x,y),Size=new Vector2(width,height),MouseFilter=Control.MouseFilterEnum.Ignore};
@@ -65,7 +69,10 @@ namespace Overstack {
             profile=smoke?new Profile():ProfileStoreGodot.Load();
             if(profile==null){screen="error";message=ProfileStoreGodot.Error;}
             // The root is layout-only: arena presses must reach _UnhandledInput.
-            root=new Control{Size=new Vector2(480,854),MouseFilter=Control.MouseFilterEnum.Ignore};AddChild(root);
+            root=new Control{Size=new Vector2(480,854),MouseFilter=Control.MouseFilterEnum.Ignore,ClipContents=true};AddChild(root);
+            battleBackdrop=new TextureRect{Name="SourceArenaBackdrop",Visible=false,MouseFilter=Control.MouseFilterEnum.Ignore,
+                ExpandMode=TextureRect.ExpandModeEnum.IgnoreSize,StretchMode=TextureRect.StretchModeEnum.Scale};
+            root.AddChild(battleBackdrop);
             view=new SubViewportContainer{Position=new Vector2(0,112),Size=new Vector2(480,545),Stretch=true,MouseFilter=Control.MouseFilterEnum.Ignore};root.AddChild(view);
             viewport=new SubViewport{Size=new Vector2I(480,545),OwnWorld3D=true,RenderTargetUpdateMode=SubViewport.UpdateMode.Always};view.AddChild(viewport);
             world=new Node3D{Name="Sector"};viewport.AddChild(world);
@@ -132,6 +139,7 @@ namespace Overstack {
             if(R==null)return;
             world.Visible=true;currentDeck=Biomes[Rules.Biome(R.room)];
             deck=OriginalGround(Rules.Biome(R.room));
+            SyncBattleBackdrop();
             if(Rules.Biome(R.room)==4)BuildCryoAtmosphere();
             ship=Ship(world,R.hull,R.weapon);ship.Position=P(R.x,R.z);
             BuildOriginalCrate();
@@ -241,8 +249,9 @@ namespace Overstack {
         void SetCamera(){
             if(cam==null)return;
             bool hangar=screen=="hangar";view.Visible=screen=="world"||screen=="opening"||hangar;
-            // 5.08 dnaFit() at the native 480x854 design size: 86 top,
-            // 100 bottom, 360:520 source battlefield. No lateral stretching.
+            battleBackdrop.Visible=!hangar&&view.Visible&&R!=null;
+            // Keep the playable viewport at the exact source aspect and
+            // render the source terrain beyond it using the backdrop.
             view.Position=hangar?new Vector2(0,78):new Vector2(ArenaLeft,ArenaTop);
             view.Size=hangar?new Vector2(480,410):new Vector2(ArenaWidth,ArenaHeight);
             if(hangar){cam.Size=4.5f;cam.Position=new Vector3(3.6f,4.2f,-4.8f)+P(0,1.3f,.42f);cam.LookAt(P(0,1.3f,.42f),Vector3.Up);}
@@ -568,33 +577,18 @@ namespace Overstack {
                 case "settings":RenderOriginalSettings();break;
                 case "help":RenderHelp();break;
                 case "opening":case "world":{
-                    // Source 5.08 HUD hierarchy: sector/time above the arena;
-                    // hull status and dash below, world actions near the lower edge.
-                    Fill(page,0,0,480,86,new Color("#141a1a"));
-                    sectorHud=Text(page,"",20,5,170,32,25,Colors.White);
-                    cargo=Text(page,"",20,42,255,24,14,new Color("#c8d8d5"));
-                    clockHud=Text(page,"",290,4,126,35,26,Colors.White);
-                    clockHud.HorizontalAlignment=HorizontalAlignment.Right;
-                    difficultyHud=Text(page,"",290,39,126,22,14,new Color("#c8d8d5"));difficultyHud.HorizontalAlignment=HorizontalAlignment.Right;
-                    Btn(page,"Ⅱ",428,8,42,46,()=>{Save();Switch("pause");},false,screen=="world");
-                    Fill(page,0,754,480,100,new Color("#141a1a"));
-                    hp=Text(page,"",18,759,300,33,25,Colors.White);
-                    health=HudBar(18,798,303,5);
-                    buildHud=Text(page,"",18,808,303,35,15,new Color("#c5d0c3"));
-                    status=Text(page,"",16,65,448,21,13,new Color("#c5d0c3"));status.HorizontalAlignment=HorizontalAlignment.Center;
-                    progress=HudBar(24,612,432,5);
+                    BuildBattleHud();
                     if(screen=="opening"){
                         Btn(page,"Пропустить",252,663,212,48,FinishCrateOpening,true);
                     }else if(R.phase=="exit"&&!Pending){
-                        crateAction=Btn(page,"Контейнер",16,620,218,43,OpenCrate,false);
-                        if(Rules.Buyer(R.room)!=null&&R.trade==null)traderAction=Btn(page,"Торговля",246,620,218,43,OpenTrade,false);
-                        Btn(page,R.room==16?"К эвакуации":"↑ Следующий бой",16,669,448,48,Next,true);
-                        if(CombatRules.CanTrial(R))Btn(page,"Испытание +12 с",16,722,218,29,()=>Switch("trial"));
-                        if(Rules.ShopRoom(R.room+1)&&R.room!=16)Btn(page,"Снабжение",246,722,218,29,VisitSupply);
-                        else if(CombatRules.CanReroute(R))Btn(page,"Другой маршрут +4 с",246,722,218,29,()=>{if(Commit(()=>CombatRules.Reroute(R)))Cue("ui-confirm");});
+                        crateAction=Btn(page,"Контейнер",16,590,218,43,OpenCrate,false);
+                        if(Rules.Buyer(R.room)!=null&&R.trade==null)traderAction=Btn(page,"Торговля",246,590,218,43,OpenTrade,false);
+                        Btn(page,R.room==16?"К эвакуации":"↑ Следующий бой",16,638,448,48,Next,true);
+                        if(CombatRules.CanTrial(R))Btn(page,"Испытание +12 с",16,690,218,29,()=>Switch("trial"));
+                        if(Rules.ShopRoom(R.room+1)&&R.room!=16)Btn(page,"Снабжение",246,690,218,29,VisitSupply);
+                        else if(CombatRules.CanReroute(R))Btn(page,"Другой маршрут +4 с",246,690,218,29,()=>{if(Commit(()=>CombatRules.Reroute(R)))Cue("ui-confirm");});
                     }
-                    dashAction=Btn(page,"Рывок",340,770,124,70,Dash,false,screen=="world"&&(R.phase=="combat"||Pending));
-                    crateMarker=WorldMarker("СИГНАЛ ГРУЗА");traderMarker=WorldMarker("ТОРГОВЕЦ");objectiveMarker=WorldMarker("ПОГРУЗКА");
+                     crateMarker=WorldMarker("СИГНАЛ ГРУЗА");traderMarker=WorldMarker("ТОРГОВЕЦ");objectiveMarker=WorldMarker("ПОГРУЗКА");
                     UpdateHUD();WorldFeedback();break;
                 }
                 case "cargo":case "cargoOnly":{
@@ -691,18 +685,7 @@ namespace Overstack {
             }
             if(!string.IsNullOrEmpty(message))Text(page,message,20,790,440,50,14,new Color("#f28c6f"));
         }
-        void UpdateHUD(){
-            if(R==null||hp==null)return;
-            hp.Text=Mathf.CeilToInt(R.hp)+" / "+Mathf.CeilToInt(CombatRules.MaxHp(R));health.Value=R.hp/CombatRules.MaxHp(R);
-            sectorHud.Text=R.room.ToString("00")+(R.room>16?" · Цикл":" / 16");
-            cargo.Text="◆ "+R.shards;
-            int seconds=Math.Max(0,Mathf.FloorToInt(R.elapsed));clockHud.Text=(seconds/60).ToString("00")+":"+(seconds%60).ToString("00");
-            difficultyHud.Text="× "+CombatRules.Difficulty(R).ToString("0.00",System.Globalization.CultureInfo.InvariantCulture);
-            buildHud.Text="Сборка "+R.artifacts.Sum(a=>a.count)+"  ·  "+R.cargo.Value+" кр.";
-            status.Text=Pending?(R.trade.Blocked?(Near(RelayPos(R.trade.relayDone),.7f)?"Восстановление связи ":"Сигнал потерян · к реле ")+(R.trade.relayDone+1)+"/"+R.trade.relays:R.trade.held>=R.trade.required?"Груз передан · устрани перехватчиков":!Near(DockPos(),1.12f)?"Вернись в зону погрузки · "+Mathf.RoundToInt(R.trade.held/R.trade.required*100)+"%":"Погрузка "+Mathf.RoundToInt(R.trade.held/R.trade.required*100)+"%"):R.phase=="exit"?"Контейнер "+(Near(CratePos(),1.18f)?"рядом":"на поле"):"Враги "+R.enemies.Count+" · резерв "+R.reserve.Count;
-            status.Text=R.phase=="combat"&&R.room==1&&R.elapsed<3?"Веди пальцем / WASD":status.Text;
-            progress.Visible=Pending;if(Pending)progress.Value=R.trade.Blocked?R.trade.relayHeld/1.2f:R.trade.held/R.trade.required;
-        }
+        void UpdateHUD(){if(R!=null&&hp!=null)UpdateBattleHud();}
         async void RunSmoke(){
             try{
                 VerifyOriginalMenu();VerifyOriginalAudio();VerifyRewardAssets();
@@ -896,6 +879,7 @@ namespace Overstack {
                 await VerifyBossArmorAndArrival();
                 await VerifyHullIndicators();
                 await VerifyEnemyStatusArt();
+                await VerifySourceBattleHud();
                 await VerifyFeelCombatFX();
                 await VerifyFeelMovementAndParticles();
                 await VerifyFeelProcAndCascade();

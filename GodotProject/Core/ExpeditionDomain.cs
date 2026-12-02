@@ -91,6 +91,8 @@ namespace Overstack {
     [Serializable] public sealed class Expedition {
         public string id,hull="scout",weapon="pulse",contract="free",phase="combat";
         public int seed,room=1,shards;
+        // Presentation denominator; optional for legacy saves, rebuilt from plan when absent.
+        public int encounterTotal;
         public float hp=100,x=0,z=-3,shotClock,weaponClock,dashClock;
         public float activeTime;
         // Transient simulation budget; reset each combat tick, not saved.
