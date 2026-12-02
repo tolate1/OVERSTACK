@@ -1,0 +1,4 @@
+# R9.27 — target eligibility and combat budget order
+
+
+R9.27 candidate: R9.26 native runs 46807055301/46807061467 and campaign 46807055289 succeeded. Source 023.part targetFrom/damage/mineTick440/focus440/inverter457/dash/tick: separate cloak-sensitive direct aiming from raw radial and secondary selection; strict radius, preserve stable distance/id order; orbit, intercept reset, mine, blast, storm, conduction, bounce, focus arc and inverter include cloaked targets; directed shot, rocket launch, lance, escort, outpost, reflect and relay still exclude cloak. Rocket impact and pulse already use unfiltered body/area hits. Move invulnerability and shared damage budget reset after orbit as original. Regression fixture verifies direct aim exclusion, strict boundary, orbit/blast/focus arc hit. Native extra weapon slot, swept collision, external dash timing and source RNG initialization still differ. No new visual acceptance; coarse 46/100 unchanged. CI pending.

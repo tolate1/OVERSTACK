@@ -485,8 +485,31 @@ static class Probe {
         if(!(orbit>=0&&orbit<medic&&medic<move&&move<shot))throw new Exception("Combat event order "+string.Join(",",order));
         Console.WriteLine("GODOT_SPAWN_ORDER_OK frozen scaling new spawn progression orbit medic movement shot");
     }
+    static void CheckCloakEligibility(){
+        var r=new Expedition{hull="scout",hp=100,phase="combat",room=1,seed=51,x=0,z=0};
+        CombatRules.Initialize(r);
+        var hidden=CombatRules.Spawn(r,"chameleon",0,1.5f);hidden.hp=hidden.maxHp=10000;hidden.attack=20;
+        var edge=CombatRules.Spawn(r,"ram",0,2);edge.attack=20;
+        if(!CombatRules.Cloaked(r,hidden)||CombatRules.Targets(r,0,0,2,10).Any()||
+            CombatRules.Targets(r,0,0,2,10,includeCloaked:true).Single()!=hidden)throw new Exception("Cloak policy and strict range");
+        r.enemies.Remove(edge);
+        CombatRules.Grant(r,"orbit");r.orbitClock=0;r.shotClock=0;
+        var events=new List<string>();float hp=hidden.hp;
+        CombatSimulation.Tick(r,0,(x,z,tx,tz,kind)=>events.Add(kind));
+        if(hidden.hp>=hp||!events.Contains("orbit")||events.Contains("shot")||events.Contains("crit"))throw new Exception("Orbit ignores cloak, shot does not");
+        r.artifacts.Clear();CombatRules.Grant(r,"blast");
+        var victim=CombatRules.Spawn(r,"ram",.4f,1.5f);victim.hp=1;hp=hidden.hp;
+        CombatRules.Hit(r,victim,2,"shot");
+        if(hidden.hp>=hp)throw new Exception("Blast reaches cloak");
+        r.artifacts.Clear();CombatRules.Grant(r,"focus");CombatRules.Grant(r,"spark");
+        victim=CombatRules.Spawn(r,"ram",.4f,1.5f);victim.hp=victim.maxHp=10000;
+        hp=hidden.hp;
+        CombatSimulation.FocusMultiplier(r,victim,null);CombatSimulation.FocusMultiplier(r,victim,null);CombatSimulation.FocusMultiplier(r,victim,null);
+        if(hidden.hp>=hp)throw new Exception("Focus arc reaches cloak");
+        Console.WriteLine("GODOT_CLOAK_POLICY_OK strict radius direct aim orbit blast focus arc");
+    }
     static int Main(string[] args){
-        CheckRocket();CheckLance();CheckAuxiliary();CheckDefenseRelay();CheckProcBudget();CheckPilot();CheckEnemyCharge();CheckBasicEnemies();CheckEnergyCells();CheckTacticalEnemies();CheckDeploymentEnemies();CheckBossRoster();CheckEncounters();CheckSpawnStatsAndOrder();
+        CheckRocket();CheckLance();CheckAuxiliary();CheckDefenseRelay();CheckProcBudget();CheckPilot();CheckEnemyCharge();CheckBasicEnemies();CheckEnergyCells();CheckTacticalEnemies();CheckDeploymentEnemies();CheckBossRoster();CheckEncounters();CheckSpawnStatsAndOrder();CheckCloakEligibility();
         var attempts=new List<Attempt>();
         foreach(int seed in new[]{12345,20261201,777})
             foreach(string hull in new[]{"scout","tank","striker","vector","frontier"}){

@@ -275,7 +275,7 @@ namespace Overstack {
                 if(N(r,"mine")>0){r.mines.Add(new MineState{x=ox,z=oz});if(r.mines.Count>3)r.mines.RemoveAt(0);}
                 if(N(r,"outpost")>0&&r.outpostClock<=0){r.outpost=new OutpostState{x=ox,z=oz,angle=(float)Math.Atan2(r.facingZ,r.facingX)};r.outpostClock=8;}
             }
-            if(CombatRules.Pair(r,"orbit","stride")&&r.orbitClock>0&&CombatRules.Distance(ox,oz,r.x,r.z)>=.7f&&Target(r,2)!=null)r.orbitClock=0;
+            if(CombatRules.Pair(r,"orbit","stride")&&r.orbitClock>0&&CombatRules.Distance(ox,oz,r.x,r.z)>=.7f&&CombatRules.Targets(r,r.x,r.z,2,1,includeCloaked:true).Any())r.orbitClock=0;
             bool boosted=precise&&CombatRules.Pair(r,"pulse","cooler");
             if(N(r,"pulse")>0){
                 float radius=boosted?2.3f:1.7f;
@@ -406,7 +406,7 @@ namespace Overstack {
             r.focusHits=0;
             Beam(fx,r.x,r.z,target,"focus");
             if(CombatRules.Pair(r,"focus","spark")){
-                var o=CombatRules.Targets(r,target.x,target.z,2.2f,1,target).FirstOrDefault();
+                var o=CombatRules.Targets(r,target.x,target.z,2.2f,1,target,includeCloaked:true).FirstOrDefault();
                 if(o!=null){Beam(fx,target.x,target.z,o,"spark");CombatRules.Hit(r,o,.45f*CombatRules.Damage(r),"arcFocus",fx,1);}
             }
             return 1+.6f*N(r,"focus");
@@ -429,21 +429,22 @@ namespace Overstack {
         }
         public static void Tick(Expedition r,float dt,CombatRules.Effect fx,Action move=null){
             CombatRules.Initialize(r);
-            r.damageEvents=0;
-            r.elapsed+=dt;r.activeTime+=dt;r.roomTime+=dt;r.invulnerability=Math.Max(0,r.invulnerability-dt);r.surge=Math.Max(0,r.surge-dt);r.shotClock-=dt;r.weaponClock-=dt;
+            r.elapsed+=dt;r.activeTime+=dt;r.roomTime+=dt;r.surge=Math.Max(0,r.surge-dt);r.shotClock-=dt;r.weaponClock-=dt;
             r.orbitClock-=dt;r.medicClock-=dt;r.lanceClock-=dt;r.rocketClock-=dt;r.reflectClock-=dt;r.inverterClock-=dt;r.escortClock-=dt;r.outpostClock-=dt;r.counterClock=Math.Max(0,r.counterClock-dt);
             // Freeze legacy enemy spawn scaling before any movement or damage.
             foreach(var e in r.enemies)CombatRules.SpawnDifficulty(r,e);
             float damage=CombatRules.Damage(r);
             // Reference order: orbit, mines, outpost/escort, medic, movement,
             // rocket, lance, main shot, then the native extra weapon slot.
-            var orb=Target(r,2);if(N(r,"orbit")>0&&orb!=null&&r.orbitClock<=0){Beam(fx,r.x,r.z,orb,"orbit");CombatRules.Hit(r,orb,.55f*damage*N(r,"orbit"),"orbit",fx,coefficient:.30f);r.orbitClock=1.5f;}
+            var orb=CombatRules.Targets(r,r.x,r.z,2,1,includeCloaked:true).FirstOrDefault();if(N(r,"orbit")>0&&orb!=null&&r.orbitClock<=0){Beam(fx,r.x,r.z,orb,"orbit");CombatRules.Hit(r,orb,.55f*damage*N(r,"orbit"),"orbit",fx,coefficient:.30f);r.orbitClock=1.5f;}
+            // Reference resets the shared secondary budget after orbit.
+            r.invulnerability=Math.Max(0,r.invulnerability-dt);r.damageEvents=0;
             foreach(var m in r.mines.ToArray()){
                 m.arm-=dt;m.life-=dt;if(m.life<=0){r.mines.Remove(m);continue;}
                 if(m.arm>0||!r.enemies.Any(e=>e.hp>0&&CombatRules.Distance(m.x,m.z,e.x,e.z)<=.54f))continue;
                 r.mines.Remove(m);fx?.Invoke(m.x,m.z,1.12f,CombatRules.Pair(r,"mine","frost")?1:0,"mine-wave");
                 var mineRoot=new CombatRules.DamageContext();
-                foreach(var e in CombatRules.Targets(r,m.x,m.z,1.12f,12)){CombatRules.Hit(r,e,1.2f*damage*N(r,"mine"),"mine",fx,1,root:mineRoot);if(e.hp>0&&CombatRules.Pair(r,"mine","frost"))e.slow=Math.Max(e.slow,2);}
+                foreach(var e in CombatRules.Targets(r,m.x,m.z,1.12f,12,includeCloaked:true)){CombatRules.Hit(r,e,1.2f*damage*N(r,"mine"),"mine",fx,1,root:mineRoot);if(e.hp>0&&CombatRules.Pair(r,"mine","frost"))e.slow=Math.Max(e.slow,2);}
             }
             TickAuxiliary(r,dt,fx);
             if(N(r,"medic")>0&&r.medicClock<=0&&r.hp<CombatRules.MaxHp(r)){r.hp=Math.Min(CombatRules.MaxHp(r),r.hp+CombatRules.MaxHp(r)*.03f*N(r,"medic"));r.medicClock=8;r.medicLast=r.activeTime;var p=MedicPosition(r);fx?.Invoke(p.x,p.z,r.x,r.z,"medic-pulse");}

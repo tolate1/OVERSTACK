@@ -225,8 +225,10 @@ namespace Overstack {
         }
         public static float Distance(float x,float z,float a,float b){float dx=x-a,dz=z-b;return (float)Math.Sqrt(dx*dx+dz*dz);}
         public static bool Cloaked(Expedition r,EnemyState e)=>e.kind=="chameleon"&&e.cloaked&&e.wind<=0&&Distance(r.x,r.z,e.x,e.z)>1.1f;
-        public static IEnumerable<EnemyState> Targets(Expedition r,float x,float z,float radius,int limit,EnemyState exclude=null)=>
-            r.enemies.Where(e=>e!=exclude&&e.hp>0&&Distance(x,z,e.x,e.z)<=radius&&!Cloaked(r,e)).OrderBy(e=>Distance(x,z,e.x,e.z)).ThenBy(e=>e.id).Take(limit).ToArray();
+        // Source targetFrom includes cloaked enemies. Directed aiming opts
+        // out; area/proc selection opts in explicitly at each call site.
+        public static IEnumerable<EnemyState> Targets(Expedition r,float x,float z,float radius,int limit,EnemyState exclude=null,bool includeCloaked=false)=>
+            r.enemies.Where(e=>e!=exclude&&e.hp>0&&Distance(x,z,e.x,e.z)<radius&&(includeCloaked||!Cloaked(r,e))).OrderBy(e=>Distance(x,z,e.x,e.z)).ThenBy(e=>e.id).Take(limit).ToArray();
         public static bool Arrivals(Expedition r,Effect fx=null){
             if(r.phase!="combat"||r.hp<=0||r.reserve.Count==0)return false;
             if(r.arrivals.Count==0&&(r.roomTime>=r.reserveAt-.8f||r.enemies.All(e=>e.hp<=0))){
@@ -293,7 +295,7 @@ namespace Overstack {
                 }
                 if(N(r,"blast")>0&&((mask&2)==0||Pair(r,"blast","surge")&&source=="blast"&&chain<3)){
                     int level=(mask&2)==0?0:chain;
-                    foreach(var o in Targets(r,e.x,e.z,1.56f,12,e)){
+                    foreach(var o in Targets(r,e.x,e.z,1.56f,12,e,includeCloaked:true)){
                         if(!CanSecondary(r,root,depth+1))break;
                         fx?.Invoke(e.x,e.z,o.x,o.z,"blast");
                         Hit(r,o,.65f*baseDamage*N(r,"blast")*(float)Math.Pow(.65,level),"blast",fx,depth+1,mask|2,level+1,root,.20f);
@@ -309,7 +311,7 @@ namespace Overstack {
                     Hit(r,e,.35f*baseDamage*N(r,"needle"),"needle",fx,depth+1,mask|8,chain,root,0);
             }
             if(N(r,"storm")>0&&(mask&16)==0&&RandomCombat(r)<(1-Math.Pow(.92,N(r,"storm")))*coef)
-                foreach(var o in Targets(r,e.x,e.z,3.2f,5,e)){
+                foreach(var o in Targets(r,e.x,e.z,3.2f,5,e,includeCloaked:true)){
                     if(!CanSecondary(r,root,depth+1))break;
                     fx?.Invoke(e.x,e.z,o.x,o.z,"storm");
                     Hit(r,o,.6f*baseDamage*N(r,"storm"),"storm",fx,depth+1,mask|16,chain,root,.25f);
@@ -317,7 +319,7 @@ namespace Overstack {
             if(N(r,"frost")>0&&e.hp>0&&RandomCombat(r)<(1-Math.Pow(.8,N(r,"frost")))*coef)e.slow=2;
             if(N(r,"spark")>0&&(mask&1)==0&&RandomCombat(r)<(1-Math.Pow(.82,N(r,"spark")))*coef){
                 bool conductive=Pair(r,"spark","frost");
-                var candidates=Targets(r,e.x,e.z,2.2f,conductive?int.MaxValue:2,e);
+                var candidates=Targets(r,e.x,e.z,2.2f,conductive?int.MaxValue:2,e,includeCloaked:true);
                 var targets=conductive?candidates.OrderByDescending(o=>o.slow>0).ThenBy(o=>Distance(e.x,e.z,o.x,o.z)).ThenBy(o=>o.id).Take(2):candidates;
                 foreach(var o in targets){
                     if(!CanSecondary(r,root,depth+1))break;
@@ -326,7 +328,7 @@ namespace Overstack {
                 }
             }
             if(N(r,"bounce")>0&&(mask&4)==0&&RandomCombat(r)<(1-Math.Pow(.75,N(r,"bounce")))*coef)
-                foreach(var o in Targets(r,e.x,e.z,2.9f,1,e)){
+                foreach(var o in Targets(r,e.x,e.z,2.9f,1,e,includeCloaked:true)){
                     if(!CanSecondary(r,root,depth+1))break;
                     fx?.Invoke(e.x,e.z,o.x,o.z,"bounce");
                     Hit(r,o,.75f*baseDamage,"bounce",fx,depth+1,mask|4,chain,root,.45f);
@@ -338,7 +340,7 @@ namespace Overstack {
             if(r.damperArmed&&N(r,"damper")>0){r.damperArmed=false;amount*=1-Math.Min(.70f,Math.Min(.60f,.35f+.10f*(N(r,"damper")-1))+(Pair(r,"damper","shell")?.10f:0));fx?.Invoke(r.x,r.z,r.x,r.z,"damper-absorb");}
             r.hp=Math.Max(0,r.hp-amount);r.invulnerability=.38f;fx?.Invoke(r.x,r.z,r.x,r.z,"player-hit");
             if(r.phase=="combat"&&r.hp>0&&r.hp<=MaxHp(r)*.4f&&N(r,"inverter")>0&&r.inverterClock<=0){
-                var targets=Targets(r,r.x,r.z,1.4f,5).ToArray();
+                var targets=Targets(r,r.x,r.z,1.4f,5,includeCloaked:true).ToArray();
                 if(targets.Length>0){
                     r.inverterClock=12;var root=new DamageContext{relay=true};
                     foreach(var e in targets){fx?.Invoke(r.x,r.z,e.x,e.z,"inverter");Hit(r,e,Damage(r)*N(r,"inverter"),"inverter",fx,1,2,0,root);}
