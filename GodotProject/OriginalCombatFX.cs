@@ -27,7 +27,7 @@ namespace Overstack {
         }
         Node3D FXRoot(string name){var n=new Node3D{Name=name};world.AddChild(n);return n;}
         void AddNativeFX(Node3D root,string group,float life,int priority,Action<float,float> update){
-            int limit=group=="smoke"?6:group=="wreck"?12:group=="hit"?24:group=="beam"?28:100;
+            int limit=group=="smoke"?6:group=="wreck"?12:group=="hit"?24:group=="beam"?28:group=="feel"?48:100;
             var matching=nativeFX.Where(e=>e.group==group).ToArray();
             NativeFX victim=null;
             if(matching.Length>=limit){victim=matching.FirstOrDefault(e=>e.priority<=priority);if(victim==null){Remove(root);return;}}

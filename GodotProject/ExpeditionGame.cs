@@ -153,13 +153,13 @@ namespace Overstack {
         void FX(float x,float z,float tx,float tz,string kind){
             var a=P(x,z);var b=P(tx,tz);
             if(kind=="boss-armor-hit"){RegisterBossArmorHit((int)tx,tz);return;}
-            if(kind=="enemy-body-impact"){RegisterEnemyImpact((int)tx,x,z,tz>0);return;}
+            if(kind=="enemy-body-impact"){RegisterEnemyImpact((int)tx,x,z,tz>0);OriginalFeelImpact(a,P(R.x,R.z),tz>0);return;}
             if(kind=="player-hit"){Cue("player-hit");return;}
             if(kind=="hit-number"||kind=="critical-number"){OriginalHitNumber(a,tx,kind=="critical-number");return;}
             if(kind=="kill"){
                 var e=R.enemies.FirstOrDefault(o=>o.hp<=0&&CombatRules.Distance(o.x,o.z,x,z)<.001f);
-                bool boss=e?.kind=="boss";float r=e==null?.18f:CombatRules.Enemies[e.kind].radius/ArtPixelsPerUnit;
-                if(e!=null)OriginalWreck(e);
+                bool boss=e?.kind=="boss";float r=e==null?.18f:CombatRules.EnemyRadius(e)/ArtPixelsPerUnit;
+                if(e!=null){OriginalWreck(e);OriginalFeelBreak(a,r,e.kind);}
                 OriginalKill(a,r,boss);Cue(boss?"boss-impact":"enemy-break");return;
             }
             if(kind=="dash"){OriginalDash(a,b);Cue("dash-burst");return;}
@@ -197,6 +197,7 @@ namespace Overstack {
             if(kind=="lance-impact"){OriginalLanceImpact(a);return;}
             if(kind=="escort"||kind=="outpost"){OriginalAuxiliaryShot(a,b,kind=="escort");return;}
             OriginalBeam(a,b,kind);
+            if(kind=="shot"||kind=="crit")OriginalFeelShot(a,b,R.hull);
             if(kind=="shot"||kind=="crit")Cue(R.hull=="tank"||kind=="crit"?"rail-shot":"pulse-shot");else if(kind=="rail")Cue("rail-shot");else if(kind=="tesla")Cue("tesla-arc");
         }
         void SyncArt(float dt){
@@ -877,6 +878,7 @@ namespace Overstack {
                 await VerifyBossArmorAndArrival();
                 await VerifyHullIndicators();
                 await VerifyEnemyStatusArt();
+                await VerifyFeelCombatFX();
                 await VerifyBasicEnemyBehavior();
                 await VerifyEnergyCells();
                 await VerifyTacticalEnemies();
