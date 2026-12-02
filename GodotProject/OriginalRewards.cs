@@ -93,7 +93,7 @@ namespace Overstack {
                 var a=CombatRules.Artifact(rewardChoice);var m=RewardMetric(R,rewardChoice);
                 Text(page,RewardRarity(rewardChoice)+" · "+m.label+": "+m.before+" → "+m.after+". "+a.description+" "+m.extra,20,632,440,108,16,Muted);
             }
-            Btn(page,R.room==16?"К эвакуации ↑":"Взять и продолжить ↑",16,774,448,60,()=>AcquireReward(true),true,rewardChoice!=null);
+            Btn(page,R.room==16?"К эвакуации ↑":"Взять и продолжить ↑",16,774,448,60,BeginSourceFeed,true,rewardChoice!=null);
         }
         void RenderSupply(){
             Header("Снабжение","Сектор "+R.room+" · Осколки "+R.shards,R.phase=="supply"?null:()=>Switch("world"));
