@@ -167,7 +167,10 @@ namespace Overstack {
                 ImpactRing(x,z,kind=="phase"?1.3f:kind=="mine"?1.12f:kind=="mortar"?.82f:.32f,new Color("#e0c47c"));
                 return;
             }
-            if(kind=="rocket")OriginalSmoke(b,.48f,.72f,Mathf.Atan2(tz-z,tx-x));
+            if(kind=="rocket"){OriginalRocketImpact(b,.98f,Mathf.Atan2(tz-z,tx-x));Cue("enemy-break");return;}
+            if(kind=="lance"){OriginalLance(a,b);Cue("rail-shot");return;}
+            if(kind=="lance-impact"){OriginalLanceImpact(a);return;}
+            if(kind=="escort"||kind=="outpost"){OriginalAuxiliaryShot(a,b,kind=="escort");return;}
             OriginalBeam(a,b,kind);
             if(kind=="shot"||kind=="crit")Cue(R.hull=="tank"||kind=="crit"?"rail-shot":"pulse-shot");else if(kind=="rail")Cue("rail-shot");else if(kind=="tesla")Cue("tesla-arc");
         }
@@ -831,6 +834,7 @@ namespace Overstack {
                 await Capture("original_combat_fx");
                 await VerifyProjectilePresentation();
                 await VerifyOriginalWreck();
+                await VerifyArtifactFX();
                 AdvanceNativeFX(2);
                 if(nativeFX.Count!=0)throw new Exception("Original FX cleanup");
                 await VerifyExpeditionRoute();

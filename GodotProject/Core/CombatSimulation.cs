@@ -127,8 +127,10 @@ namespace Overstack {
             var lance=Target(r,4.4f);
             if(N(r,"lance")>0&&lance!=null&&r.lanceClock<=0){
                 float dx=lance.x-r.x,dz=lance.z-r.z,l=Math.Max(.001f,Dist(r,lance));
-                fx?.Invoke(r.x,r.z,r.x+dx/l*4.4f,r.z+dz/l*4.4f,"rail");
-                foreach(var e in r.enemies.Where(e=>e.hp>0).Where(e=>{float x=e.x-r.x,z=e.z-r.z,t=(x*dx+z*dz)/l;return t>0&&t<4.4f&&Math.Abs(x*dz-z*dx)/l<.35f;}).OrderBy(e=>Dist(r,e)).Take(3).ToArray())CombatRules.Hit(r,e,damage*1.4f*N(r,"lance"),"lance",fx,1);
+                fx?.Invoke(r.x,r.z,r.x+dx/l*4.4f,r.z+dz/l*4.4f,"lance");
+                foreach(var e in r.enemies.Where(e=>e.hp>0).Where(e=>{float x=e.x-r.x,z=e.z-r.z,t=(x*dx+z*dz)/l;return t>0&&t<4.4f&&Math.Abs(x*dz-z*dx)/l<.35f;}).OrderBy(e=>Dist(r,e)).Take(3).ToArray()){
+                    fx?.Invoke(e.x,e.z,e.x,e.z,"lance-impact");CombatRules.Hit(r,e,damage*1.4f*N(r,"lance"),"lance",fx,1);
+                }
                 r.lanceClock=4.5f;
             }
             var rocket=Target(r,3.44f);if(N(r,"rocket")>0&&rocket!=null&&r.rocketClock<=0){
