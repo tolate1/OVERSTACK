@@ -158,7 +158,7 @@ namespace Overstack {
                 R.hp=CombatRules.MaxHp(R);UpdateHUD();await Capture("battle_hud_reference");
                 int room=R.room;R.room=17;UpdateHUD();
                 if(sectorHud.Text!="01 / 16")throw new Exception("Cycle route");
-                R.room=room;R.enemies.Clear();R.reserve.Clear();var boss=CombatRules.Spawn(R,"boss",0,2,2);
+                R.room=4;R.crate=Rules.Generate(R.seed,4);R.enemies.Clear();R.reserve.Clear();var boss=CombatRules.Spawn(R,"boss",0,2,2);
                 boss.hp=boss.maxHp*.5f;boss.phase2=true;Rebuild();dirty=false;BuildPage();
                 if(!battleBossTrack.Visible||battleEnemyTrack.Visible||Math.Abs(battleBossTrack.Value-.5f)>.001f||!battleBossName.Text.EndsWith(" · II"))throw new Exception("Boss HUD");
                 await Capture("battle_hud_boss_reference");

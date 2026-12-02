@@ -46,14 +46,27 @@ namespace Overstack {
             if(bold)BoldHud(l);if(right)l.HorizontalAlignment=HorizontalAlignment.Right;
             return l;
         }
+        static float SalvageMeasure(Font font,string value,int size)=>font.GetStringSize(value,HorizontalAlignment.Left,-1,size).X;
+        void FitSalvageLine(Label label,int size,int minimum,float width,float height){
+            label.TextOverrunBehavior=TextServer.OverrunBehavior.TrimEllipsis;
+            label.AutowrapMode=TextServer.AutowrapMode.Off;
+            var font=label.GetThemeFont("font");
+            while(size>minimum&&SalvageMeasure(font,label.Text,size)>width-2)size--;
+            label.AddThemeFontSizeOverride("font_size",size);
+            label.Size=new Vector2(width,height);
+        }
         void SalvageTitle(string kicker,string title,float y,Action back=null,string value=null){
             float x=24;
             if(back!=null){SalvageButton("‹",24,y,66,66,back,true,"#27352e","#56695b",38,9);x=102;}
-            float right=value==null?456:344;
+            float valueWidth=value==null?0:Mathf.Clamp(SalvageMeasure(HudBoldFont(),value,19)+10,54,136);
+            float right=value==null?456:456-valueWidth-8;
             SalvageText(kicker,x,y+1,right-x,20,14,salvageMuted);
             salvageName=SalvageText(title,x,y+22,right-x,43,23,salvageInk,true);
-            if(value!=null)salvageValue=SalvageText(value,344,y+10,112,46,19,salvageGold,true,true);
-            else salvageValue=null;
+            FitSalvageLine(salvageName,23,14,right-x,43);
+            if(value!=null){
+                salvageValue=SalvageText(value,456-valueWidth,y+10,valueWidth,46,19,salvageGold,true,true);
+                FitSalvageLine(salvageValue,19,14,valueWidth,46);
+            }else salvageValue=null;
         }
         void SalvageStrip(float x,float y,float w,float h,string bg,string edge){
             Fill(page,x,y,w,h,new Color(bg));Fill(page,x,y,3,h,new Color(edge));
@@ -79,10 +92,12 @@ namespace Overstack {
             salvageInspect=Rect(page,"SalvageInspect",24,y,432,58);
             SalvageStrip(24,y,432,58,"#202f26","#758a77");
             string title=item==null?"Выбери предмет":item.name+" · "+SalvageRarity[Math.Clamp(item.rarity,0,3)];
-            SalvageText(title,36,y+2,408,26,18,item==null?salvageInk:SalvageTint[Math.Clamp(item.rarity,0,3)],true);
+            var itemTitle=SalvageText(title,36,y+2,408,26,18,item==null?salvageInk:SalvageTint[Math.Clamp(item.rarity,0,3)],true);
+            FitSalvageLine(itemTitle,18,14,408,26);
             string details=item==null?(both?"Перетащи между хранилищами или нажми «Перенести».":"Перемести предмет в свободные ячейки."):
                 (cargoTurn?item.h:item.w)+" × "+(cargoTurn?item.w:item.h)+" · "+item.value+" кр. · "+Mathf.RoundToInt(item.value/(float)(item.w*item.h))+" кр./яч.";
-            SalvageText(details,36,y+29,408,26,15,new Color("#b4c6b5"));
+            var itemDetails=SalvageText(details,36,y+29,408,26,15,new Color("#b4c6b5"));
+            FitSalvageLine(itemDetails,15,12,408,26);
             y+=66;SalvageHoldTitle("Грузовой отсек",R.cargo.Cells+" / 30",y);
             y+=28;Grid("cargo",y,SalvageCell);
             // Max-height boss hold (4 rows) and 5-row cargo fit above
@@ -152,6 +167,11 @@ namespace Overstack {
         }
         void VerifySalvageLayout(){
             var cargoGrid=cargoGrids["cargo"].GetGlobalRect();var inspect=salvageInspect.GetGlobalRect();
+            if(salvageName.AutowrapMode!=TextServer.AutowrapMode.Off||
+                SalvageMeasure(salvageName.GetThemeFont("font"),salvageName.Text,salvageName.GetThemeFontSize("font_size"))>salvageName.Size.X+.1f||
+                salvageName.GetGlobalRect().End.Y>=96||
+                salvageValue!=null&&salvageName.GetGlobalRect().End.X>=salvageValue.GetGlobalRect().Position.X)
+                throw new Exception("Source salvage title overlaps search or value");
             if(inspect.End.Y>=cargoGrid.Position.Y||cargoGrid.End.Y>=salvageFooter.GetGlobalRect().Position.Y||cargoGrids["cargo"].Cell!=48)throw new Exception("Source salvage layout");
             if(cargoGrids.TryGetValue("crate",out var c)&&c.GetGlobalRect().End.Y>=inspect.Position.Y)throw new Exception("Source inspect not between holds");
         }
@@ -169,8 +189,10 @@ namespace Overstack {
                 Select("crate",first);dirty=false;BuildPage();
                 if(salvageMove.Disabled||salvageMove.Text!="Перенести")throw new Exception("Source transfer action");
                 await Capture("salvage_selected");
-                foreach(int room in new[]{1,4,8,12,16}){
-                    R.crate=Rules.Generate(R.seed,room);R.crate.opened=true;selectedId=selectedHold=null;
+                // Exercise each original long family title, including the
+                // widest name at the maximum legitimate integer value width.
+                foreach(var family in new[]{"supply","industrial","sealed","boss"}){
+                    R.crate=Rules.Generate(R.seed,family=="boss"?4:1);R.crate.family=family;R.crate.opened=true;selectedId=selectedHold=null;
                     dirty=false;BuildPage();VerifySalvageLayout();
                 }
                 GD.Print("G1_R_SALVAGE_LAYOUT_OK inspect_between=true compact=true hidden_art=true");
