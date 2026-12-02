@@ -24,7 +24,7 @@ namespace Overstack {
                 if(projectileLights.Count!=0||incomingTrace.Visible||Math.Abs(((StandardMaterial3D)originalHull.MaterialOverride).AlbedoColor.A-1)>.001f)throw new Exception("Projectile cleanup");
                 if(R.combatRng!=combat||R.spawnRng!=spawn||R.lootRng!=loot||R.hp!=hp||R.kills!=kills)throw new Exception("FX mutated combat");
                 OriginalHitNumber(P(R.x,R.z+1),14,true);
-                var number=nativeFX.Last(e=>e.root.Name.ToString().StartsWith("DamageNumber"));
+                var number=nativeFX.Last(); // Just-created hit effect; Godot may rename sibling nodes.
                 if(number.root.GetChildren().OfType<MeshInstance3D>().Count(n=>n.Visible)!=4)throw new Exception("Hit rays");
                 AdvanceNativeFX(.15f);
                 if(number.root.GetChildren().OfType<MeshInstance3D>().Any(n=>n.Visible))throw new Exception("Hit ray lifetime");
