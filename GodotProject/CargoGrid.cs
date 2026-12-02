@@ -78,7 +78,7 @@ namespace Overstack {
         public override Variant _GetDragData(Vector2 atPosition){
             if(Trade)return default;
             var p=At(atPosition);if(p==null||!Game.Known(Location,p))return default;
-            dragSource=p.Copy();released=null;rotate=Game.CargoDragTurn(Location,p.id);Game.Select(Location,p);anchor=new Vector2(Mathf.Clamp((atPosition.X/Cell-p.x)/p.w,0,.999f),Mathf.Clamp((atPosition.Y/Cell-p.y)/p.h,0,.999f));
+            dragSource=p.Copy();released=null;rotate=Game.CargoDragTurn(Location,p.id);anchor=new Vector2(Mathf.Clamp((atPosition.X/Cell-p.x)/p.w,0,.999f),Mathf.Clamp((atPosition.Y/Cell-p.y)/p.h,0,.999f));
             var data=new Godot.Collections.Dictionary{{"from",Location},{"id",p.id},{"ax",anchor.X},{"ay",anchor.Y}};
             ghost=new TextureRect{ExpandMode=TextureRect.ExpandModeEnum.IgnoreSize,Texture=GD.Load<Texture2D>("res://Assets/OriginalArt/world_item_"+p.kind+".png"),Size=new Vector2(p.w*Cell,p.h*Cell),StretchMode=TextureRect.StretchModeEnum.KeepAspectCentered,Modulate=new Color(1,1,1,.85f)};
             var preview=new Control{MouseFilter=MouseFilterEnum.Ignore};
