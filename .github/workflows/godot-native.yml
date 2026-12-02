@@ -73,6 +73,8 @@ jobs:
           grep -q G1_R_ORIGINAL_ART_OK godot-render.log
           grep -q G1_R_ENGINE_AND_MERCHANT_OK godot-render.log
           grep -q G1_R_ORIGINAL_COMBAT_OK godot-render.log
+          grep -q 'G1_R_BOSS_HARDWARE_OK.*idempotent=true' godot-render.log
+          for image in boss_reactor_4_charging boss_reactor_4_recoil boss_reactor_5_charging boss_reactor_5_recoil boss_rotor_7_charging boss_rotor_11_charging; do test -s "captures/$image.png"; done
           grep -q 'G1_R_ENEMY_MOTION_ART_OK.*exhaust_frames=299' godot-render.log
           for image in interceptor_exhaust_wind interceptor_exhaust_recoil; do test -s "captures/$image.png"; done
           grep -q 'G1_R_ENEMY_ART_FACING_OK.*source_shadow=true' godot-render.log

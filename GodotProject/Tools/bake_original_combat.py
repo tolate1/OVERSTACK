@@ -112,6 +112,63 @@ with sync_playwright() as pw:
     (out/'interceptor_exhaust.png').write_bytes(data)
     report['interceptor_exhaust']={'sha256':hashlib.sha256(data).hexdigest(),
         'poses':13,'length_samples':23,'tile':96,'pitch':98,'columns':17,'origin':[48,24]}
+    # Source hardware overlays: no procedural replacement at runtime.
+    # Rotor images contain the original clipped blades, hub and load LED.
+    rotor=page.evaluate("""()=>{
+      const atlas=document.createElement('canvas');atlas.width=392;atlas.height=196;
+      const g=atlas.getContext('2d');
+      for(let radiusIndex=0;radiusIndex<2;radiusIndex++)
+        for(let mirrored=0;mirrored<2;mirrored++)for(let hot=0;hot<2;hot++){
+          const c=document.createElement('canvas');c.width=c.height=96;
+          const q=c.getContext('2d');q.translate(48,48);q.scale(2,2);
+          kinetic431Rotor(q,0,0,radiusIndex===0?22:16,0,mirrored?-1:1,hot?1:0);
+          const d=q.getImageData(0,0,96,96).data;
+          if(d[(48*96+48)*4+3]!==255||d[3]!==0)throw Error('Rotor source geometry');
+          const n=radiusIndex*4+mirrored*2+hot;
+          g.drawImage(c,n%4*98+1,Math.floor(n/4)*98+1);
+        }
+      return atlas.toDataURL('image/png').split(',')[1];
+    }""")
+    data=base64.b64decode(rotor,validate=True)
+    assert data.startswith(b'\x89PNG\r\n\x1a\n') and struct.unpack('>II',data[16:24])==(392,196)
+    (out/'kinetic_rotor.png').write_bytes(data)
+    report['kinetic_rotor']={'sha256':hashlib.sha256(data).hexdigest(),'tile':96,'pitch':98,'frames':8,'source_scale':2}
+    # Use the sealed renderer unchanged. Charge samples preserve the source
+    # smoothstep pose, energy curve and traveling current phase. Recoil has
+    # six separate discrete states and no traveling current.
+    page.add_script_tag(content="const feedPreviewDrawing=false;const enemyPose420=e=>e.pose;"+section('function reactor430State(','function reactor430Floor('))
+    report['reactors']={}
+    for index in (4,5):
+        result=page.evaluate("""index=>{
+          const tile=192,pitch=194,cols=13,rows=13;
+          const atlas=document.createElement('canvas');atlas.width=cols*pitch;atlas.height=rows*pitch;
+          const g=atlas.getContext('2d');
+          let signatures=new Set();
+          const draw=(n,progress,pose,phase,charging)=>{
+            const c=document.createElement('canvas');c.width=c.height=tile;ctx=c.getContext('2d');
+            ctx.translate(96,96);S.activeTime=phase/(12*2.7);
+            const e={kind:'boss',bossIndex:index,hp:1,state:charging?'wind':'move',timer:1-progress,windDuration:1,pose};
+            reactor430Local(e,192);
+            const d=ctx.getImageData(0,0,tile,tile).data;
+            let visible=0;for(let i=3;i<d.length;i+=4)if(d[i]>8)visible++;
+            if(visible<50)throw Error('Empty reactor '+index+'/'+n);
+            for(let x=0;x<tile;x++)if(d[x*4+3]||d[((tile-1)*tile+x)*4+3])throw Error('Reactor vertical clipping');
+            for(let y=0;y<tile;y++)if(d[(y*tile)*4+3]||d[(y*tile+tile-1)*4+3])throw Error('Reactor horizontal clipping');
+            signatures.add(c.toDataURL());g.drawImage(c,n%cols*pitch+1,Math.floor(n/cols)*pitch+1);
+          };
+          for(let j=0;j<=12;j++){let p=j/12,pose=Math.round(6*p*p*(3-2*p));
+            for(let phase=0;phase<12;phase++)draw(j*12+phase,p,pose,phase,true);
+          }
+          for(let pose=-1;pose>=-6;pose--)draw(156-pose-1,0,pose,0,false);
+          if(signatures.size<100)throw Error('Insufficient reactor motion '+index);
+          return atlas.toDataURL('image/png').split(',')[1];
+        }""",index)
+        data=base64.b64decode(result,validate=True)
+        assert data.startswith(b'\x89PNG\r\n\x1a\n') and struct.unpack('>II',data[16:24])==(2522,2522)
+        name='reactor_'+str(index)
+        (out/(name+'.png')).write_bytes(data)
+        report['reactors'][name]={'sha256':hashlib.sha256(data).hexdigest(),'tile':192,'pitch':194,
+            'columns':13,'charge_samples':13,'phase_samples':12,'recoil_samples':6,'frames':162}
     for index in range(12):
         for stage in range(4):bake(f'boss_{index}_armor_{stage}','boss',index,stage)
     # The original smokeArt454() is isolated from source, not re-painted.
@@ -245,4 +302,4 @@ with sync_playwright() as pw:
     browser.close()
 assert len(report['atlases'])==60 and len(report['fx'])==5 and len(report['hull_evolution'])==5
 (out/'provenance.json').write_text(json.dumps(report,indent=2)+'\n',encoding='utf-8')
-print('G1_R_ORIGINAL_COMBAT_BAKE_OK: 60 atlases, 780 source pose frames; 5 evolution atlases, 30 source comparisons; 121 lance poses; 299 interceptor exhaust frames')
+print('G1_R_ORIGINAL_COMBAT_BAKE_OK: 60 atlases, 780 source pose frames; 5 evolution atlases, 30 source comparisons; 121 lance poses; 299 interceptor exhaust frames; 8 rotor tiles; 324 reactor frames')

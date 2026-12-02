@@ -12,6 +12,11 @@ namespace Overstack {
             public MeshInstance3D designation;
             public MeshInstance3D body,shadowA,shadowB,exhaust;
             public int exhaustFrame=-1;
+            public float artSize;
+            public MeshInstance3D reactor;
+            public MeshInstance3D[] rotors;
+            public int reactorFrame=-1,rotorLoad=-1;
+            public float rotorTime=-1,rotorAngle,rotorSpeed=.65f;
             public double impactAt=-100;
             public float impactLife=.19f;
             public Vector2 impactDirection;
@@ -61,7 +66,7 @@ namespace Overstack {
             float r=CombatRules.EnemyRadius(e);
             float size=r*(e.cryo?2.3f:boss?(index<4?3.75f:3.45f)*BossArtScale[index]:e.kind=="mite"?3.35f:e.kind=="dart"||e.kind=="ram"?2.85f:3.40f)/ArtPixelsPerUnit;
             var n=new Node3D{Name="OriginalEnemy_"+e.id};world.AddChild(n);
-            var v=new EnemyVisual{lastHp=e.hp,lastWind=e.wind};
+            var v=new EnemyVisual{lastHp=e.hp,lastWind=e.wind,artSize=size};
             v.pivot=new Node3D{Name="ChassisPivot"};n.AddChild(v.pivot);
             string key=EnemyAtlas(e,ArmorStage(e.hp,e.maxHp));
             v.body=OriginalPlane(v.pivot,"Chassis",key,size,size,new Vector2(.5f,.5f),.23f,0);
@@ -79,6 +84,7 @@ namespace Overstack {
                 v.shadowA=OriginalPlane(n,"ContactShadow","fx_enemy_contact_shadow",3*r/ArtPixelsPerUnit,3*r/ArtPixelsPerUnit,new Vector2(.5f,.5f),.008f,-5);
                 v.shadowA.Position+=ArtOffset(3,r*.25f+3);
             }
+            BuildBossHardware(e,v);
             originalEnemyVisuals.Add(e.id,v);
             SyncOriginalEnemy(e,n);
             return n;
@@ -110,6 +116,7 @@ namespace Overstack {
             ((StandardMaterial3D)v.body.MaterialOverride).AlbedoColor=new Color(brightness,brightness,brightness,alpha);
             SyncEnemyImpact(e,v,Time.GetTicksMsec()/1000.0);
             SyncInterceptorExhaust(e,v,pose,brightness>1);
+            SyncBossHardware(e,v,pose);
             SyncHeatMarks(e,n,v);
             SyncDesignation(e,n,v);
         }
