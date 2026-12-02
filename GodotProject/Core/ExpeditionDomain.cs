@@ -81,6 +81,9 @@ namespace Overstack {
         public OutpostState outpost;
         public RocketState rocket;
         public float lanceLast=-100,lanceAngle,escortLast=-100,escortAngle,medicLast=-100;
+        // A designation is an optional, room-scoped target reference. Zero is none.
+        public int fireLinkId,fireLinkRoom;
+        public float fireLinkUntil;
         public uint combatRng,lootRng,spawnRng; public bool combatInitialized,bonusActive,bonusUsed,supplyVisited,repaired;
         public int nextEnemyId=1,focusId,focusHits,kills;
         public string encounter;

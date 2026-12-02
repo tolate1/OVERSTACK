@@ -9,6 +9,7 @@ namespace Overstack {
         sealed class EnemyVisual {
             public Node3D pivot,shadowPivot;
             public Node3D heatMarks;
+            public MeshInstance3D designation;
             public MeshInstance3D body,shadowA,shadowB;
             public int pose=99,armor=-1;
             public float lastHp,lastWind,fireAt=-100,hitAt=-100;
@@ -89,6 +90,7 @@ namespace Overstack {
             float brightness=time-v.hitAt<.12f?1.7f:1;
             ((StandardMaterial3D)v.body.MaterialOverride).AlbedoColor=new Color(brightness,brightness,brightness,alpha);
             SyncHeatMarks(e,n,v);
+            SyncDesignation(e,n,v);
         }
         void VerifyOriginalCombatArt(){
             foreach(var kind in CombatRules.Enemies.Keys){

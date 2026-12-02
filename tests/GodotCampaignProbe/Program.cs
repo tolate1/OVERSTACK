@@ -182,8 +182,35 @@ static class Probe {
         if(list.Take(4).Any(e=>e.hp>=10000||e.heatUntil!=3)||list[4].hp!=10000||r.lanceClock!=4.5f)throw new Exception("Lance paired finite segment / heat");
         Console.WriteLine("GODOT_LANCE_DOMAIN_OK paired range=5 limit=4 thermal mark");
     }
+    static void CheckAuxiliary(){
+        var r=new Expedition{hull="scout",hp=100,phase="combat",x=0,z=0};
+        CombatRules.Initialize(r);
+        foreach(string id in new[]{"escort","outpost","medic","reflect","orbit","spring"})CombatRules.Grant(r,id);
+        var p=CombatSimulation.EscortPosition(r);
+        var marked=CombatRules.Spawn(r,"ram",p.x,p.z+.5f);marked.hp=marked.maxHp=10000;
+        var near=CombatRules.Spawn(r,"ram",0,2.5f);near.hp=near.maxHp=10000;
+        var events=new List<string>();
+        CombatRules.Effect fx=(x,z,tx,tz,kind)=>events.Add(kind);
+        r.escortClock=0;CombatSimulation.TickAuxiliary(r,0,fx);
+        if(r.fireLinkId!=marked.id||Math.Abs(r.fireLinkUntil-2.2f)>.001f||r.escortClock!=1.2f)throw new Exception("Escort designation");
+        r.outpost=new OutpostState{x=marked.x,z=marked.z+.6f,shot=0};
+        near.x=r.outpost.x;near.z=r.outpost.z+.05f;
+        float hp=marked.hp,damage=CombatRules.Damage(r);
+        CombatSimulation.TickAuxiliary(r,0,fx);
+        if(Math.Abs(marked.hp-(hp-.9f*damage))>.01f||near.hp!=10000||r.fireLinkId!=0||r.outpost.shot!=.8f||events.Count(k=>k=="fire-link")!=1)throw new Exception("Coordinated priority and damage");
+        r.outpost.shot=0;CombatSimulation.TickAuxiliary(r,0,fx);
+        if(Math.Abs(near.hp-(10000-.6f*damage))>.01f||events.Count(k=>k=="fire-link")!=1)throw new Exception("Designation consumed");
+        r.fireLinkId=marked.id;r.fireLinkRoom=r.room;r.fireLinkUntil=2.2f;r.activeTime=2.2f;
+        if(CombatSimulation.IsDesignated(r,marked))throw new Exception("Designation expired");
+        r.fireLinkUntil=5;r.fireLinkRoom=r.room+1;
+        if(CombatSimulation.IsDesignated(r,marked))throw new Exception("Cross-room designation");
+        r.medicClock=3; if(!CombatSimulation.ServiceLoop(r,fx)||r.medicClock!=1)throw new Exception("Service reduction");
+        if(!CombatSimulation.ServiceLoop(r,fx)||r.medicClock!=0||CombatSimulation.ServiceLoop(r,fx))throw new Exception("Service clamp");
+        r.phase="reward";r.medicClock=8;if(CombatSimulation.ServiceLoop(r,fx)||r.medicClock!=8)throw new Exception("Service outside combat");
+        Console.WriteLine("GODOT_AUX_DOMAIN_OK priority single consume expiry room scope service clamp");
+    }
     static int Main(string[] args){
-        CheckRocket();CheckLance();
+        CheckRocket();CheckLance();CheckAuxiliary();
         var attempts=new List<Attempt>();
         foreach(int seed in new[]{12345,20261201,777})
             foreach(string hull in new[]{"scout","tank","striker","vector","frontier"}){

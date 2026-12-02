@@ -10,7 +10,7 @@ namespace Overstack {
         public static bool VisitSupply(Expedition r){
             if(r.phase!="exit"||r.trade!=null&&!r.trade.done||r.room==16||!Rules.ShopRoom(r.room+1))return false;
             r.room++;r.phase="supply";r.trade=null;r.crate=null;
-            r.enemies.Clear();r.reserve.Clear();r.projectiles.Clear();r.mines.Clear();r.outpost=null;r.rocket=null;
+            r.enemies.Clear();r.reserve.Clear();r.projectiles.Clear();r.mines.Clear();r.outpost=null;r.rocket=null;r.fireLinkId=0;r.fireLinkRoom=0;r.fireLinkUntil=0;
             r.supplyVisited=false;r.repaired=false;r.supply.Clear();CombatRules.PrepareSupply(r);
             return true;
         }

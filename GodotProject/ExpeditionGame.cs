@@ -171,6 +171,8 @@ namespace Overstack {
             if(kind=="rocket-impact"){OriginalRocketImpact(a,tx,tz);Cue("enemy-break");return;}
             if(kind=="thermal-impact"){OriginalThermalImpact(a);return;}
             if(kind=="medic-pulse"){OriginalMedicPulse(a,b);return;}
+            if(kind=="fire-link"){OriginalFireLink(a,b);return;}
+            if(kind=="service-loop"){OriginalServiceLoop(a,b);return;}
             if(kind=="lance"){OriginalLance(a,b);Cue("rail-shot");return;}
             if(kind=="lance-impact"){OriginalLanceImpact(a);return;}
             if(kind=="escort"||kind=="outpost"){OriginalAuxiliaryShot(a,b,kind=="escort");return;}
@@ -318,7 +320,7 @@ namespace Overstack {
         void StartTrade(){
             var t=Rules.Quote(R,selection);if(t==null)return;
             FreezeTradeThreat(R,t);tradeAbortConfirm=false;
-            if(Commit(()=>{R.trade=t;R.enemies.Clear();R.projectiles.Clear();R.mines.Clear();R.outpost=null;R.rocket=null;R.reserve.Clear();R.encounter="trade466";R.roomTime=0;
+            if(Commit(()=>{R.trade=t;R.enemies.Clear();R.projectiles.Clear();R.mines.Clear();R.outpost=null;R.rocket=null;R.fireLinkId=0;R.fireLinkRoom=0;R.fireLinkUntil=0;R.reserve.Clear();R.encounter="trade466";R.roomTime=0;
                 if(t.relays>0){
                     SpawnTradeGuard(t,t.buyer=="runner"?"ram":"dart",0,3.744f);
                     if(t.buyer=="runner")SpawnTradeGuard(t,"mortar",2.304f,3.64f);
@@ -351,13 +353,13 @@ namespace Overstack {
                 if(!after.complete&&before.index==after.index&&before.phase!="seat"&&after.phase=="seat")Cue("loot-place");
             }
             if(t.held>=t.required&&t.relayDone>=t.relays&&R.enemies.Count==0){
-                bool ok=false;if(Commit(()=>{ok=Rules.Settle(profile);if(ok){R.projectiles.Clear();R.mines.Clear();R.outpost=null;R.rocket=null;}})&&ok){Cue("sale-transfer");Switch("receipt");}else{message="Расчёт приостановлен.";Switch("settleError");}
+                bool ok=false;if(Commit(()=>{ok=Rules.Settle(profile);if(ok){R.projectiles.Clear();R.mines.Clear();R.outpost=null;R.rocket=null;R.fireLinkId=0;R.fireLinkRoom=0;R.fireLinkUntil=0;}})&&ok){Cue("sale-transfer");Switch("receipt");}else{message="Расчёт приостановлен.";Switch("settleError");}
             }
         }
         void Abort(){
             if(!Pending||profile.receipts.Any(p=>p.id==R.trade.id))return;
             if(!tradeAbortConfirm){tradeAbortConfirm=true;dirty=true;return;}
-            if(Commit(()=>{R.trade.done=R.trade.aborted=true;R.enemies.Clear();R.projectiles.Clear();R.mines.Clear();R.outpost=null;R.rocket=null;})){tradeAbortConfirm=false;Switch("world");}
+            if(Commit(()=>{R.trade.done=R.trade.aborted=true;R.enemies.Clear();R.projectiles.Clear();R.mines.Clear();R.outpost=null;R.rocket=null;R.fireLinkId=0;R.fireLinkRoom=0;R.fireLinkUntil=0;})){tradeAbortConfirm=false;Switch("world");}
         }
         void Hangar(){
             CancelHangarDemo();
@@ -842,6 +844,7 @@ namespace Overstack {
                 await VerifyLanceMount();
                 await VerifyHullEvolution();
                 await VerifyAuxiliaryArt();
+                await VerifyAuxiliarySynergies();
                 AdvanceNativeFX(2);
                 if(nativeFX.Count!=0)throw new Exception("Original FX cleanup");
                 await VerifyExpeditionRoute();
