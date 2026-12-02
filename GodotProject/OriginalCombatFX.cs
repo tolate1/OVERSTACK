@@ -223,22 +223,6 @@ namespace Overstack {
             });
             if(boss)OriginalSmoke(center,radius,1.1f,0);
         }
-        void OriginalWreck(EnemyState e){
-            if(!originalEnemyVisuals.TryGetValue(e.id,out var visual))return;
-            var root=FXRoot("OriginalWreck");root.Position=P(e.x,e.z,.02f);
-            var size=visual.body.GetAabb().Size;
-            var wreck=OriginalPlane(root,"Wreck",EnemyAtlas(e,Math.Max(0,visual.armor)),size.X,size.Z,new Vector2(.5f,.5f),.015f,-3);
-            SetPoseMaterial(wreck,OriginalTexture(EnemyAtlas(e,Math.Max(0,visual.armor))),visual.pose);
-            root.Rotation=visual.pivot.Rotation;
-            var mat=(StandardMaterial3D)wreck.MaterialOverride;
-            float life=e.kind=="boss"?1.1f:.72f;
-            // Original wreck duration and pose, approximate darkening/dispersal
-            // until the original layered fragment renderer is ported.
-            AddNativeFX(root,"wreck",life,3,(p,left)=>{
-                mat.AlbedoColor=new Color(.40f,.35f,.31f,left*.88f);
-                wreck.Scale=new Vector3(1+.15f*p,1,1+.15f*p);
-            });
-        }
         void OriginalDash(Vector3 a,Vector3 b){
             var root=FXRoot("OriginalDash");
             var trace=GradientMesh(root,"DashTrace",t=>{

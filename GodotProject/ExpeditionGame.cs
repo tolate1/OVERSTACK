@@ -830,6 +830,7 @@ namespace Overstack {
                 VerifyOriginalFX();
                 await Capture("original_combat_fx");
                 await VerifyProjectilePresentation();
+                await VerifyOriginalWreck();
                 AdvanceNativeFX(2);
                 if(nativeFX.Count!=0)throw new Exception("Original FX cleanup");
                 await VerifyExpeditionRoute();
