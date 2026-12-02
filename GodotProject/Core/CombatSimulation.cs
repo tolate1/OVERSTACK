@@ -263,7 +263,7 @@ namespace Overstack {
             }
             if(r.enemies.Any(e=>e.hp>0&&e.wind>0&&e.wind<=.30f&&(e.kind=="sniper"||e.kind=="interceptor"||e.kind=="turret"||e.kind=="chameleon")&&
                 TacticalEnemyZones(e).Any(z=>TacticalEnemyHit(z,ox,oz,.16f))&&!TacticalEnemyZones(e).Any(z=>TacticalEnemyHit(z,r.x,r.z,.26f))))return true;
-            if(r.enemies.Any(e=>e.hp>0&&e.kind=="boss"&&e.wind>0&&e.wind<=.30f&&e.attackPattern!="volley"&&BossTactics.Zones(r,e).Any(zone=>zone.Hits(ox,oz,.16f))&&!BossTactics.Zones(r,e).Any(zone=>zone.Hits(r.x,r.z,.26f))))return true;
+            if(r.enemies.Any(e=>e.hp>0&&e.kind=="boss"&&e.wind>0&&e.wind<=.30f&&e.attackPattern!="volley"&&BossTactics.Zones(r,e).Any(zone=>BossTactics.Hits(zone,ox,oz,.16f))&&!BossTactics.Zones(r,e).Any(zone=>BossTactics.Hits(zone,r.x,r.z,.26f))))return true;
             return r.enemies.Any(e=>e.hp>0&&e.wind>0&&e.wind<=.30f&&e.kind=="mortar"&&(e.cryo?CryoZone(e).Hits(ox,oz,.16f)&&!CryoZone(e).Hits(r.x,r.z,.26f):CombatRules.Distance(ox,oz,e.aimX,e.aimZ)<1.02f&&CombatRules.Distance(r.x,r.z,e.aimX,e.aimZ)>1.12f));
         }
         public static void Dash(Expedition r,CombatRules.Effect fx){
@@ -478,7 +478,7 @@ namespace Overstack {
             foreach(var p in r.projectiles){
                 float oldX=p.x,oldZ=p.z;p.x+=p.vx*dt;p.z+=p.vz*dt;p.life-=dt;
                 float dx=p.x-oldX,dz=p.z-oldZ,den=Math.Max(.00001f,dx*dx+dz*dz),t=Clamp(((r.x-oldX)*dx+(r.z-oldZ)*dz)/den,0,1);
-                if(CombatRules.Distance(r.x,r.z,oldX+t*dx,oldZ+t*dz)<(p.source=="dart"||p.source=="repair"||p.source=="engineer"?.28f:.28f+p.radius)){
+                if(CombatRules.Distance(r.x,r.z,oldX+t*dx,oldZ+t*dz)<(p.source=="dart"||p.source=="repair"||p.source=="engineer"||p.source=="boss"?.28f:.28f+p.radius)){
                     p.life=0;
                     if(r.invulnerability<=0&&N(r,"reflect")>0&&r.reflectClock<=0){r.reflectClock=Math.Max(3,(8-1.25f*(N(r,"reflect")-1))*(N(r,"shell")>0?.75f:1));var e=Target(r,3.44f);if(e!=null){Beam(fx,r.x,r.z,e,"reflect");CombatRules.Hit(r,e,.8f*damage,"reflect",fx,1);}
                         else fx?.Invoke(r.x,r.z,Clamp(r.x-p.vx*.12f,-3.6f,3.6f),Clamp(r.z-p.vz*.12f,-5.2f,5.2f),"reflect");

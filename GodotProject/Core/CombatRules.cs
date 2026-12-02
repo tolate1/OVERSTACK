@@ -184,7 +184,7 @@ namespace Overstack {
             e.cryo=kind=="mortar"&&Rules.Biome(r.room)==4;
             if(r.encounter=="swarm"&&kind=="mite"){e.damageScale=.75f;e.speedScale=1.13f;e.radiusOverride=8;}
             if(r.encounter=="crossfire"&&kind=="dart"){e.role="strafe";e.damageScale=.85f;}
-            if(mini)e.radiusOverride=19;
+            if(mini){e.radiusOverride=19;e.attack=2.1f;}
             r.enemies.Add(e);return e;
         }
         public static void Begin(Expedition r,bool bonus){

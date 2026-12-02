@@ -411,8 +411,44 @@ static class Probe {
         if(t.attack!=2.45f||r.hp>=hp)throw new Exception("Turret hit");
         Console.WriteLine("GODOT_DEPLOYMENT_DOMAIN_OK cap race alternate fallback cloak turret");
     }
+    static void CheckBossRoster(){
+        for(int id=0;id<12;id++){
+            bool mini=id>=10,classic=id<4;
+            var r=new Expedition{hull="scout",hp=100,phase="combat",room=4,x=0,z=0,roomTime=1};
+            CombatRules.Initialize(r);
+            var e=CombatRules.Spawn(r,"boss",0,2,id,mini);
+            if(mini){
+                if(e.attack!=2.1f||e.radiusOverride!=19)throw new Exception("Mini spawn");
+                r.roomTime=.5f;BossTactics.Tick(r,e,.5f,null);
+                if(e.wind!=0||Math.Abs(e.attack-1.6f)>.001f)throw new Exception("Mini intro clock");
+                r.roomTime=1;
+            }
+            e.attack=0;
+            BossTactics.Tick(r,e,0,null);
+            string expected=classic?"close":new[]{"prism","gravity","lattice","vortex","leviathan","parasite","rail","ambush"}[id-4];
+            if(e.attackPattern!=expected||e.wind<=0||BossTactics.Zones(r,e).Length==0)throw new Exception("Boss initial warning "+id);
+            e.hp=e.maxHp*.49f;
+            BossTactics.Tick(r,e,0,null);
+            if(!e.phase2||r.enemies.Count!=(mini?1:3))throw new Exception("Boss phase roster "+id);
+            if(!mini){
+                var children=r.enemies.Where(o=>o!=e).ToArray();
+                if(children.Any(o=>o.kind!=(id==4||id==8?"dart":"mite"))||Math.Abs(children[0].x-children[1].x-(classic?-2.4f:-2.56f))>.001f)throw new Exception("Boss phase reinforcements "+id);
+                if(id>=8&&children.Any(o=>o.attack!=1.6f))throw new Exception("Boss phase reinforcement cooldown");
+            }
+            r.invulnerability=1;BossTactics.Tick(r,e,e.wind+.001f,null);
+            if(e.wind!=0||e.attack<=0)throw new Exception("Boss recovery "+id);
+            e.attack=0;BossTactics.Tick(r,e,0,null);
+            if(e.wind<=0)throw new Exception("Boss next attack "+id);
+            if(mini&&e.attackPattern!=(id==10?"prism":"gravity"))throw new Exception("Mini phase alternate "+id);
+        }
+        var lane=new AttackZone{kind="lane",x=0,z=0,angle=0,length=2,half=.24f};
+        if(BossTactics.Hits(lane,-.01f,0,.16f)||BossTactics.Hits(lane,2.01f,0,.16f)||!BossTactics.Hits(lane,1,.39f,.16f))throw new Exception("Boss source lane endpoints");
+        var cycle=new Expedition{room=28};var close=new EnemyState{kind="boss",attackPattern="close",phase2=true};
+        if(Math.Abs(BossTactics.Zones(cycle,close).Single().outer-2.18f)>.001f)throw new Exception("Repeating stage radius");
+        Console.WriteLine("GODOT_BOSS_ROSTER_OK twelve variants phase reinforcements cooldown mini intro lane endpoints");
+    }
     static int Main(string[] args){
-        CheckRocket();CheckLance();CheckAuxiliary();CheckDefenseRelay();CheckProcBudget();CheckPilot();CheckEnemyCharge();CheckBasicEnemies();CheckEnergyCells();CheckTacticalEnemies();CheckDeploymentEnemies();
+        CheckRocket();CheckLance();CheckAuxiliary();CheckDefenseRelay();CheckProcBudget();CheckPilot();CheckEnemyCharge();CheckBasicEnemies();CheckEnergyCells();CheckTacticalEnemies();CheckDeploymentEnemies();CheckBossRoster();
         var attempts=new List<Attempt>();
         foreach(int seed in new[]{12345,20261201,777})
             foreach(string hull in new[]{"scout","tank","striker","vector","frontier"}){

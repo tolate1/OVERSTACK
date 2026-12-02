@@ -22,10 +22,18 @@ namespace Overstack {
         static float Clamp(float x,float min,float max)=>Math.Max(min,Math.Min(max,x));
         static AttackZone Disk(float x,float z,float r)=>new AttackZone{kind="disk",x=x,z=z,outer=r};
         static AttackZone Lane(float x,float z,float a,float l,float w)=>new AttackZone{kind="lane",x=x,z=z,angle=a,length=l,half=w};
+        // Source tacticalHit: lane padding only across the segment, not
+        // before its origin or past its endpoint. Keep generic AttackZone.Hits
+        // unchanged for callers using conservative path planning.
+        public static bool Hits(AttackZone z,float x,float y,float padding){
+            if(z.kind=="lane")return CombatSimulation.TacticalEnemyHit(z,x,y,padding);
+            float d=CombatRules.Distance(z.x,z.z,x,y);
+            return z.kind=="annulus"?d>=z.inner-padding&&d<=z.outer+padding:d<z.outer+padding;
+        }
         public static AttackZone[] Zones(Expedition r,EnemyState e){
             var x=e.aimX;var z=e.aimZ;var a=(float)Math.Atan2(z-e.z,x-e.x);bool p=e.attackPhase2;
             switch(e.attackPattern){
-                case "close":return new[]{Disk(e.x,e.z,(p?105:88)/50f+((r.room-1)/4+1==3?.08f:0))};
+                case "close":return new[]{Disk(e.x,e.z,(e.phase2?105:88)/50f+(((r.room-1)/4+1)%4==3?.08f:0))};
                 case "volley":return new[]{Lane(e.x,e.z,a,4.6f,.10f)};
                 case "rail":return new[]{Lane(e.x,e.z,a,12.65f,.24f)};
                 case "prism":return (p?new[]{-.52f,-.26f,0,.26f,.52f}:new[]{-.34f,0,.34f}).Select(o=>Lane(e.x,e.z,a+o,12.65f,.22f)).ToArray();
@@ -56,14 +64,19 @@ namespace Overstack {
             }
         }
         static void Fire(Expedition r,EnemyState e,float a,float speed,float damage){
-            if(r.projectiles.Count<100)r.projectiles.Add(new ProjectileState{x=e.x,z=e.z,vx=(float)Math.Cos(a)*speed,vz=(float)Math.Sin(a)*speed,life=3,damage=damage});
+            if(r.projectiles.Count<100)r.projectiles.Add(new ProjectileState{x=e.x,z=e.z,vx=(float)Math.Cos(a)*speed,vz=(float)Math.Sin(a)*speed,life=3,damage=damage,source="boss"});
         }
         public static void Tick(Expedition r,EnemyState e,float dt,CombatRules.Effect fx){
+            if(r.phase!="combat"||r.hp<=0||e.hp<=0||e.kind!="boss"||dt<0)return;
             int id=Math.Max(0,Math.Min(11,e.bossIndex));bool mini=id>=10,classic=id<4;
-            e.slow=Math.Max(0,e.slow-dt);if(mini&&r.roomTime<.85f)return;
+            e.attack-=dt;e.slow=Math.Max(0,e.slow-dt);if(mini&&r.roomTime<.85f)return;
             if(!e.phase2&&e.hp<e.maxHp*.5f){
                 e.phase2=true;fx?.Invoke(e.x,e.z,e.x,e.z,"phase");
-                if(!mini)for(int side=-1;side<=1;side+=2){var unit=CombatRules.Spawn(r,id==4||id==8?"dart":"mite",Clamp(e.x+side*1.28f,-3.2f,3.2f),Clamp(e.z+.84f,-4.8f,4.8f));unit.attack=1.6f;}
+                if(!mini)for(int side=-1;side<=1;side+=2){
+                    var unit=CombatRules.Spawn(r,id==4||id==8?"dart":"mite",Clamp(e.x+side*(classic?1.2f:1.28f),-3.2f,3.2f),Clamp(e.z+(classic?.8f:.84f),-4.8f,4.8f));
+                    if(id>=8)unit.attack=1.6f;
+                    else if(unit.kind=="mite"){unit.hp=unit.maxHp=CombatRules.Enemies["mite"].hp*(float)Math.Pow(CombatRules.Difficulty(r),.95);unit.damageScale=unit.speedScale=1;unit.radiusOverride=0;}
+                }
             }
             float damage=CombatRules.Enemies["boss"].damage*(float)Math.Pow(CombatRules.Difficulty(r),.65)*(mini?.69f:1);
             if(e.wind>0){
@@ -75,7 +88,7 @@ namespace Overstack {
                     foreach(float o in offsets)Fire(r,e,angle+o,4.2f,damage*.72f);e.attack=2.3f;
                 }else{
                     var zones=Zones(r,e);
-                    if(zones.Any(z=>z.Hits(r.x,r.z,.16f)))CombatRules.Hurt(r,damage,fx);
+                    if(zones.Any(z=>Hits(z,r.x,r.z,.16f)))CombatRules.Hurt(r,damage,fx);
                     foreach(var z in zones){
                         if(z.kind=="lane")fx?.Invoke(z.x,z.z,z.x+(float)Math.Cos(z.angle)*z.length,z.z+(float)Math.Sin(z.angle)*z.length,"boss-lane");
                         else fx?.Invoke(z.x,z.z,z.outer,z.inner,z.kind=="annulus"?"boss-ring":"boss-disk");
@@ -85,20 +98,23 @@ namespace Overstack {
                 }
                 return;
             }
-            e.attack-=dt;
             float dx=r.x-e.x,dz=r.z-e.z,dist=CombatRules.Distance(r.x,r.z,e.x,e.z);
             float wanted=classic?1.24f:id==10?2.64f:id==11?1.88f:id==8?2.6f:id==9?2.1f:2.4f;
-            float sign=dist>wanted?1:!classic&&dist<wanted-(mini?.6f:.76f)?-.52f:0;
+            float sign=dist>wanted?1:!classic&&dist<wanted-(mini?.6f:id>=8?.76f:.8f)?(mini?-.48f:id>=8?-.55f:-.65f):0;
             float speed=.64f*(mini?1.22f:1)*Math.Min(1.35f,(float)Math.Pow(CombatRules.Difficulty(r),.15))*(e.slow>0?.6f:1);
-            if(dist>.001f){e.x=Clamp(e.x+dx/dist*speed*dt*sign,-3.0f,3.0f);e.z=Clamp(e.z+dz/dist*speed*dt*sign,-4.6f,4.6f);}
-            if(e.attack>0||dist>(classic?3.8f:mini?4.6f:4.9f))return;
+            if(dist>.001f){
+                float nx=e.x+dx/Math.Max(.02f,dist)*speed*dt*sign,nz=e.z+dz/Math.Max(.02f,dist)*speed*dt*sign;
+                if(classic){e.x=nx;e.z=nz;}
+                else{float bx=mini?3.1f:id>=8?3f:3.24f,bz=mini?4.7f:id>=8?4.6f:4.84f;e.x=Clamp(nx,-bx,bx);e.z=Clamp(nz,-bz,bz);}
+            }
+            if(e.attack>0||(classic?dist>=3.8f:mini||id>=8?dist>(mini?4.6f:4.9f):dist>=4.9f))return;
             e.sequence++;e.attackPhase2=e.phase2;e.aimX=r.x;e.aimZ=r.z;
             if(classic){
                 int stage=(r.room-1)/4+1;e.attackPattern=dist>2.3f||stage%4==2&&CombatRules.RandomCombat(r)<.7?"volley":"close";
                 e.windTotal=stage%4==3?(e.phase2?.95f:1.15f):(e.phase2?.75f:1);
             }else if(mini){
                 e.attackPattern=id==10?(e.phase2&&e.sequence%2==0?"prism":"rail"):(e.phase2&&e.sequence%2==0?"gravity":"ambush");e.attackPhase2=false;
-                e.windTotal=e.phase2?1:1.25f;
+                e.windTotal=e.phase2?1:1.25f;e.aimX=Clamp(r.x,-3.24f,3.24f);e.aimZ=Clamp(r.z,-4.84f,4.84f);
             }else if(id>=8){
                 e.attackPattern=id==8?"leviathan":"parasite";e.windTotal=e.phase2?1.35f:1.55f;e.aimX=Clamp(r.x,-2.2f,2.2f);e.aimZ=Clamp(r.z,-3.8f,3.8f);
             }else{
