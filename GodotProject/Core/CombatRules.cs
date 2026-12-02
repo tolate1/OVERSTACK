@@ -194,8 +194,13 @@ namespace Overstack {
         }
         public delegate void Effect(float x,float z,float tx,float tz,string kind);
         // Bounded proc traversal: no unbounded self-recursive explosions.
-        public static void Hit(Expedition r,EnemyState e,float amount,string source,Effect fx=null,int depth=0,int mask=0,int chain=0){
-            if(e==null||e.hp<=0||amount<=0||depth>4)return;
+        // One proc context for a root hit and its recursive children.
+        public sealed class DamageContext { public int count; public bool relay; }
+        public static void Hit(Expedition r,EnemyState e,float amount,string source,Effect fx=null,int depth=0,int mask=0,int chain=0,DamageContext root=null){
+            if(e==null||e.hp<=0||amount<=0||!float.IsFinite(amount)||depth>4)return;
+            root??=new DamageContext();
+            if(depth>0&&root.count>=64)return;
+            root.count++;
             float baseDamage=Damage(r);
             if(source=="shot"&&N(r,"fracture")>0&&e.kind!="boss"&&e.hp-amount<=e.maxHp*Math.Min(.20f,.08f+.04f*(N(r,"fracture")-1)))amount=Math.Max(amount,e.hp);
             float dealt=Math.Min(e.hp,amount);
@@ -209,24 +214,41 @@ namespace Overstack {
                 fx?.Invoke(e.x,e.z,e.x,e.z,"kill");
                 if(e.kind=="splitter")for(int side=-1;side<=1;side+=2){var child=Spawn(r,"mite",Math.Max(-3.3f,Math.Min(3.3f,e.x+side*.44f)),e.z);child.hp*=.48f;child.maxHp=child.hp;}
                 if(N(r,"blast")>0&&((mask&2)==0||Pair(r,"blast","surge")&&source=="blast"&&chain<3)){
-                    foreach(var o in Targets(r,e.x,e.z,1.56f,12,e)){fx?.Invoke(e.x,e.z,o.x,o.z,"blast");Hit(r,o,.65f*baseDamage*N(r,"blast")*(float)Math.Pow(.65,chain),"blast",fx,depth+1,mask|2,chain+1);}
+                    foreach(var o in Targets(r,e.x,e.z,1.56f,12,e)){fx?.Invoke(e.x,e.z,o.x,o.z,"blast");Hit(r,o,.65f*baseDamage*N(r,"blast")*(float)Math.Pow(.65,chain),"blast",fx,depth+1,mask|2,chain+1,root);}
                 }
-                if(N(r,"relay")>0&&depth==0){var from=e;for(int i=0;i<3;i++){var o=Targets(r,from.x,from.z,1.36f,1,from).FirstOrDefault();if(o==null)break;fx?.Invoke(from.x,from.z,o.x,o.z,"spark");Hit(r,o,.9f*baseDamage*N(r,"relay")*(float)Math.Pow(.75,i),"relay",fx,depth+1,31);if(o.hp>0)break;from=o;}}
+                // Original relay453: eligible direct kills and selected depth-1
+                // weapons, once per root; no recursive proc from relay hits.
+                if(r.phase=="combat"&&N(r,"relay")>0&&!root.relay&&depth<4&&
+                    (depth==0||depth==1&&(source=="lance"||source=="rocket"||source=="escort"||source=="outpost"||source=="orbit"||source=="mine"||source=="pulse"))){
+                    root.relay=true;
+                    bool paired=Pair(r,"relay","spark");float range=paired?1.7f:1.36f;var from=e;
+                    for(int i=0;i<(paired?4:3)&&root.count<64;i++){
+                        var o=Targets(r,from.x,from.z,range,1,from).FirstOrDefault();if(o==null)break;
+                        fx?.Invoke(from.x,from.z,o.x,o.z,"relay-"+i);
+                        Hit(r,o,.9f*baseDamage*N(r,"relay")*(float)Math.Pow(.75,i),"relay",fx,depth+1,31,0,root);
+                        if(o.hp>0)break;from=o;
+                    }
+                }
             }
             if(depth!=0)return;
-            if(e.hp>0&&N(r,"needle")>0&&RandomCombat(r)<1-Math.Pow(.8,N(r,"needle")))Hit(r,e,.35f*baseDamage*N(r,"needle"),"needle",fx,1,8);
+            if(e.hp>0&&N(r,"needle")>0&&RandomCombat(r)<1-Math.Pow(.8,N(r,"needle")))Hit(r,e,.35f*baseDamage*N(r,"needle"),"needle",fx,1,8,0,root);
             if(e.hp>0&&N(r,"frost")>0&&RandomCombat(r)<1-Math.Pow(.8,N(r,"frost")))e.slow=2;
-            if(N(r,"storm")>0&&RandomCombat(r)<1-Math.Pow(.92,N(r,"storm")))foreach(var o in Targets(r,e.x,e.z,3.2f,5,e)){fx?.Invoke(e.x,e.z,o.x,o.z,"storm");Hit(r,o,.6f*baseDamage*N(r,"storm"),"storm",fx,1,16);}
-            if(N(r,"spark")>0&&RandomCombat(r)<1-Math.Pow(.82,N(r,"spark")))foreach(var o in Targets(r,e.x,e.z,2.2f,2,e)){fx?.Invoke(e.x,e.z,o.x,o.z,"spark");Hit(r,o,.45f*baseDamage*(Pair(r,"spark","frost")&&o.slow>0?1.8f:1),"spark",fx,1,1);}
-            if(N(r,"bounce")>0&&RandomCombat(r)<1-Math.Pow(.75,N(r,"bounce")))foreach(var o in Targets(r,e.x,e.z,2.9f,1,e)){fx?.Invoke(e.x,e.z,o.x,o.z,"bounce");Hit(r,o,.75f*baseDamage,"bounce",fx,1,4);}
+            if(N(r,"storm")>0&&RandomCombat(r)<1-Math.Pow(.92,N(r,"storm")))foreach(var o in Targets(r,e.x,e.z,3.2f,5,e)){fx?.Invoke(e.x,e.z,o.x,o.z,"storm");Hit(r,o,.6f*baseDamage*N(r,"storm"),"storm",fx,1,16,0,root);}
+            if(N(r,"spark")>0&&RandomCombat(r)<1-Math.Pow(.82,N(r,"spark")))foreach(var o in Targets(r,e.x,e.z,2.2f,2,e)){fx?.Invoke(e.x,e.z,o.x,o.z,"spark");Hit(r,o,.45f*baseDamage*(Pair(r,"spark","frost")&&o.slow>0?1.8f:1),"spark",fx,1,1,0,root);}
+            if(N(r,"bounce")>0&&RandomCombat(r)<1-Math.Pow(.75,N(r,"bounce")))foreach(var o in Targets(r,e.x,e.z,2.9f,1,e)){fx?.Invoke(e.x,e.z,o.x,o.z,"bounce");Hit(r,o,.75f*baseDamage,"bounce",fx,1,4,0,root);}
         }
         public static void Hurt(Expedition r,float amount,Effect fx=null){
-            if(r.invulnerability>0||r.hp<=0)return;
+            if(r.invulnerability>0||r.hp<=0||amount<=0||!float.IsFinite(amount))return;
             amount*=100f/(100+8*N(r,"shell"));
-            if(r.damperArmed&&N(r,"damper")>0){r.damperArmed=false;amount*=1-Math.Min(.70f,Math.Min(.60f,.35f+.10f*(N(r,"damper")-1))+(Pair(r,"damper","shell")?.10f:0));}
+            if(r.damperArmed&&N(r,"damper")>0){r.damperArmed=false;amount*=1-Math.Min(.70f,Math.Min(.60f,.35f+.10f*(N(r,"damper")-1))+(Pair(r,"damper","shell")?.10f:0));fx?.Invoke(r.x,r.z,r.x,r.z,"damper-absorb");}
             r.hp=Math.Max(0,r.hp-amount);r.invulnerability=.38f;fx?.Invoke(r.x,r.z,r.x,r.z,"player-hit");
-            if(r.hp>0&&r.hp<=MaxHp(r)*.4f&&N(r,"inverter")>0&&r.inverterClock<=0){
-                var targets=Targets(r,r.x,r.z,1.4f,5).ToArray();if(targets.Length>0){r.inverterClock=12;foreach(var e in targets){fx?.Invoke(r.x,r.z,e.x,e.z,"storm");Hit(r,e,Damage(r)*N(r,"inverter"),"inverter",fx,1,31);}}
+            if(r.phase=="combat"&&r.hp>0&&r.hp<=MaxHp(r)*.4f&&N(r,"inverter")>0&&r.inverterClock<=0){
+                var targets=Targets(r,r.x,r.z,1.4f,5).ToArray();
+                if(targets.Length>0){
+                    r.inverterClock=12;var root=new DamageContext{relay=true};
+                    foreach(var e in targets){fx?.Invoke(r.x,r.z,e.x,e.z,"inverter");Hit(r,e,Damage(r)*N(r,"inverter"),"inverter",fx,1,2,0,root);}
+                    if(Pair(r,"inverter","medic"))r.hp=Math.Min(MaxHp(r),r.hp+MaxHp(r)*.03f);
+                }
             }
         }
     }

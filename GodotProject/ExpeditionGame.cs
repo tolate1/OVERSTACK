@@ -173,6 +173,9 @@ namespace Overstack {
             if(kind=="medic-pulse"){OriginalMedicPulse(a,b);return;}
             if(kind=="fire-link"){OriginalFireLink(a,b);return;}
             if(kind=="service-loop"){OriginalServiceLoop(a,b);return;}
+            if(kind.StartsWith("relay-",StringComparison.Ordinal)&&int.TryParse(kind.Substring(6),out int link)){OriginalRelay(a,b,link);return;}
+            if(kind=="inverter"){OriginalInverter(a,b);return;}
+            if(kind=="damper-arm"||kind=="damper-absorb"){OriginalDamper(a,kind=="damper-arm");return;}
             if(kind=="lance"){OriginalLance(a,b);Cue("rail-shot");return;}
             if(kind=="lance-impact"){OriginalLanceImpact(a);return;}
             if(kind=="escort"||kind=="outpost"){OriginalAuxiliaryShot(a,b,kind=="escort");return;}
@@ -845,6 +848,7 @@ namespace Overstack {
                 await VerifyHullEvolution();
                 await VerifyAuxiliaryArt();
                 await VerifyAuxiliarySynergies();
+                await VerifyDefensiveFX();
                 AdvanceNativeFX(2);
                 if(nativeFX.Count!=0)throw new Exception("Original FX cleanup");
                 await VerifyExpeditionRoute();

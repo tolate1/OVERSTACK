@@ -90,7 +90,7 @@ namespace Overstack {
             float ox=r.x,oz=r.z;r.x=Clamp(r.x+r.facingX*1.76f,-3.35f,3.35f);r.z=Clamp(r.z+r.facingZ*1.76f,-4.85f,4.85f);
             bool precise=Precise(r,ox,oz);
             r.dashClock=CombatRules.DashCooldown(r)*(precise&&r.hull=="vector"?.6f:1);r.invulnerability=.40f;fx?.Invoke(ox,oz,r.x,r.z,"dash");
-            if(precise){r.counterClock=1.6f;r.shotClock=Math.Min(r.shotClock,.08f);if(N(r,"damper")>0)r.damperArmed=true;}
+            if(precise){r.counterClock=1.6f;r.shotClock=Math.Min(r.shotClock,.08f);if(N(r,"damper")>0&&!r.damperArmed){r.damperArmed=true;fx?.Invoke(r.x,r.z,r.x,r.z,"damper-arm");}}
             if(CombatRules.Distance(ox,oz,r.x,r.z)>=.4f){
                 if(N(r,"mine")>0){r.mines.Add(new MineState{x=ox,z=oz});if(r.mines.Count>3)r.mines.RemoveAt(0);}
                 if(N(r,"outpost")>0&&r.outpostClock<=0){r.outpost=new OutpostState{x=ox,z=oz,angle=(float)Math.Atan2(r.facingZ,r.facingX)};r.outpostClock=8;}
@@ -255,7 +255,9 @@ namespace Overstack {
                 float dx=p.x-oldX,dz=p.z-oldZ,den=Math.Max(.00001f,dx*dx+dz*dz),t=Clamp(((r.x-oldX)*dx+(r.z-oldZ)*dz)/den,0,1);
                 if(CombatRules.Distance(r.x,r.z,oldX+t*dx,oldZ+t*dz)<.28f+p.radius){
                     p.life=0;
-                    if(r.invulnerability<=0&&N(r,"reflect")>0&&r.reflectClock<=0){r.reflectClock=Math.Max(3,(8-1.25f*(N(r,"reflect")-1))*(N(r,"shell")>0?.75f:1));var e=Target(r,3.44f);if(e!=null){Beam(fx,r.x,r.z,e,"reflect");CombatRules.Hit(r,e,.8f*damage,"reflect",fx,1);}ServiceLoop(r,fx);}
+                    if(r.invulnerability<=0&&N(r,"reflect")>0&&r.reflectClock<=0){r.reflectClock=Math.Max(3,(8-1.25f*(N(r,"reflect")-1))*(N(r,"shell")>0?.75f:1));var e=Target(r,3.44f);if(e!=null){Beam(fx,r.x,r.z,e,"reflect");CombatRules.Hit(r,e,.8f*damage,"reflect",fx,1);}
+                        else fx?.Invoke(r.x,r.z,Clamp(r.x-p.vx*.12f,-3.6f,3.6f),Clamp(r.z-p.vz*.12f,-5.2f,5.2f),"reflect");
+                        ServiceLoop(r,fx);}
                     else CombatRules.Hurt(r,p.damage,fx);
                 }
             }

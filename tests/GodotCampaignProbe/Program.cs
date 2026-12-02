@@ -209,8 +209,26 @@ static class Probe {
         r.phase="reward";r.medicClock=8;if(CombatSimulation.ServiceLoop(r,fx)||r.medicClock!=8)throw new Exception("Service outside combat");
         Console.WriteLine("GODOT_AUX_DOMAIN_OK priority single consume expiry room scope service clamp");
     }
+    static void CheckDefenseRelay(){
+        var r=new Expedition{hull="scout",hp=100,phase="combat",x=0,z=0};
+        CombatRules.Initialize(r);
+        foreach(string id in new[]{"relay","spark","damper","shell","inverter","medic"})CombatRules.Grant(r,id);
+        var list=new List<EnemyState>();
+        for(int i=0;i<6;i++){var e=CombatRules.Spawn(r,"ram",-3.2f+i*1.5f,0);e.hp=e.maxHp=1;list.Add(e);}
+        var events=new List<string>();CombatRules.Effect fx=(x,z,tx,tz,kind)=>events.Add(kind);
+        CombatRules.Hit(r,list[0],100,"lance",fx,1);
+        if(events.Count(k=>k.StartsWith("relay-"))!=4||list.Take(5).Any(e=>e.hp>0)||list[5].hp<=0)throw new Exception("Relay bound and range");
+        r.enemies.Clear();var target=CombatRules.Spawn(r,"ram",.8f,0);target.hp=target.maxHp=10000;
+        float max=CombatRules.MaxHp(r);r.hp=max*.4f;r.damperArmed=true;r.invulnerability=0;r.inverterClock=0;
+        float expected=r.hp-10*100f/108*.55f+max*.03f;
+        CombatRules.Hurt(r,0,fx);if(!r.damperArmed)throw new Exception("Zero damage consumed damper");
+        CombatRules.Hurt(r,10,fx);
+        if(r.damperArmed||Math.Abs(r.hp-expected)>.01f||r.inverterClock!=12||!events.Contains("damper-absorb")||!events.Contains("inverter"))throw new Exception("Defense and feedback");
+        float hp=r.hp;CombatRules.Hurt(r,10,fx);if(r.hp!=hp)throw new Exception("Invulnerability");
+        Console.WriteLine("GODOT_DEFENSE_DOMAIN_OK relay four links damper feedback");
+    }
     static int Main(string[] args){
-        CheckRocket();CheckLance();CheckAuxiliary();
+        CheckRocket();CheckLance();CheckAuxiliary();CheckDefenseRelay();
         var attempts=new List<Attempt>();
         foreach(int seed in new[]{12345,20261201,777})
             foreach(string hull in new[]{"scout","tank","striker","vector","frontier"}){

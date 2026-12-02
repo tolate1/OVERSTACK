@@ -1,0 +1,4 @@
+# R9.16 — defensive artifacts and chain relay
+
+
+R9.16 candidate: R9.15 campaign 46801346871 passed; native 46801346894 compile/headless smoke passed at inspection, render/export pending. Source 023.part relay453/paintRelay453/armDamper443/absorb443/inverter457/paintInverter457 and 022.part synergy rules. Restore relay+spark four hops at 85px (base three at 68px), source eligible depth-1 kills, once per root shared damage context, max 64 recursive root events. Relay visual delays .065s, .54s link lifetime and reach. Damper arm/absorb visual, positive damage only, source inverter + medic feedback 3% max HP, distinct violet discharge and reflect fallback. Domain/native fixtures. Global 256 event budget and original tick order remain unresolved; individual FX roots approximate original single grouped chain, visual acceptance pending. 46% remains; CI pending.
