@@ -40,6 +40,7 @@ namespace Overstack {
         }
         void OriginalArtifactWave(Vector3 point,float radius,bool mine,bool special){
             if(!float.IsFinite(radius)||radius<=0)return;
+            if(!mine){OriginalFeelWave(point,radius,false,0);return;}
             var root=FXRoot(mine?"MineWave440":"PulseWave");root.Position=FloorPoint(point);
             string color=mine?(special?"#bcebf7":"#f9d49e"):(special?"#e7fbd6":"#d1edaa");
             Color[] stops=mine?(special?new[]{new Color("#e1faffcc"),new Color("#a1e5f590"),new Color("#77bed438"),new Color("#e7a65a00")}:new[]{new Color("#ffe7aacc"),new Color("#ffd28990"),new Color("#e7a65a38"),new Color("#e7a65a00")}):

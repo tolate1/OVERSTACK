@@ -298,11 +298,17 @@ namespace Overstack {
             fx?.Invoke(e.x,e.z,dealt,0,visualCritical?"critical-number":"hit-number");
             // Presentation only; identify the surviving unit, not a nearby target.
             if(source=="shot"&&e.hp>0)fx?.Invoke(e.x,e.z,e.id,visualCritical?1:0,"enemy-body-impact");
+            if(source=="needle"||source=="storm"||source=="spark"||source=="bounce"||source=="orbit"||source=="pulse"||source=="blast")
+                fx?.Invoke(e.x,e.z,EnemyRadius(e)/50,0,"feel-proc-"+source);
             if(e.hp<=0){
+                float delay=source=="blast"&&Pair(r,"blast","surge")?chain*.055f:0;
+                fx?.Invoke(e.x,e.z,e.id,delay,"feel-break");
                 r.kills++;r.surge=3;DropCell(r,e);var d=Enemies[e.kind];
                 float factor=e.bossIndex>=10?.72f:r.encounter=="swarm"&&e.kind=="mite"?.65f:e.role=="elite"?1.5f:1;
                 r.shards+=(int)Math.Floor(d.shards*Math.Pow(Difficulty(r),.55)*factor);
+                float playerHp=r.hp;
                 r.hp=Math.Min(MaxHp(r),r.hp+Math.Min(1.5f*N(r,"patch"),.04f*MaxHp(r))*(Pair(r,"shell","patch")&&r.hp<MaxHp(r)*.5f?1.5f:1));
+                if(r.hp>playerHp)fx?.Invoke(r.x,r.z,0,0,"feel-repair");
                 fx?.Invoke(e.x,e.z,e.x,e.z,"kill");
                 if(e.kind=="splitter"){
                     foreach(int side in new[]{-1,1}){
@@ -328,6 +334,7 @@ namespace Overstack {
                 }
                 if(N(r,"blast")>0&&((mask&2)==0||Pair(r,"blast","surge")&&source=="blast"&&chain<3)){
                     int level=(mask&2)==0?0:chain;
+                    fx?.Invoke(e.x,e.z,1.56f,level*.055f,"feel-blast-wave");
                     foreach(var o in Targets(r,e.x,e.z,1.56f,12,e,includeCloaked:true)){
                         if(!CanSecondary(r,root,depth+1))break;
                         fx?.Invoke(e.x,e.z,o.x,o.z,"blast");
@@ -349,13 +356,17 @@ namespace Overstack {
                     fx?.Invoke(e.x,e.z,o.x,o.z,"storm");
                     Hit(r,o,.6f*baseDamage*N(r,"storm"),"storm",fx,depth+1,mask|16,chain,root,.25f);
                 }
-            if(N(r,"frost")>0&&e.hp>0&&RandomCombat(r)<(1-Math.Pow(.8,N(r,"frost")))*coef)e.slow=2;
+            if(N(r,"frost")>0&&e.hp>0&&RandomCombat(r)<(1-Math.Pow(.8,N(r,"frost")))*coef){
+                if(e.slow<=0)fx?.Invoke(e.x,e.z,EnemyRadius(e)/50,0,"feel-proc-frost");
+                e.slow=2;
+            }
             if(N(r,"spark")>0&&(mask&1)==0&&RandomCombat(r)<(1-Math.Pow(.82,N(r,"spark")))*coef){
                 bool conductive=Pair(r,"spark","frost");
                 var candidates=Targets(r,e.x,e.z,2.2f,conductive?int.MaxValue:2,e,includeCloaked:true);
                 var targets=conductive?candidates.OrderByDescending(o=>o.slow>0).ThenBy(o=>Distance(e.x,e.z,o.x,o.z)).ThenBy(o=>o.id).Take(2):candidates;
                 foreach(var o in targets){
                     if(!CanSecondary(r,root,depth+1))break;
+                    if(conductive&&o.slow>0)fx?.Invoke(o.x,o.z,EnemyRadius(o)/50,0,"feel-proc-frost");
                     fx?.Invoke(e.x,e.z,o.x,o.z,"spark");
                     Hit(r,o,.45f*baseDamage*(conductive&&o.slow>0?1.8f:1),"spark",fx,depth+1,mask|1,chain,root,.35f);
                 }
@@ -377,7 +388,10 @@ namespace Overstack {
                 if(targets.Length>0){
                     r.inverterClock=12;var root=new DamageContext{relay=true};
                     foreach(var e in targets){fx?.Invoke(r.x,r.z,e.x,e.z,"inverter");Hit(r,e,Damage(r)*N(r,"inverter"),"inverter",fx,1,2,0,root);}
-                    if(Pair(r,"inverter","medic"))r.hp=Math.Min(MaxHp(r),r.hp+MaxHp(r)*.03f);
+                    if(Pair(r,"inverter","medic")){
+                        float before=r.hp;r.hp=Math.Min(MaxHp(r),r.hp+MaxHp(r)*.03f);
+                        if(r.hp>before)fx?.Invoke(r.x,r.z,0,0,"feel-repair");
+                    }
                 }
             }
         }

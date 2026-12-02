@@ -84,7 +84,7 @@ namespace Overstack {
                 for(int i=0;i<4;i++)Strip(t,p[i],p[(i+1)%4],.6f/ArtPixelsPerUnit,new Color("#252b2a"),new Color("#252b2a"));
             },.341f,8);
         }
-        void OriginalFeelBreak(Vector3 center,float radius,string kind){
+        void OriginalFeelBreak(Vector3 center,float radius,string kind,float delay=0){
             bool boss=kind=="boss",ram=kind=="ram",dart=kind=="dart";
             int count=boss?14:ram?10:dart?5:6;
             float size=boss?4:ram?3.5f:2.3f,r=radius*ArtPixelsPerUnit;
@@ -121,7 +121,7 @@ namespace Overstack {
                 }
                 flash.Visible=p<.25f;
                 if(flash.Visible){float f=r*(.4f+p*2);flash.Scale=new Vector3(f,1,f);SetFXAlpha(flash,(1-p/.25f)*.85f);}
-            });
+            },delay);
         }
         async Task VerifyFeelCombatFX(){
             var snapshot=ProfileStoreGodot.Copy(profile);

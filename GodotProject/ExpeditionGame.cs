@@ -154,15 +154,26 @@ namespace Overstack {
             var a=P(x,z);var b=P(tx,tz);
             if(kind=="boss-armor-hit"){RegisterBossArmorHit((int)tx,tz);return;}
             if(kind=="enemy-body-impact"){RegisterEnemyImpact((int)tx,x,z,tz>0);OriginalFeelImpact(a,P(R.x,R.z),tz>0);return;}
-            if(kind=="player-hit"){Cue("player-hit");return;}
+            if(kind=="player-hit"){OriginalFeelBurst(a,new Color("#ff8879"),7);Cue("player-hit");return;}
+            if(kind=="feel-break"){
+                var target=R.enemies.FirstOrDefault(o=>o.id==(int)tx);
+                if(target!=null)OriginalFeelBreak(a,CombatRules.EnemyRadius(target)/ArtPixelsPerUnit,target.kind,tz);
+                return;
+            }
+            if(kind=="feel-blast-wave"){OriginalFeelWave(a,tx,true,tz);return;}
+            if(kind=="feel-repair"){OriginalFeelRepair(a);return;}
+            if(kind=="feel-dash-ready"){OriginalFeelDashReady(a);return;}
+            if(kind=="feel-counter-impact"){OriginalFeelImpact(a,P(R.x,R.z),true);return;}
+            if(kind.StartsWith("feel-proc-",StringComparison.Ordinal)){OriginalFeelProc(a,tx,kind.Substring(10),P(R.x,R.z));return;}
             if(kind=="hit-number"||kind=="critical-number"){OriginalHitNumber(a,tx,kind=="critical-number");return;}
             if(kind=="kill"){
                 var e=R.enemies.FirstOrDefault(o=>o.hp<=0&&CombatRules.Distance(o.x,o.z,x,z)<.001f);
                 bool boss=e?.kind=="boss";float r=e==null?.18f:CombatRules.EnemyRadius(e)/ArtPixelsPerUnit;
-                if(e!=null){OriginalWreck(e);OriginalFeelBreak(a,r,e.kind);}
+                if(e!=null)OriginalWreck(e);
+                OriginalFeelBurst(a,new Color("#efad83"),boss?24:7);
                 OriginalKill(a,r,boss);Cue(boss?"boss-impact":"enemy-break");return;
             }
-            if(kind=="dash"){OriginalDash(a,b);Cue("dash-burst");return;}
+            if(kind=="dash"){OriginalDash(a,b);OriginalFeelDash(a,b);Cue("dash-burst");return;}
             if(kind=="ram-launch"){OriginalRamLaunch(a,b);return;}
             if(kind=="reinforcement-arrival"){OriginalDeployImpact(a);return;}
             if(kind=="dart-launch"){OriginalDartLaunch(a,b);return;}
@@ -177,6 +188,7 @@ namespace Overstack {
             if(kind=="perfect-dodge"||kind=="counter-shot"||kind=="frontier-range"){OriginalPilotTrace(a,b,kind);return;}
             if(kind=="focus"||kind=="reflect"){OriginalFocusedTrace(a,b,kind=="reflect");return;}
             if(kind=="mine-wave"||kind=="pulse-wave"){OriginalArtifactWave(a,tx,kind=="mine-wave",tz>0);return;}
+            if(kind=="blast")return; // Source blast is radial, not a beam to each victim.
             if(kind=="cryo-ring"){Cue("enemy-break");ImpactRing(x,z,tx,new Color("#b4e2eb"),tz);return;}
             if(kind=="boss-disk"||kind=="boss-ring"){Cue("boss-impact");ImpactRing(x,z,tx,Threat,kind=="boss-ring"?tz:0);return;}
             if(kind=="phase"||kind=="mine"||kind=="mortar"||kind=="heal"){
@@ -487,11 +499,17 @@ namespace Overstack {
             }
             engineMoving=move.LengthSquared()>.01f;
             if(engineMoving){var facing=move.Normalized();R.facingX=facing.X;R.facingZ=facing.Y;}
+            float dashBefore=R.dashClock;
             R.dashClock=Math.Max(0,R.dashClock-dt);
+            if(R.phase=="combat"&&dashBefore>0&&R.dashClock<=0)OriginalFeelDashReady(P(R.x,R.z));
             bool dash=Input.IsPhysicalKeyPressed(Key.Space);if(dash&&!dashWas)Dash();dashWas=dash;
             if(R.phase!="combat"&&!Pending)ExpeditionFlow.Move(R,move.X,move.Y,dt);
             if(R.phase=="combat"||Pending){
-                CombatSimulation.Tick(R,dt,FX,()=>ExpeditionFlow.Move(R,move.X,move.Y,dt));
+                CombatSimulation.Tick(R,dt,FX,()=>{
+                    var previous=P(R.x,R.z);
+                    ExpeditionFlow.Move(R,move.X,move.Y,dt);
+                    if(R.phase=="combat")SyncFeelThrust(dt,previous);
+                });
                 if(R.hp<=0){if(Commit(()=>FinishExpedition(false)))Switch("debrief");}
                 else if(R.phase=="combat"&&R.enemies.Count==0&&R.reserve.Count==0){if(Commit(()=>CombatRules.Clear(R)))Switch("reward");}
                 else if(Pending)AdvanceTrade(dt);
@@ -879,6 +897,8 @@ namespace Overstack {
                 await VerifyHullIndicators();
                 await VerifyEnemyStatusArt();
                 await VerifyFeelCombatFX();
+                await VerifyFeelMovementAndParticles();
+                await VerifyFeelProcAndCascade();
                 await VerifyBasicEnemyBehavior();
                 await VerifyEnergyCells();
                 await VerifyTacticalEnemies();

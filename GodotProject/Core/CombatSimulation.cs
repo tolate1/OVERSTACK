@@ -275,7 +275,9 @@ namespace Overstack {
                 if(N(r,"mine")>0){r.mines.Add(new MineState{x=ox,z=oz});if(r.mines.Count>3)r.mines.RemoveAt(0);}
                 if(N(r,"outpost")>0&&r.outpostClock<=0){r.outpost=new OutpostState{x=ox,z=oz,angle=(float)Math.Atan2(r.facingZ,r.facingX)};r.outpostClock=8;}
             }
-            if(CombatRules.Pair(r,"orbit","stride")&&r.orbitClock>0&&CombatRules.Distance(ox,oz,r.x,r.z)>=.7f&&CombatRules.Targets(r,r.x,r.z,2,1,includeCloaked:true).Any())r.orbitClock=0;
+            if(CombatRules.Pair(r,"orbit","stride")&&r.orbitClock>0&&CombatRules.Distance(ox,oz,r.x,r.z)>=.7f&&CombatRules.Targets(r,r.x,r.z,2,1,includeCloaked:true).Any()){
+                r.orbitClock=0;fx?.Invoke(r.x,r.z,0,0,"feel-dash-ready");
+            }
             bool boosted=precise&&CombatRules.Pair(r,"pulse","cooler");
             if(N(r,"pulse")>0){
                 float radius=boosted?2.3f:1.7f;
@@ -459,7 +461,7 @@ namespace Overstack {
                 float amount=damage*(critical?2:1)*(charged?1.75f:1)*(ranged?1.4f:1);
                 r.counterClock=0;
                 Beam(fx,r.x,r.z,target,critical?"crit":"shot");
-                if(charged)Beam(fx,r.x,r.z,target,"counter-shot");
+                if(charged){Beam(fx,r.x,r.z,target,"counter-shot");fx?.Invoke(target.x,target.z,0,0,"feel-counter-impact");}
                 if(ranged)Beam(fx,r.x,r.z,target,"frontier-range");
                 amount*=FocusMultiplier(r,target,fx);CombatRules.Hit(r,target,amount,"shot",fx,root:new CombatRules.DamageContext{critical=critical});
                 r.shotClock=1/CombatRules.Rate(r);

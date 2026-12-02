@@ -26,27 +26,31 @@ namespace Overstack {
             var m=(StandardMaterial3D)mesh.MaterialOverride;m.AlbedoColor=new Color(1,1,1,Mathf.Clamp(a,0,1));
         }
         Node3D FXRoot(string name){var n=new Node3D{Name=name};world.AddChild(n);return n;}
-        void AddNativeFX(Node3D root,string group,float life,int priority,Action<float,float> update){
+        void AddNativeFX(Node3D root,string group,float life,int priority,Action<float,float> update,float delay=0){
             int limit=group=="smoke"?6:group=="wreck"?12:group=="hit"?24:group=="beam"?28:group=="feel"?48:100;
             var matching=nativeFX.Where(e=>e.group==group).ToArray();
             NativeFX victim=null;
-            if(matching.Length>=limit){victim=matching.FirstOrDefault(e=>e.priority<=priority);if(victim==null){Remove(root);return;}}
+            if(matching.Length>=limit){victim=group=="feel"?matching[0]:matching.FirstOrDefault(e=>e.priority<=priority);if(victim==null){Remove(root);return;}}
             else if(nativeFX.Count>=FXCapacity){victim=nativeFX.FirstOrDefault(e=>e.priority<priority);if(victim==null){Remove(root);return;}}
             if(victim!=null){Remove(victim.root);nativeFX.Remove(victim);}
-            update(0,1);
-            nativeFX.Add(new NativeFX{root=root,group=group,life=life,priority=priority,update=update});
+            if(delay>0)root.Visible=false;else update(0,1);
+            nativeFX.Add(new NativeFX{root=root,group=group,life=life,priority=priority,update=update,age=-Math.Max(0,delay)});
         }
         void AdvanceNativeFX(float dt){
+            AdvanceFeelParticles(dt);
             for(int i=nativeFX.Count-1;i>=0;i--){
                 var e=nativeFX[i];
                 if(!GodotObject.IsInstanceValid(e.root)){nativeFX.RemoveAt(i);continue;}
+                bool waiting=e.age<0;
                 e.age=Math.Min(e.life,e.age+Math.Max(0,dt));
+                if(e.age<0)continue;
+                if(waiting)e.root.Visible=true;
                 float p=e.age/e.life;
                 if(p>=1){Remove(e.root);nativeFX.RemoveAt(i);continue;}
                 e.update(p,1-p);
             }
         }
-        void ResetNativeFX(){nativeFX.Clear();actorLights.Clear();projectileLights.Clear();playerLight=incomingTrace=null;}
+        void ResetNativeFX(){nativeFX.Clear();actorLights.Clear();projectileLights.Clear();playerLight=incomingTrace=null;ResetFeelMovement();}
         static void FXVert(SurfaceTool t,Vector3 p,Color c){t.SetColor(c);t.AddVertex(p);}
         static void Strip(SurfaceTool t,Vector3 a,Vector3 b,float width,Color ca,Color cb){
             a=FloorPoint(a);b=FloorPoint(b);
