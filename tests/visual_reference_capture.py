@@ -21,6 +21,62 @@ SEED = 12345
 def decode_canvas(data, path):
     path.write_bytes(base64.b64decode(data.split(",", 1)[1]))
 
+def capture_run_menus(page, out, width):
+    """Controlled matching presentation states, not claimed natural play.
+
+    The native R9.54 fixture intentionally exercises the same values. Keep
+    these separate from the natural entry and RNG comparison above.
+    """
+    def capture(name, selector):
+        page.locator(selector).wait_for(state="visible", timeout=10000)
+        page.evaluate("document.fonts.ready")
+        page.wait_for_timeout(250)
+        geometry=page.locator(selector).evaluate("""e=>{
+          const r=e.getBoundingClientRect(),s=getComputedStyle(e);
+          return {x:r.x,y:r.y,width:r.width,height:r.height,background:s.backgroundColor,
+            radius:s.borderTopLeftRadius,scrollHeight:e.scrollHeight,clientHeight:e.clientHeight};
+        }""")
+        page.screenshot(path=str(out / f"reference-{name}-{width}.png"),timeout=20000)
+        return geometry
+    page.evaluate("stopFeedMotion();modal(false);reset(12345);hud();draw();pause()")
+    result={"pause":capture("pause", ".pause-menu")}
+    # Real renderShop with explicitly fixed inventory/HP; the values mirror
+    # source_supply_critical in native R9.54, not a random shop roll.
+    page.evaluate("""()=>{
+      modal(false);S.room=3;S.phase='shop';S.hp=30.000001;S.max=100;S.coins=100;
+      S.shopItems=[{id:'shell',price:12},{id:'pulse',price:12}];S.shopBought=[];
+      S.healed=false;S.healPrice=8;S.enemies=[];S.encounter.reserve=[];
+      renderShop();hud();draw();
+    }""")
+    assert page.locator(".field-repair").evaluate("e=>e.getBoundingClientRect().top<document.querySelector('.field-store-list').getBoundingClientRect().top")
+    result["supply_critical"]=capture("supply-critical", ".field-store")
+    # Use the real shop button and verify the source transaction.
+    page.locator("#heal").click()
+    actual=page.evaluate("({coins:S.coins,hp:S.hp,healed:S.healed})")
+    assert actual["coins"]==92 and abs(actual["hp"]-55)<.001 and actual["healed"], actual
+    assert page.locator(".field-repair").evaluate("e=>e.getBoundingClientRect().top>document.querySelector('.field-store-list').getBoundingClientRect().top")
+    result["supply_repaired"]=capture("supply-repaired", ".field-store")
+    page.evaluate("""()=>{
+      modal(false);S.room=16;S.phase='evac';S.hp=67;S.max=100;S.kills=0;
+      S.bag={edge:1,shell:1,pulse:1};renderEvac();hud();draw();
+    }""")
+    result["evacuation"]=capture("evacuation", ".exit-decision")
+    # Result-screen fixture uses known source damage values, no simulated
+    # claim of a genuine win. The source profile is isolated in this context.
+    page.evaluate("""()=>{
+      modal(false);S.room=1;S.phase='active';S.hp=0;S.time=0;S.activeTime=0;S.kills=1;
+      S.bag={};S.source={shot:5,rocket:27};S.lastHit={source:'boss',bossIndex:3,amount:9,room:1,t:0};
+      end(false);
+    }""")
+    result["debrief_failure"]=capture("debrief-failure", ".debrief-scene")
+    assert "Коронованный" in page.locator(".debrief-detail").inner_text()
+    assert "Выстрел 5" in page.locator(".debrief-detail").inner_text()
+    page.evaluate("S.phase='active';end(true)")
+    result["debrief_success"]=capture("debrief-success", ".debrief-scene")
+    result["controlled_fixture"]=True
+    result["repair_transaction"]=actual
+    return result
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--source", type=Path, required=True)
@@ -92,8 +148,10 @@ def main():
                     assert preview["room"] == 1 and preview["next"] == 2 and preview["unchanged"], preview
                     decode_canvas(preview.pop("png"), out / f"reference-feed-canvas-{width}.png")
                     page.screenshot(path=str(out / f"reference-feed-full-{width}.png"), timeout=20000)
-                    page.evaluate("stopFeedMotion();window.qaReleaseTick?.()")
-                    report["captures"].append({"viewport":[width,height], "entry":state,"preview":preview})
+                    page.evaluate("stopFeedMotion()")
+                    menus=capture_run_menus(page,out,width)
+                    page.evaluate("window.qaReleaseTick?.()")
+                    report["captures"].append({"viewport":[width,height], "entry":state,"preview":preview,"menus":menus})
                     context.close()
                 assert not errors, errors
             finally:
@@ -101,7 +159,7 @@ def main():
     finally:
         server.shutdown()
         (out / "matched-reference.json").write_text(json.dumps(report,indent=2,ensure_ascii=False),encoding="utf-8")
-    print("G1_REFERENCE_ENTRY_OK seed=12345 viewports=2 frozen_source=true preview_rng=true")
+    print("G1_REFERENCE_ENTRY_OK seed=12345 viewports=2 frozen_source=true preview_rng=true run_menus=true")
 
 if __name__ == "__main__":
     main()
