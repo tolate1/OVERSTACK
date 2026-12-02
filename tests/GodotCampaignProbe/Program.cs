@@ -170,8 +170,20 @@ static class Probe {
         if(Math.Abs(other.hp-(10000-amount))>.01f)throw new Exception("Repeated damage");
         Console.WriteLine("GODOT_ROCKET_DOMAIN_OK fixed target body radius delayed single impact");
     }
+    static void CheckLance(){
+        var r=new Expedition{hull="scout",hp=100,phase="combat",x=0,z=0};
+        CombatRules.Initialize(r);CombatRules.Grant(r,"lance");CombatRules.Grant(r,"needle");CombatRules.Grant(r,"rocket");
+        r.lanceClock=0;
+        var list=new List<EnemyState>();
+        foreach(float z in new[]{1f,2f,3f,4.9f,5.7f}){
+            var e=CombatRules.Spawn(r,"ram",0,z);e.hp=e.maxHp=10000;list.Add(e);
+        }
+        CombatSimulation.TickLance(r,null);
+        if(list.Take(4).Any(e=>e.hp>=10000||e.heatUntil!=3)||list[4].hp!=10000||r.lanceClock!=4.5f)throw new Exception("Lance paired finite segment / heat");
+        Console.WriteLine("GODOT_LANCE_DOMAIN_OK paired range=5 limit=4 thermal mark");
+    }
     static int Main(string[] args){
-        CheckRocket();
+        CheckRocket();CheckLance();
         var attempts=new List<Attempt>();
         foreach(int seed in new[]{12345,20261201,777})
             foreach(string hull in new[]{"scout","tank","striker","vector","frontier"}){

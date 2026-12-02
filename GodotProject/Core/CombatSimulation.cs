@@ -137,6 +137,32 @@ namespace Overstack {
             uNew.visualZ=r.z+r.facingX*lx-r.facingZ*ly;
             r.rocket=uNew;r.rocketClock=5;fx?.Invoke(uNew.visualX,uNew.visualZ,uNew.tx,uNew.tz,"rocket-launch");
         }
+        // Original lanceAim449 / lanceHits449. Finite segment with each
+        // target's actual radius, stable projected-distance ordering.
+        public static EnemyState LanceAim(Expedition r)=>Target(r,3.44f);
+        public static EnemyState[] LanceHits(Expedition r,float x,float z,float dx,float dz,float length,int limit){
+            return r.enemies.Where(e=>e.hp>0&&!(e.kind=="chameleon"&&e.wind<=0&&CombatRules.Distance(r.x,r.z,e.x,e.z)>1.1f))
+                .Select(e=>{float ex=e.x-x,ez=e.z-z,t=ex*dx+ez*dz,q=Clamp(t,0,length);
+                    return (e,t,hit:t>=0&&CombatRules.Distance(ex,ez,q*dx,q*dz)<=(CombatRules.EnemyRadius(e)+2)/50);})
+                .Where(v=>v.hit).OrderBy(v=>v.t).ThenBy(v=>v.e.id).Take(limit).Select(v=>v.e).ToArray();
+        }
+        public static void TickLance(Expedition r,CombatRules.Effect fx){
+            if(r.phase!="combat"||r.hp<=0||N(r,"lance")==0||r.lanceClock>0)return;
+            var target=LanceAim(r);if(target==null)return;
+            float dx=target.x-r.x,dz=target.z-r.z,len=Dist(r,target);
+            float angle=(float)Math.Atan2(dz,dx);dx=(float)Math.Cos(angle);dz=(float)Math.Sin(angle);
+            float offset=Math.Min(.24f,len*.5f),x=r.x+dx*offset,z=r.z+dz*offset;
+            bool paired=CombatRules.Pair(r,"lance","needle");float length=paired?5f:4.4f;
+            var hits=LanceHits(r,x,z,dx,dz,length,paired?4:3);if(hits.Length==0)return;
+            r.lanceClock=4.5f;r.lanceLast=r.activeTime;r.lanceAngle=angle;
+            fx?.Invoke(x,z,x+dx*length,z+dz*length,"lance");
+            float damage=1.4f*CombatRules.Damage(r)*N(r,"lance");
+            foreach(var e in hits){
+                if(e.hp<=0)continue;
+                fx?.Invoke(e.x,e.z,e.x,e.z,"lance-impact");CombatRules.Hit(r,e,damage,"lance",fx,1);
+                if(e.hp>0&&CombatRules.Pair(r,"lance","rocket"))e.heatUntil=r.activeTime+3;
+            }
+        }
         public static void Tick(Expedition r,float dt,CombatRules.Effect fx){
             CombatRules.Initialize(r);
             r.elapsed+=dt;r.activeTime+=dt;r.roomTime+=dt;r.invulnerability=Math.Max(0,r.invulnerability-dt);r.surge=Math.Max(0,r.surge-dt);r.shotClock-=dt;r.weaponClock-=dt;
@@ -159,16 +185,7 @@ namespace Overstack {
             }
             var orb=Target(r,2);if(N(r,"orbit")>0&&orb!=null&&r.orbitClock<=0){Beam(fx,r.x,r.z,orb,"orbit");CombatRules.Hit(r,orb,.55f*damage*N(r,"orbit"),"orbit",fx,1);r.orbitClock=1.5f;}
             if(N(r,"medic")>0&&r.medicClock<=0&&r.hp<CombatRules.MaxHp(r)){r.hp=Math.Min(CombatRules.MaxHp(r),r.hp+CombatRules.MaxHp(r)*.03f*N(r,"medic"));r.medicClock=8;fx?.Invoke(r.x,r.z,r.x,r.z,"heal");}
-            var lance=Target(r,4.4f);
-            if(N(r,"lance")>0&&lance!=null&&r.lanceClock<=0){
-                float dx=lance.x-r.x,dz=lance.z-r.z,l=Math.Max(.001f,Dist(r,lance));
-                fx?.Invoke(r.x,r.z,r.x+dx/l*4.4f,r.z+dz/l*4.4f,"lance");
-                foreach(var e in r.enemies.Where(e=>e.hp>0).Where(e=>{float x=e.x-r.x,z=e.z-r.z,t=(x*dx+z*dz)/l;return t>0&&t<4.4f&&Math.Abs(x*dz-z*dx)/l<.35f;}).OrderBy(e=>Dist(r,e)).Take(3).ToArray()){
-                    fx?.Invoke(e.x,e.z,e.x,e.z,"lance-impact");CombatRules.Hit(r,e,damage*1.4f*N(r,"lance"),"lance",fx,1);
-                    if(e.hp>0&&CombatRules.Pair(r,"lance","rocket"))e.heatUntil=r.activeTime+3;
-                }
-                r.lanceClock=4.5f;
-            }
+            TickLance(r,fx);
             TickRocket(r,dt,fx);
             foreach(var m in r.mines.ToArray()){
                 m.arm-=dt;m.life-=dt;if(m.life<=0){r.mines.Remove(m);continue;}

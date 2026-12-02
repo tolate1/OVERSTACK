@@ -80,6 +80,7 @@ namespace Overstack {
         public List<MineState> mines=new List<MineState>();
         public OutpostState outpost;
         public RocketState rocket;
+        public float lanceLast=-100,lanceAngle;
         public uint combatRng,lootRng,spawnRng; public bool combatInitialized,bonusActive,bonusUsed,supplyVisited,repaired;
         public int nextEnemyId=1,focusId,focusHits,kills;
         public string encounter;

@@ -127,7 +127,7 @@ namespace Overstack {
         }
         void Rebuild(){
             foreach(var n in world.GetChildren())Remove(n);
-            ResetPresentation();ResetOriginalRocket();ResetNativeFX();ResetTradePresentation();ResetCryoAtmosphere();enemies.Clear();originalEnemyVisuals.Clear();bullets.Clear();crateItems.Clear();merchant=null;currentDeck="";
+            ResetPresentation();ResetOriginalRocket();ResetLanceMount();ResetNativeFX();ResetTradePresentation();ResetCryoAtmosphere();enemies.Clear();originalEnemyVisuals.Clear();bullets.Clear();crateItems.Clear();merchant=null;currentDeck="";
             if(GodotObject.IsInstanceValid(showroom))showroom.Visible=false;
             if(R==null)return;
             world.Visible=true;currentDeck=Biomes[Rules.Biome(R.room)];
@@ -187,7 +187,7 @@ namespace Overstack {
             }
             foreach(var p in bullets.Keys.Where(p=>!R.projectiles.Contains(p)).ToArray()){Remove(bullets[p]);bullets.Remove(p);}
             foreach(var p in R.projectiles){if(!bullets.TryGetValue(p,out var n)){n=BuildOriginalProjectile(p);bullets[p]=n;}n.Position=P(p.x,p.z,.28f);n.Rotation=new Vector3(0,Mathf.Atan2(p.vx,p.vz),0);}
-            SyncWarnings();SyncGadgets();SyncActorLights();SyncOriginalRocket();
+            SyncWarnings();SyncGadgets();SyncActorLights();SyncOriginalRocket();SyncLanceMount();
             // The same physical crate exists from sector entry, including during combat.
             crateBody.Visible=lid.Visible=R.phase=="combat"||R.phase=="reward"||R.phase=="exit";
             lidPose=R.crate.opened?(screen=="opening"?OriginalLidPose(opening):1f):0f;
@@ -838,6 +838,7 @@ namespace Overstack {
                 await VerifyOriginalWreck();
                 await VerifyArtifactFX();
                 await VerifyRocketFlight();
+                await VerifyLanceMount();
                 AdvanceNativeFX(2);
                 if(nativeFX.Count!=0)throw new Exception("Original FX cleanup");
                 await VerifyExpeditionRoute();
