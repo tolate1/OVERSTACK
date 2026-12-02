@@ -25,6 +25,7 @@ namespace Overstack {
         CargoGrid dragGrid;
         internal bool GridDragRotated=>GodotObject.IsInstanceValid(dragGrid)&&dragGrid.DragRotated;
         internal void BeginGridDrag(CargoGrid grid){dragGrid=grid;}
+        internal bool CargoDragTurn(string location,string id)=>selectedHold==location&&selectedId==id&&cargoTurn;
         internal bool NewlyRevealed(string id)=>newReveal.Remove(id);
         internal void TapEmpty(string location,int x,int y){if(selectedId!=null&&selectedHold!=null&&CanMove(selectedHold,selectedId,location,x,y,cargoTurn))Move(selectedHold,selectedId,location,x,y,cargoTurn);}
         Node3D world,ship,crateBody,lid,merchant,deck,showroom,preview;
@@ -237,14 +238,14 @@ namespace Overstack {
             var p=HoldAt(from).items.Find(i=>i.id==id);if(p==null||!Known(from,p)||from!=to&&HoldAt(to).items.Any(i=>i.id==id))return false;
             var copy=p.Copy();if(rotate)(copy.w,copy.h)=(copy.h,copy.w);copy.x=x;copy.y=y;return HoldAt(to).Fits(copy);
         }
-        internal void Move(string from,string id,string to,int x=-1,int y=-1,bool rotate=false){
+        internal void Move(string from,string id,string to,int x=-1,int y=-1,bool rotate=false,Rect2? visualSource=null){
             if(Pending||(screen!="cargo"&&screen!="cargoOnly")||screen=="cargoOnly"&&(from!="cargo"||to!="cargo"))return;
             if((from!="crate"&&from!="cargo")||(to!="crate"&&to!="cargo"))return;
             var p=HoldAt(from).items.Find(i=>i.id==id);if(p==null||!Known(from,p))return;
-            Rect2? source=GodotObject.IsInstanceValid(dragGrid)?dragGrid.DragRect:null;
+            Rect2? source=visualSource??(GodotObject.IsInstanceValid(dragGrid)?dragGrid.DragRect:(Rect2?)null);
             if(!source.HasValue&&cargoGrids.TryGetValue(from,out var grid)&&GodotObject.IsInstanceValid(grid))source=grid.TileRect(id);
             var proposed=p.Copy();if(rotate)(proposed.w,proposed.h)=(proposed.h,proposed.w);
-            bool fits=x<0||y<0?HoldAt(to).Place(proposed,!rotate)!=null:CanMove(from,id,to,x,y,rotate);
+            bool fits=x<0||y<0?HoldAt(to).Place(proposed,true)!=null:CanMove(from,id,to,x,y,rotate);
             if(!fits||from!=to&&HoldAt(to).items.Any(i=>i.id==id)){
                 message="Нет свободного места.";CargoCue("blocked");dirty=true;
                 if(source.HasValue)QueueCargoMotion(from,id,source.Value);return;
@@ -274,6 +275,7 @@ namespace Overstack {
             }
         }
         void RotateSelected(){
+            if(CargoTouchActive){RotateCargoTouch();return;}
             if(GetViewport().GuiIsDragging()&&GodotObject.IsInstanceValid(dragGrid)){dragGrid.RotateGhost();return;}
             if(selectedHold==null||selectedId==null)return;
             var p=HoldAt(selectedHold).items.Find(q=>q.id==selectedId);if(p==null||p.w==p.h)return;
@@ -358,6 +360,7 @@ namespace Overstack {
             preview=Ship(showroom,Rules.Hulls[viewHull].id,Rules.Weapons[viewGun]);preview.Position=P(0,1.3f,.25f);preview.Scale=Vector3.One*2.7f;preview.Rotation=new Vector3(0,angle,0);Switch("hangar");
         }
         public override void _Input(InputEvent e){
+            if(HandleCargoTouch(e)){GetViewport().SetInputAsHandled();return;}
             if(screen=="cargo"||screen=="cargoOnly"){
                 if(e is InputEventMouseButton cargoMouse&&cargoMouse.ButtonIndex==MouseButton.Left){
                     if(cargoMouse.Pressed)CancelCargoVisuals();
@@ -434,7 +437,7 @@ namespace Overstack {
             GD.Print("G1_R_POINTER_ROUTING_OK mouse touch ownership release focus hud");
         }
         void CancelCargoOrClose(){
-            if(GetViewport().GuiIsDragging())CancelCargoDrag();
+            if(CargoTouchActive||GetViewport().GuiIsDragging())CancelCargoDrag();
             else if(discardId!=""){discardId="";message="";dirty=true;}
             else Switch(screen=="cargo"?"world":"pause");
         }
@@ -473,10 +476,10 @@ namespace Overstack {
         public override void _Process(double delta){
             if(screen=="world"||screen=="reward")AdvanceNativeFX(Math.Min((float)delta,.1f));
             if(screen=="opening"&&!captureOpeningPose){opening+=(float)delta;if(!openingHinge&&opening>=CrateLatch){openingHinge=true;CargoCue("hinge486");}SyncArt((float)delta);if(opening>=CrateWorkspace)FinishCrateOpening();}
-            if(screen=="cargo"&&!GetViewport().GuiIsDragging()&&!smoke){revealClock-=(float)delta;if(revealClock<=0)Reveal(false);SyncArt((float)delta);}
+            if(screen=="cargo"&&!CargoTouchActive&&!GetViewport().GuiIsDragging()&&!smoke){revealClock-=(float)delta;if(revealClock<=0)Reveal(false);SyncArt((float)delta);}
             if(screen=="hangar"&&GodotObject.IsInstanceValid(preview))AdvanceHangar((float)delta);
             if(!GetViewport().GuiIsDragging())dragGrid=null;
-            if(dirty&&!GetViewport().GuiIsDragging()){dirty=false;BuildPage();}
+            if(dirty&&!CargoTouchActive&&!GetViewport().GuiIsDragging()){dirty=false;BuildPage();}
             if(screen=="world"&&status!=null){UpdateHUD();WorldFeedback();}
             if(screen=="receipt"&&GodotObject.IsInstanceValid(receiptTotal)){receiptAt+=(float)delta;float t=Mathf.Clamp(receiptAt/.65f,0,1);receiptTotal.Text="+"+Mathf.RoundToInt((R.trade.amount+R.trade.bonus)*Mathf.SmoothStep(0,1,t))+" кр.";}
         }
@@ -737,6 +740,7 @@ namespace Overstack {
                 if(corner!=new Vector2I(4,2))throw new Exception("Original drag edge clamp");
                 Reveal(true);
                 await VerifyCargoGestures();
+                await VerifyCargoTouch();
                 var id=R.crate.hold.items[0].id;var second=R.crate.hold.items[1].id;
                 Move("crate",id,"cargo");Move("crate",second,"cargo");
                 if(R.cargo.items.Count!=2||!R.cargo.Valid())throw new Exception("transfer");

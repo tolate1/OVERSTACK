@@ -30,7 +30,7 @@ namespace Overstack {
             var old=from.items.Find(p=>p.id==id); if(old==null)return false;
             if(from!=to&&to.items.Any(p=>p.id==id))return false;
             var p=old.Copy();if(rotate){p.w=old.h;p.h=old.w;}
-            if(x<0||y<0)p=to.Place(p,!rotate);else{p.x=x;p.y=y;if(!to.Fits(p))return false;}
+            if(x<0||y<0)p=to.Place(p,true);else{p.x=x;p.y=y;if(!to.Fits(p))return false;}
             if(p==null)return false;
             from.items.Remove(old);to.items.Add(p);return true;
         }

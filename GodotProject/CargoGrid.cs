@@ -35,7 +35,7 @@ namespace Overstack {
         }
         Item dragSource;
         static readonly Color[] Rarity={new("#a4b3ad"),new("#7eae8b"),new("#b5a0d4"),new("#dfbe7c")};
-        Item At(Vector2 pos){
+        internal Item At(Vector2 pos){
             var x=Mathf.FloorToInt(pos.X/Cell);var y=Mathf.FloorToInt(pos.Y/Cell);
             return Game.HoldAt(Location).items.FirstOrDefault(p=>x>=p.x&&x<p.x+p.w&&y>=p.y&&y<p.y+p.h);
         }
@@ -78,7 +78,7 @@ namespace Overstack {
         public override Variant _GetDragData(Vector2 atPosition){
             if(Trade)return default;
             var p=At(atPosition);if(p==null||!Game.Known(Location,p))return default;
-            dragSource=p.Copy();released=null;rotate=false;anchor=new Vector2(Mathf.Clamp((atPosition.X/Cell-p.x)/p.w,0,.999f),Mathf.Clamp((atPosition.Y/Cell-p.y)/p.h,0,.999f));
+            dragSource=p.Copy();released=null;rotate=Game.CargoDragTurn(Location,p.id);Game.Select(Location,p);anchor=new Vector2(Mathf.Clamp((atPosition.X/Cell-p.x)/p.w,0,.999f),Mathf.Clamp((atPosition.Y/Cell-p.y)/p.h,0,.999f));
             var data=new Godot.Collections.Dictionary{{"from",Location},{"id",p.id},{"ax",anchor.X},{"ay",anchor.Y}};
             ghost=new TextureRect{ExpandMode=TextureRect.ExpandModeEnum.IgnoreSize,Texture=GD.Load<Texture2D>("res://Assets/OriginalArt/world_item_"+p.kind+".png"),Size=new Vector2(p.w*Cell,p.h*Cell),StretchMode=TextureRect.StretchModeEnum.KeepAspectCentered,Modulate=new Color(1,1,1,.85f)};
             var preview=new Control{MouseFilter=MouseFilterEnum.Ignore};

@@ -15,6 +15,7 @@ namespace Overstack {
         }
         readonly List<CargoFlight> cargoFlights=new();
         void CancelCargoDrag(){
+            CancelCargoTouch();
             if(GodotObject.IsInstanceValid(dragGrid))dragGrid.SuppressReturn();
             if(IsInsideTree()&&GetViewport().GuiIsDragging())GetViewport().GuiCancelDrag();
             dragGrid=null;

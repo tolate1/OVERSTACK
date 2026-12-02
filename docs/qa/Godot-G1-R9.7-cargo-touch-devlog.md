@@ -1,0 +1,8 @@
+# R9.7 — final-reference cargo touch
+Reference 838342490bbaffc9f954369a7e127081cc0262d9. Verified source-parts/020.part and cargo467.patch.part implement older bounded neighbour packing; final gameplay/salvage507.js uses transferPlan with free footprint only and slot(...,true). Do not reintroduce superseded auto-repacking. R9.6 return animation is cosmetic polish inspired by earlier source, not a claim that final 5.08 animated rejection identically.
+- Explicit touch ownership and 5px start threshold; second finger cannot steal.
+- Same clamped footprint validation and durable Move transaction as desktop. Automatic transfer tries preferred orientation then alternate, matching source. No changes to loot rolls, prices, capacity, RNG or combat.
+- Pointer-transparent visual ghost and green/red footprint; release/cancel/blur cleanup, pause page rebuild and scanning while dragging.
+- Synthetic viewport touch fixture checks actual cross-grid ownership, preview, multi-touch and cancellation. Physical device, resize, emulated mouse behavior and exact motion remain to be verified.
+
+R9.7 candidate: audited final 5.08 gameplay/salvage507.js transferPlan/moveTo/preview, not the superseded Cargo465 auto-repacking path. No displaced-neighbour search in final physical workspace; preserve free-footprint rejection and row-major auto-slot orientation fallback. Added explicit native finger ownership, pointer-transparent ghost and exact preview, second-finger isolation, cancellation, emulation guard, pending rotation on desktop drag, and synthetic touch smoke G1_R_CARGO_TOUCH_OK. R9.6 native 46794549790 still running at inspection; no new verified score. 46% remains. Device and visual acceptance pending.
