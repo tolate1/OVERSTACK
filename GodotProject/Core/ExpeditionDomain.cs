@@ -56,7 +56,13 @@ namespace Overstack {
         public bool phase2,attackPhase2;
         public float windTotal,damageScale=1,speedScale=1,radiusOverride;
         public bool cryo;
-        public float x,z,hp,maxHp,attack,slow,wind,aimX,aimZ;
+        public float x,z,hp,maxHp,attack,slow,wind,aimX,aimZ,heatUntil;
+    }
+    [Serializable] public sealed class RocketState {
+        public float x,z,tx,tz,visualX,visualZ,age,radius,damage,angle;
+        public bool paired;
+        public bool Valid()=>new[]{x,z,tx,tz,visualX,visualZ,age,radius,damage,angle}.All(float.IsFinite)&&
+            age>=0&&age<CombatSimulation.RocketFlight&&damage>0&&Math.Abs(radius-(paired?1.04f:.76f))<.0001f;
     }
     [Serializable] public sealed class ProjectileState { public float x,z,vx,vz,damage,life,radius=.13f; }
     [Serializable] public sealed class ArtifactStack { public string id; public int count; }
@@ -73,6 +79,7 @@ namespace Overstack {
         public bool damperArmed;
         public List<MineState> mines=new List<MineState>();
         public OutpostState outpost;
+        public RocketState rocket;
         public uint combatRng,lootRng,spawnRng; public bool combatInitialized,bonusActive,bonusUsed,supplyVisited,repaired;
         public int nextEnemyId=1,focusId,focusHits,kills;
         public string encounter;

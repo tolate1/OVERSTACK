@@ -153,7 +153,25 @@ static class Probe {
         }
         return new(hull,seed,false,"route did not reach evacuation",r.room,r.kills,r.hp,r.elapsed,repairs,sectors);
     }
+    static void CheckRocket(){
+        var r=new Expedition{hull="scout",hp=100,phase="combat",x=0,z=0};
+        CombatRules.Initialize(r);CombatRules.Grant(r,"rocket");r.rocketClock=0;
+        var target=CombatRules.Spawn(r,"ram",0,2);target.hp=target.maxHp=10000;
+        var other=CombatRules.Spawn(r,"mite",0,3.1f);other.hp=other.maxHp=10000;
+        CombatSimulation.TickRocket(r,0,null);
+        if(r.rocket==null||r.rocket.radius!=.76f)throw new Exception("Rocket base radius");
+        float amount=r.rocket.damage;
+        target.z=4;other.z=2.90f;
+        CombatSimulation.TickRocket(r,.64f,null);
+        if(target.hp!=10000||other.hp!=10000)throw new Exception("Early damage");
+        CombatSimulation.TickRocket(r,.011f,null);
+        if(r.rocket!=null||target.hp!=10000||Math.Abs(other.hp-(10000-amount))>.01f)throw new Exception("Fixed-target blast and body radius");
+        CombatSimulation.TickRocket(r,.02f,null);
+        if(Math.Abs(other.hp-(10000-amount))>.01f)throw new Exception("Repeated damage");
+        Console.WriteLine("GODOT_ROCKET_DOMAIN_OK fixed target body radius delayed single impact");
+    }
     static int Main(string[] args){
+        CheckRocket();
         var attempts=new List<Attempt>();
         foreach(int seed in new[]{12345,20261201,777})
             foreach(string hull in new[]{"scout","tank","striker","vector","frontier"}){

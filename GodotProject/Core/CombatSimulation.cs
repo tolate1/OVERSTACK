@@ -102,6 +102,41 @@ namespace Overstack {
         public static (float x,float z) EscortPosition(Expedition r){
             double angle=r.elapsed*1.65+Math.PI;return (Clamp(r.x+(float)Math.Cos(angle)*.86f,-3.35f,3.35f),Clamp(r.z-(float)Math.Sin(angle)*.86f,-4.85f,4.85f));
         }
+        // Original 4.50/4.51/4.52: single persistent missile; fixed target,
+        // impact after .65 active seconds. No combat RNG at launch.
+        public const float RocketFlight=.65f;
+        public static (float x,float z) RocketPosition(RocketState u,float age,bool visual){
+            float q=Clamp(age/RocketFlight,0,1),k=1-Clamp(age/.18f,0,1);
+            return (u.x+(u.tx-u.x)*q+(visual?(u.visualX-u.x)*k*k:0),
+                    u.z+(u.tz-u.z)*q+(visual?(u.visualZ-u.z)*k*k:0));
+        }
+        public static void TickRocket(Expedition r,float dt,CombatRules.Effect fx){
+            if(r.phase!="combat"||r.hp<=0||N(r,"rocket")==0)return;
+            if(r.rocket!=null){
+                var u=r.rocket;u.age+=dt;
+                if(u.age+1e-6f<RocketFlight)return;
+                r.rocket=null;fx?.Invoke(u.tx,u.tz,u.radius,u.angle,"rocket-impact");
+                foreach(var e in r.enemies.Where(e=>e.hp>0&&CombatRules.Distance(e.x,e.z,u.tx,u.tz)<=u.radius+CombatRules.EnemyRadius(e)/50).ToArray()){
+                    if(e.hp<=0)continue;
+                    bool hot=CombatRules.Pair(r,"lance","rocket")&&e.heatUntil>r.activeTime;
+                    if(hot){e.heatUntil=0;fx?.Invoke(e.x,e.z,e.x,e.z,"thermal-impact");}
+                    CombatRules.Hit(r,e,u.damage*(hot?1.35f:1),"rocket",fx,1);
+                }
+                return;
+            }
+            if(r.rocketClock>0)return;
+            var target=Target(r,3.44f);if(target==null)return;
+            float dx=target.x-r.x,dz=target.z-r.z,len=Math.Max(.001f,Dist(r,target));
+            dx/=len;dz/=len;float offset=Math.Min(.24f,len*.5f);
+            var uNew=new RocketState{x=r.x+dx*offset-dz*.28f,z=r.z+dz*offset+dx*.28f,tx=target.x,tz=target.z,
+                paired=CombatRules.Pair(r,"rocket","blast"),damage=1.1f*CombatRules.Damage(r)*N(r,"rocket")};
+            uNew.radius=uNew.paired?1.04f:.76f;uNew.angle=(float)Math.Atan2(uNew.tz-uNew.z,uNew.tx-uNew.x);
+            var mount=r.hull switch{"tank"=>(43f,128f),"striker"=>(49f,136f),"vector"=>(48f,114f),"frontier"=>(46f,128f),_=>(50f,126f)};
+            float lx=(136-mount.Item1)*19*2.45f/272/50,ly=(mount.Item2-19-136)*19*2.45f/272/50;
+            uNew.visualX=r.x-r.facingZ*lx-r.facingX*ly;
+            uNew.visualZ=r.z+r.facingX*lx-r.facingZ*ly;
+            r.rocket=uNew;r.rocketClock=5;fx?.Invoke(uNew.visualX,uNew.visualZ,uNew.tx,uNew.tz,"rocket-launch");
+        }
         public static void Tick(Expedition r,float dt,CombatRules.Effect fx){
             CombatRules.Initialize(r);
             r.elapsed+=dt;r.activeTime+=dt;r.roomTime+=dt;r.invulnerability=Math.Max(0,r.invulnerability-dt);r.surge=Math.Max(0,r.surge-dt);r.shotClock-=dt;r.weaponClock-=dt;
@@ -130,12 +165,11 @@ namespace Overstack {
                 fx?.Invoke(r.x,r.z,r.x+dx/l*4.4f,r.z+dz/l*4.4f,"lance");
                 foreach(var e in r.enemies.Where(e=>e.hp>0).Where(e=>{float x=e.x-r.x,z=e.z-r.z,t=(x*dx+z*dz)/l;return t>0&&t<4.4f&&Math.Abs(x*dz-z*dx)/l<.35f;}).OrderBy(e=>Dist(r,e)).Take(3).ToArray()){
                     fx?.Invoke(e.x,e.z,e.x,e.z,"lance-impact");CombatRules.Hit(r,e,damage*1.4f*N(r,"lance"),"lance",fx,1);
+                    if(e.hp>0&&CombatRules.Pair(r,"lance","rocket"))e.heatUntil=r.activeTime+3;
                 }
                 r.lanceClock=4.5f;
             }
-            var rocket=Target(r,3.44f);if(N(r,"rocket")>0&&rocket!=null&&r.rocketClock<=0){
-                fx?.Invoke(r.x,r.z,rocket.x,rocket.z,"rocket");foreach(var e in CombatRules.Targets(r,rocket.x,rocket.z,.98f,30))CombatRules.Hit(r,e,1.1f*damage*N(r,"rocket"),"rocket",fx,1);r.rocketClock=5;
-            }
+            TickRocket(r,dt,fx);
             foreach(var m in r.mines.ToArray()){
                 m.arm-=dt;m.life-=dt;if(m.life<=0){r.mines.Remove(m);continue;}
                 if(m.arm>0||!r.enemies.Any(e=>e.hp>0&&CombatRules.Distance(m.x,m.z,e.x,e.z)<=.54f))continue;

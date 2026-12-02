@@ -103,7 +103,7 @@ namespace Overstack {
             // endpoints; this is not a natural combat or rocket flight test.
             uint rng=R.combatRng;float hp=R.hp;int kills=R.kills;
             AdvanceNativeFX(2);
-            FX(-1,0,1,0,"rocket");
+            FX(1,0,.76f,0,"rocket-impact");
             FX(-1,-1,1,-1,"lance");FX(1,-1,1,-1,"lance-impact");
             FX(-1,1,1,1,"escort");FX(-1,2,1,2,"outpost");
             var rocket=nativeFX.Single(x=>x.group=="rocket");

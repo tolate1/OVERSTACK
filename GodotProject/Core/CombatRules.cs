@@ -100,7 +100,7 @@ namespace Overstack {
             r.offered.Clear();r.bonusActive=false;r.phase="exit";return true;
         }
         public static void Clear(Expedition r){
-            r.shards+=r.bonusActive?6:4;r.projectiles.Clear();r.mines.Clear();r.outpost=null;
+            r.shards+=r.bonusActive?6:4;r.projectiles.Clear();r.mines.Clear();r.outpost=null;r.rocket=null;
             if(r.room%4==0&&!r.bonusActive)r.hp=Math.Min(MaxHp(r),r.hp+MaxHp(r)*.12f);
             int count=(r.room==1||r.room%4==0)&&!r.bonusActive?3:2;
             if((Rules.CycleSlot(r.room)==6||Rules.CycleSlot(r.room)==14)&&!r.bonusActive)count=3;
@@ -175,7 +175,7 @@ namespace Overstack {
             r.enemies.Add(e);return e;
         }
         public static void Begin(Expedition r,bool bonus){
-            Initialize(r);r.bonusActive=bonus;r.roomTime=0;r.enemies.Clear();r.projectiles.Clear();r.mines.Clear();r.outpost=null;r.counterClock=0;r.invulnerability=.6f;r.focusId=0;r.focusHits=0;
+            Initialize(r);r.bonusActive=bonus;r.roomTime=0;r.enemies.Clear();r.projectiles.Clear();r.mines.Clear();r.outpost=null;r.rocket=null;r.counterClock=0;r.invulnerability=.6f;r.focusId=0;r.focusHits=0;
             var p=Plan(r.seed,r.room,bonus,r.routeRoom==r.room?r.routeVariant:-1);r.encounter=p.id;r.reserve=p.reserve.ToList();r.reserveAt=p.at;r.phase="combat";
             for(int i=0;i<p.first.Length;i++){string kind=p.first[i];float x=(i%3-1)*2.1f,z=3.2f-(i/3)*1.65f;
                 if(kind=="boss"){x=0;z=2.68f;}
