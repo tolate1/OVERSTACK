@@ -112,7 +112,7 @@ namespace Overstack {
         }
         public static void Clear(Expedition r){
             foreach(var cell in r.cells)ApplyCell(r,cell);
-            r.cells.Clear();
+            r.cells.Clear();r.arrivals.Clear();
             r.shards+=r.bonusActive?6:4;r.projectiles.Clear();r.mines.Clear();r.outpost=null;r.rocket=null;r.fireLinkId=0;r.fireLinkRoom=0;r.fireLinkUntil=0;
             if(r.room%4==0&&!r.bonusActive)r.hp=Math.Min(MaxHp(r),r.hp+MaxHp(r)*.12f);
             int count=(r.room==1||r.room%4==0)&&!r.bonusActive?3:2;
@@ -176,35 +176,64 @@ namespace Overstack {
             if(Rules.Biome(room)==4){int j=first.IndexOf("mite");first[j<0?0:j]="mortar";}
             p.first=first.ToArray();p.reserve=reserve.ToArray();return p;
         }
-        public static EnemyState Spawn(Expedition r,string kind,float x,float z,int bossIndex=-1,bool mini=false){
+        // Original field 360x520; native +Z points toward source y=0.
+        static ArrivalPoint FromPixel(float x,float y)=>new ArrivalPoint{x=(x-180)/50,z=(260-y)/50};
+        // spawnOne consumes placement RNG even when a forced point overrides it.
+        static ArrivalPoint RandomSpawn(Expedition r){
+            ArrivalPoint p=null;
+            for(int i=0;i<30;i++){
+                p=FromPixel(24+(float)Next(ref r.spawnRng)*312,30+(float)Next(ref r.spawnRng)*450);
+                if(Distance(r.x,r.z,p.x,p.z)>2.1f)return p;
+            }
+            return FromPixel(r.x<0?336:24,r.z>0?490:30);
+        }
+        public static EnemyState Spawn(Expedition r,string kind,float x,float z,int bossIndex=-1,bool mini=false,bool randomPosition=false,bool encounterModifiers=true){
+            var random=RandomSpawn(r);if(randomPosition){x=random.x;z=random.z;}
             var d=Enemies[kind];float difficulty=Difficulty(r),hp=d.hp*(float)Math.Pow(difficulty,.95)*(mini?.48f:1);
-            if(r.encounter=="swarm"&&kind=="mite")hp*=.52f;
-            if(r.encounter=="crossfire"&&kind=="dart")hp*=.86f;
+            if(encounterModifiers&&r.encounter=="swarm"&&kind=="mite")hp*=.52f;
+            if(encounterModifiers&&r.encounter=="crossfire"&&kind=="dart")hp*=.86f;
             var e=new EnemyState{id=r.nextEnemyId++,kind=kind,x=x,z=z,hp=hp,maxHp=hp,bossIndex=bossIndex,attack=kind=="boss"?1.5f:.65f+(float)Next(ref r.spawnRng)*.7f};
-            e.cryo=kind=="mortar"&&Rules.Biome(r.room)==4;
-            if(r.encounter=="swarm"&&kind=="mite"){e.damageScale=.75f;e.speedScale=1.13f;e.radiusOverride=8;}
-            if(r.encounter=="crossfire"&&kind=="dart"){e.role="strafe";e.damageScale=.85f;}
+            e.cryo=encounterModifiers&&kind=="mortar"&&Rules.Biome(r.room)==4;
+            if(encounterModifiers&&r.encounter=="swarm"&&kind=="mite"){e.damageScale=.75f;e.speedScale=1.13f;e.radiusOverride=8;}
+            if(encounterModifiers&&r.encounter=="crossfire"&&kind=="dart"){e.role="strafe";e.damageScale=.85f;}
             if(mini){e.radiusOverride=19;e.attack=2.1f;}
             r.enemies.Add(e);return e;
         }
         public static void Begin(Expedition r,bool bonus){
             Initialize(r);r.bonusActive=bonus;r.roomTime=0;r.enemies.Clear();r.projectiles.Clear();r.mines.Clear();r.cells.Clear();r.outpost=null;r.rocket=null;r.fireLinkId=0;r.fireLinkRoom=0;r.fireLinkUntil=0;r.counterClock=0;r.invulnerability=.6f;r.focusId=0;r.focusHits=0;
             var p=Plan(r.seed,r.room,bonus,r.routeRoom==r.room?r.routeVariant:-1);r.encounter=p.id;r.reserve=p.reserve.ToList();r.reserveAt=p.at;r.phase="combat";
-            for(int i=0;i<p.first.Length;i++){string kind=p.first[i];float x=(i%3-1)*2.1f,z=3.2f-(i/3)*1.65f;
-                if(kind=="boss"){x=0;z=2.68f;}
-                var e=Spawn(r,kind,x,z,p.bossIndex,p.id=="mini424");if(kind!="boss")e.attack+=i*.22f;
+            r.arrivals.Clear();
+            if(p.id=="boss"||p.id=="mini424"){Spawn(r,"boss",0,2.68f,p.bossIndex,p.id=="mini424");return;}
+            (float x,float y)[] positions=p.id=="crossfire"?new (float,float)[]{(48,220),(312,220),(180,70),(180,480),(45,100),(315,100),(180,140)}:
+                p.id=="swarm"?new (float,float)[]{(46,125),(100,98),(160,80),(220,84),(282,105),(322,149),(60,260),(300,260)}:
+                p.id=="hunt"?new (float,float)[]{(180,105),(55,250),(305,245),(50,110),(310,110)}:
+                new (float,float)[]{(180,188),(77,237),(283,236),(60,440),(180,105),(45,132),(316,135),(180,45)};
+            for(int i=0;i<p.first.Length;i++){
+                string kind=p.first[i];var point=positions[i%positions.Length];var pos=FromPixel(point.x,point.y);
+                var e=Spawn(r,kind,pos.x,pos.z,randomPosition:bonus||Distance(r.x,r.z,pos.x,pos.z)<1.9f);
+                if(p.id=="hunt"&&i==0){e.role="elite";e.hp*=2;e.maxHp=e.hp;e.radiusOverride=18;e.damageScale*=1.1f;e.speedScale*=1.12f;}
+                if(!bonus&&r.room==1&&kind=="dart")e.attack=.85f;else e.attack+=i*.22f;
             }
         }
         public static float Distance(float x,float z,float a,float b){float dx=x-a,dz=z-b;return (float)Math.Sqrt(dx*dx+dz*dz);}
         public static bool Cloaked(Expedition r,EnemyState e)=>e.kind=="chameleon"&&e.cloaked&&e.wind<=0&&Distance(r.x,r.z,e.x,e.z)>1.1f;
         public static IEnumerable<EnemyState> Targets(Expedition r,float x,float z,float radius,int limit,EnemyState exclude=null)=>
             r.enemies.Where(e=>e!=exclude&&e.hp>0&&Distance(x,z,e.x,e.z)<=radius&&!Cloaked(r,e)).OrderBy(e=>Distance(x,z,e.x,e.z)).ThenBy(e=>e.id).Take(limit).ToArray();
-        public static bool Arrivals(Expedition r){
-            if(r.reserve.Count==0||r.roomTime<r.reserveAt&&r.enemies.Count>0)return false;
-            var points=new[]{(-3.1f,3.8f),(3.1f,3.8f),(-3.1f,-3.8f),(3.1f,-3.8f),(0f,4.5f),(0f,-4.5f)};
-            var sorted=points.OrderByDescending(p=>Distance(r.x,r.z,p.Item1,p.Item2)).ToArray();
-            for(int i=0;i<r.reserve.Count;i++){var p=sorted[i%sorted.Length];Spawn(r,r.reserve[i],p.Item1,p.Item2);}
-            r.reserve.Clear();return true;
+        public static bool Arrivals(Expedition r,Effect fx=null){
+            if(r.phase!="combat"||r.hp<=0||r.reserve.Count==0)return false;
+            if(r.arrivals.Count==0&&(r.roomTime>=r.reserveAt-.8f||r.enemies.All(e=>e.hp<=0))){
+                var points=new[]{FromPixel(28,85),FromPixel(332,85),FromPixel(28,470),FromPixel(332,470),
+                    FromPixel(180,34),FromPixel(180,490),FromPixel(28,260),FromPixel(332,260)};
+                r.arrivals=points.OrderByDescending(p=>Distance(r.x,r.z,p.x,p.z)).Take(r.reserve.Count).ToList();
+                r.reserveAt=r.enemies.All(e=>e.hp<=0)?r.roomTime+.65f:Math.Max(r.reserveAt,r.roomTime+.65f);
+            }
+            if(r.arrivals.Count==0||r.roomTime<r.reserveAt)return false;
+            for(int i=0;i<r.reserve.Count;i++){
+                var p=r.arrivals[i%r.arrivals.Count];var e=Spawn(r,r.reserve[i],p.x,p.z);
+                e.attack=Math.Max(e.attack,.85f+i*.28f);
+                fx?.Invoke(e.x,e.z,e.x,e.z,"reinforcement-arrival");
+            }
+            r.reserve.Clear();r.arrivals.Clear();return true;
         }
         public delegate void Effect(float x,float z,float tx,float tz,string kind);
         // Bounded proc traversal: no unbounded self-recursive explosions.
@@ -235,7 +264,7 @@ namespace Overstack {
                 if(e.kind=="splitter"){
                     foreach(int side in new[]{-1,1}){
                         // spawnOne rather than encounterUnit: no swarm-role modifiers.
-                        var child=Spawn(r,"mite",Math.Clamp(e.x-side*.44f,-3.28f,3.28f),Math.Clamp(e.z-side*.18f,-4.88f,4.88f));
+                        var child=Spawn(r,"mite",Math.Clamp(e.x-side*.44f,-3.28f,3.28f),Math.Clamp(e.z-side*.18f,-4.88f,4.88f),encounterModifiers:false);
                         float hp=Enemies["mite"].hp*(float)Math.Pow(Difficulty(r),.95)*.48f;
                         child.hp=child.maxHp=hp;child.radiusOverride=7;child.damageScale=.65f;child.speedScale=1.12f;child.role=null;
                     }

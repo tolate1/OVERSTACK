@@ -447,8 +447,28 @@ static class Probe {
         if(Math.Abs(BossTactics.Zones(cycle,close).Single().outer-2.18f)>.001f)throw new Exception("Repeating stage radius");
         Console.WriteLine("GODOT_BOSS_ROSTER_OK twelve variants phase reinforcements cooldown mini intro lane endpoints");
     }
+    static void CheckEncounters(){
+        var r=new Expedition{hull="scout",hp=100,phase="combat",room=1,seed=12345,x=0,z=-1.8f};
+        CombatRules.Begin(r,false);
+        var dart=r.enemies[0];
+        if(dart.kind!="dart"||dart.x!=0||Math.Abs(dart.z-1.44f)>.001f||dart.attack!=.85f)throw new Exception("Original intercept formation");
+        r.enemies.Clear();r.roomTime=1;r.reserveAt=4;
+        if(CombatRules.Arrivals(r)||r.arrivals.Count!=r.reserve.Count||Math.Abs(r.reserveAt-1.65f)>.001f)throw new Exception("Early clear warning");
+        var positions=r.arrivals.Select(p=>(p.x,p.z)).ToArray();
+        r.x=3;r.z=4;r.roomTime=1.64f;if(CombatRules.Arrivals(r))throw new Exception("Early spawn");
+        r.roomTime=r.reserveAt;
+        if(!CombatRules.Arrivals(r)||r.reserve.Count!=0||r.arrivals.Count!=0||r.enemies.Where((e,i)=>e.x!=positions[i].x||e.z!=positions[i].z||e.attack<.85f+i*.28f).Any())throw new Exception("Committed reinforcements");
+        if(CombatRules.Arrivals(r))throw new Exception("Duplicate wave");
+        r.room=9;r.routeRoom=9;r.routeVariant=3;r.x=0;r.z=-1.8f;CombatRules.Begin(r,false);
+        var elite=r.enemies[0];if(elite.role!="elite"||elite.radiusOverride!=18||elite.damageScale!=1.1f||elite.speedScale!=1.12f)throw new Exception("Hunt elite");
+        var a=new Expedition{seed=777,x=0,z=-1.8f},b=new Expedition{seed=777,x=0,z=-1.8f};
+        CombatRules.Initialize(a);CombatRules.Initialize(b);
+        var ea=CombatRules.Spawn(a,"dart",0,2);var eb=CombatRules.Spawn(b,"dart",0,2,randomPosition:true);
+        if(a.spawnRng!=b.spawnRng||ea.attack!=eb.attack||CombatRules.Distance(b.x,b.z,eb.x,eb.z)<=2.1f)throw new Exception("Forced placement RNG consumption");
+        Console.WriteLine("GODOT_ENCOUNTERS_OK formation elite committed warning single arrival spawn stream");
+    }
     static int Main(string[] args){
-        CheckRocket();CheckLance();CheckAuxiliary();CheckDefenseRelay();CheckProcBudget();CheckPilot();CheckEnemyCharge();CheckBasicEnemies();CheckEnergyCells();CheckTacticalEnemies();CheckDeploymentEnemies();CheckBossRoster();
+        CheckRocket();CheckLance();CheckAuxiliary();CheckDefenseRelay();CheckProcBudget();CheckPilot();CheckEnemyCharge();CheckBasicEnemies();CheckEnergyCells();CheckTacticalEnemies();CheckDeploymentEnemies();CheckBossRoster();CheckEncounters();
         var attempts=new List<Attempt>();
         foreach(int seed in new[]{12345,20261201,777})
             foreach(string hull in new[]{"scout","tank","striker","vector","frontier"}){

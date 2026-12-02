@@ -127,7 +127,7 @@ namespace Overstack {
         }
         void Rebuild(){
             foreach(var n in world.GetChildren())Remove(n);
-            ResetPresentation();ResetCellArt();ResetOriginalRocket();ResetLanceMount();ResetHullEvolution();ResetNativeFX();ResetTradePresentation();ResetCryoAtmosphere();enemies.Clear();originalEnemyVisuals.Clear();bullets.Clear();crateItems.Clear();merchant=null;currentDeck="";
+            ResetPresentation();ResetArrivalArt();ResetCellArt();ResetOriginalRocket();ResetLanceMount();ResetHullEvolution();ResetNativeFX();ResetTradePresentation();ResetCryoAtmosphere();enemies.Clear();originalEnemyVisuals.Clear();bullets.Clear();crateItems.Clear();merchant=null;currentDeck="";
             if(GodotObject.IsInstanceValid(showroom))showroom.Visible=false;
             if(R==null)return;
             world.Visible=true;currentDeck=Biomes[Rules.Biome(R.room)];
@@ -162,6 +162,7 @@ namespace Overstack {
             }
             if(kind=="dash"){OriginalDash(a,b);Cue("dash-burst");return;}
             if(kind=="ram-launch"){OriginalRamLaunch(a,b);return;}
+            if(kind=="reinforcement-arrival"){OriginalDeployImpact(a);return;}
             if(kind=="dart-launch"){OriginalDartLaunch(a,b);return;}
             if(kind=="enemy-repair"){OriginalTacticalTrace(a,b,kind);return;}
             if(kind=="turret-impact"){OriginalTacticalTrace(a,b,kind);return;}
@@ -207,7 +208,7 @@ namespace Overstack {
             }
             foreach(var p in bullets.Keys.Where(p=>!R.projectiles.Contains(p)).ToArray()){Remove(bullets[p]);bullets.Remove(p);}
             foreach(var p in R.projectiles){if(!bullets.TryGetValue(p,out var n)){n=BuildOriginalProjectile(p);bullets[p]=n;}n.Position=P(p.x,p.z,.28f);n.Rotation=new Vector3(0,Mathf.Atan2(p.vx,p.vz),0);}
-            SyncWarnings();SyncDeployArt();SyncGadgets();SyncCellArt();SyncActorLights();SyncOriginalRocket();SyncLanceMount();
+            SyncWarnings();SyncArrivalArt();SyncDeployArt();SyncGadgets();SyncCellArt();SyncActorLights();SyncOriginalRocket();SyncLanceMount();
             // The same physical crate exists from sector entry, including during combat.
             crateBody.Visible=lid.Visible=R.phase=="combat"||R.phase=="reward"||R.phase=="exit";
             lidPose=R.crate.opened?(screen=="opening"?OriginalLidPose(opening):1f):0f;
@@ -337,7 +338,7 @@ namespace Overstack {
         void StartTrade(){
             var t=Rules.Quote(R,selection);if(t==null)return;
             FreezeTradeThreat(R,t);tradeAbortConfirm=false;
-            if(Commit(()=>{R.trade=t;R.enemies.Clear();R.projectiles.Clear();R.mines.Clear();R.cells.Clear();R.outpost=null;R.rocket=null;R.fireLinkId=0;R.fireLinkRoom=0;R.fireLinkUntil=0;R.reserve.Clear();R.encounter="trade466";R.roomTime=0;
+            if(Commit(()=>{R.trade=t;R.enemies.Clear();R.projectiles.Clear();R.mines.Clear();R.cells.Clear();R.outpost=null;R.rocket=null;R.fireLinkId=0;R.fireLinkRoom=0;R.fireLinkUntil=0;R.reserve.Clear();R.arrivals.Clear();R.encounter="trade466";R.roomTime=0;
                 if(t.relays>0){
                     SpawnTradeGuard(t,t.buyer=="runner"?"ram":"dart",0,3.744f);
                     if(t.buyer=="runner")SpawnTradeGuard(t,"mortar",2.304f,3.64f);
@@ -870,6 +871,7 @@ namespace Overstack {
                 await VerifyEnergyCells();
                 await VerifyTacticalEnemies();
                 await VerifyDeploymentEnemies();
+                await VerifyReinforcementWarnings();
                 AdvanceNativeFX(2);
                 if(nativeFX.Count!=0)throw new Exception("Original FX cleanup");
                 await VerifyExpeditionRoute();

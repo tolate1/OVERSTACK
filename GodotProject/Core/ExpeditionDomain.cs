@@ -73,6 +73,10 @@ namespace Overstack {
     }
     [Serializable] public sealed class ProjectileState { public float x,z,vx,vz,damage,life,radius=.13f; public string source; }
     [Serializable] public sealed class ArtifactStack { public string id; public int count; }
+    [Serializable] public sealed class ArrivalPoint {
+        public float x,z;
+        public bool Valid()=>float.IsFinite(x)&&float.IsFinite(z)&&Math.Abs(x)<=3.6f&&Math.Abs(z)<=5.2f;
+    }
     [Serializable] public sealed class EnergyCellState {
         public float x,z,life=6;
         public int heal;
@@ -105,6 +109,8 @@ namespace Overstack {
         public int routeRoom,routeVariant;
         public bool rerolled,recordsCommitted;
         public List<string> reserve=new List<string>(), offered=new List<string>();
+        // Nonempty list is a committed reinforcement warning. Optional in old saves.
+        public List<ArrivalPoint> arrivals=new List<ArrivalPoint>();
         public List<ProjectileState> projectiles=new List<ProjectileState>();
         public List<ArtifactStack> artifacts=new List<ArtifactStack>();
         public List<SupplyOffer> supply=new List<SupplyOffer>();

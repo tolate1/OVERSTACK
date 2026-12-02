@@ -33,7 +33,7 @@ namespace Overstack {
                 e.attackPattern=pattern;
                 if(pattern=="deploy421"){
                     if(e.deployed<2&&r.enemies.Count(t=>t.kind=="turret"&&t.hp>0)<4){
-                        var t=CombatRules.Spawn(r,"turret",e.aimX,e.aimZ);t.attack=1.35f;e.deployed++;
+                        var t=CombatRules.Spawn(r,"turret",e.aimX,e.aimZ,encounterModifiers:false);t.attack=1.35f;e.deployed++;
                         fx?.Invoke(t.x,t.z,t.x,t.z,"turret-deploy");
                     }
                     return;
@@ -487,7 +487,7 @@ namespace Overstack {
                 }
             }
             r.projectiles.RemoveAll(p=>p.life<=0||Math.Abs(p.x)>3.8f||Math.Abs(p.z)>5.5f);r.enemies.RemoveAll(e=>e.hp<=0);
-            if(r.hp>0&&r.phase=="combat")CombatRules.Arrivals(r);
+            if(r.hp>0&&r.phase=="combat")CombatRules.Arrivals(r,fx);
         }
     }
 }
