@@ -11,7 +11,7 @@ namespace Overstack {
             public Node3D root;
             public float age,life;
             public int priority;
-            public string group;
+            public string group,kind;
             public Action<float,float> update;
         }
         readonly List<NativeFX> nativeFX=new();
@@ -25,7 +25,7 @@ namespace Overstack {
         static void SetFXAlpha(MeshInstance3D mesh,float a){
             var m=(StandardMaterial3D)mesh.MaterialOverride;m.AlbedoColor=new Color(1,1,1,Mathf.Clamp(a,0,1));
         }
-        Node3D FXRoot(string name){var n=new Node3D{Name=name};world.AddChild(n);return n;}
+        Node3D FXRoot(string name){var n=new Node3D{Name=name};n.SetMeta("source_fx_kind",name);world.AddChild(n);return n;}
         void AddNativeFX(Node3D root,string group,float life,int priority,Action<float,float> update,float delay=0){
             int limit=group=="smoke"?6:group=="wreck"?12:group=="hit"?24:group=="beam"?28:group=="feel"?48:100;
             var matching=nativeFX.Where(e=>e.group==group).ToArray();
@@ -34,7 +34,7 @@ namespace Overstack {
             else if(nativeFX.Count>=FXCapacity){victim=nativeFX.FirstOrDefault(e=>e.priority<priority);if(victim==null){Remove(root);return;}}
             if(victim!=null){Remove(victim.root);nativeFX.Remove(victim);}
             if(delay>0)root.Visible=false;else update(0,1);
-            nativeFX.Add(new NativeFX{root=root,group=group,life=life,priority=priority,update=update,age=-Math.Max(0,delay)});
+            nativeFX.Add(new NativeFX{root=root,group=group,kind=root.GetMeta("source_fx_kind",root.Name.ToString()).AsString(),life=life,priority=priority,update=update,age=-Math.Max(0,delay)});
         }
         void AdvanceNativeFX(float dt){
             AdvanceFeelParticles(dt);

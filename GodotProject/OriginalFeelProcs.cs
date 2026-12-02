@@ -146,10 +146,15 @@ namespace Overstack {
                 CombatRules.Grant(R,"blast");CombatRules.Grant(R,"surge");
                 var a=CombatRules.Spawn(R,"mite",0,1);var b=CombatRules.Spawn(R,"mite",.5f,1);
                 a.hp=b.hp=1;SyncArt(0);
-                CombatRules.Hit(R,a,100,"shot",FX);
-                if(a.hp>0||b.hp>0||R.kills<2)throw new Exception("Cascade damage immediate");
-                if(!nativeFX.Any(f=>f.root.Name.ToString().StartsWith("FeelBlastWave")&&f.age<0)||
-                   !nativeFX.Any(f=>f.root.Name.ToString().StartsWith("FeelBreak_")&&f.age<0))throw new Exception("Cascade routing delay");
+                int beforeKills=R.kills;R.damageEvents=0;
+                var events=new System.Collections.Generic.List<(string kind,float delay)>();
+                CombatRules.Hit(R,a,100,"shot",(x,z,tx,tz,kind)=>{events.Add((kind,tz));FX(x,z,tx,tz,kind);});
+                if(a.hp>0||b.hp>0||R.kills!=beforeKills+2)throw new Exception("Cascade damage immediate");
+                bool delayedEvent(string kind)=>events.Any(e=>e.kind==kind&&Math.Abs(e.delay-.055f)<.0001f);
+                bool delayedVisual(string kind)=>nativeFX.Any(f=>f.kind==kind&&Math.Abs(f.age+.055f)<.0001f&&!f.root.Visible);
+                if(!delayedEvent("feel-break")||!delayedEvent("feel-blast-wave")||
+                   !delayedVisual("FeelBlastWave")||!delayedVisual("FeelBreak_mite"))
+                    throw new Exception("Cascade routing delay: "+string.Join(",",events.Select(e=>e.kind+":"+e.delay))+" / "+string.Join(",",nativeFX.Select(f=>f.kind+":"+f.age)));
                 GD.Print("G1_R_FEEL_PROC_CASCADE_OK variants=8 chain_delay=.055 damage_immediate=true");
             }finally{profile=snapshot;Rebuild();}
         }
