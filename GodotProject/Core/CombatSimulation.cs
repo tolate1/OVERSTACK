@@ -33,7 +33,7 @@ namespace Overstack {
                 e.attackPattern=pattern;
                 if(pattern=="deploy421"){
                     if(e.deployed<2&&r.enemies.Count(t=>t.kind=="turret"&&t.hp>0)<4){
-                        var t=CombatRules.Spawn(r,"turret",e.aimX,e.aimZ,encounterModifiers:false);t.attack=1.35f;e.deployed++;
+                        var t=CombatRules.Spawn(r,"turret",e.aimX,e.aimZ,encounterModifiers:false);t.attack=1.35f;e.deployed++;CombatRules.AddEncounterUnits(r,1);
                         fx?.Invoke(t.x,t.z,t.x,t.z,"turret-deploy");
                     }
                     return;
@@ -44,7 +44,7 @@ namespace Overstack {
                     if(pattern=="ambush421"){
                         e.cloaked=true;fx?.Invoke(zone.x,zone.z,zone.outer,0,"ambush-impact");
                     }else fx?.Invoke(zone.x,zone.z,zone.x+(float)Math.Cos(zone.angle)*zone.length,zone.z+(float)Math.Sin(zone.angle)*zone.length,"turret-impact");
-                    if(hit)CombatRules.Hurt(r,EnemyDamage(r,e),fx);
+                    if(hit)CombatRules.Hurt(r,EnemyDamage(r,e),fx,e.kind);
                     return;
                 }
                 float a=(float)Math.Atan2(e.aimZ-e.z,e.aimX-e.x);
@@ -120,7 +120,7 @@ namespace Overstack {
                     float x=zone.x+(float)Math.Cos(zone.angle)*zone.length,z=zone.z+(float)Math.Sin(zone.angle)*zone.length;
                     fx?.Invoke(zone.x,zone.z,x,z,intercept?"interceptor-impact":"sniper-impact");
                     if(intercept){e.x=Clamp(x,-3.28f,3.28f);e.z=Clamp(z,-4.88f,4.88f);}
-                    if(hit)CombatRules.Hurt(r,EnemyDamage(r,e),fx);
+                    if(hit)CombatRules.Hurt(r,EnemyDamage(r,e),fx,e.kind);
                 }
                 return;
             }
@@ -160,7 +160,7 @@ namespace Overstack {
                 e.chargeTime=Math.Max(0,e.chargeTime-dt);
                 e.x=Clamp(e.x+e.chargeVX*dt,-3.28f,3.28f);e.z=Clamp(e.z+e.chargeVZ*dt,-4.88f,4.88f);
                 if(!e.chargeHit&&Dist(r,e)<(CombatRules.EnemyRadius(e)+12)/50){
-                    e.chargeHit=true;CombatRules.Hurt(r,EnemyDamage(r,e),fx);
+                    e.chargeHit=true;CombatRules.Hurt(r,EnemyDamage(r,e),fx,e.kind);
                 }
                 if(e.chargeTime<=0){e.attack=e.role=="elite"?1.65f:2.5f;e.chargeVX=e.chargeVZ=0;}
                 return;
@@ -205,7 +205,7 @@ namespace Overstack {
             if(d>(radius+10)/50){
                 e.x+=(r.x-e.x)/Math.Max(d,.02f)*speed*dt;e.z+=(r.z-e.z)/Math.Max(d,.02f)*speed*dt;
             }
-            if(d<(radius+13)/50&&e.attack<=0){CombatRules.Hurt(r,EnemyDamage(r,e),fx);e.attack=1.05f;}
+            if(d<(radius+13)/50&&e.attack<=0){CombatRules.Hurt(r,EnemyDamage(r,e),fx,e.kind);e.attack=1.05f;}
         }
         // Source mortarTick: static committed impact point, midrange retreat,
         // 43px disk + 8px player padding, 2.65s recovery.
@@ -216,7 +216,7 @@ namespace Overstack {
                 e.wind=Math.Max(0,e.wind-dt);
                 if(e.wind<=0){
                     fx?.Invoke(e.aimX,e.aimZ,MortarRadius,0,"mortar-impact");
-                    if(CombatRules.Distance(r.x,r.z,e.aimX,e.aimZ)<MortarRadius+.16f)CombatRules.Hurt(r,EnemyDamage(r,e),fx);
+                    if(CombatRules.Distance(r.x,r.z,e.aimX,e.aimZ)<MortarRadius+.16f)CombatRules.Hurt(r,EnemyDamage(r,e),fx,e.kind);
                     e.attack=2.65f;
                 }
                 return;
@@ -235,7 +235,7 @@ namespace Overstack {
                 e.wind=Math.Max(0,e.wind-dt);
                 if(e.wind<=0){
                     fx?.Invoke(e.aimX,e.aimZ,1.16f,.48f,"cryo-ring");
-                    if(CryoZone(e).Hits(r.x,r.z,.16f))CombatRules.Hurt(r,EnemyDamage(r,e),fx);
+                    if(CryoZone(e).Hits(r.x,r.z,.16f))CombatRules.Hurt(r,EnemyDamage(r,e),fx,e.kind);
                     e.attack=3.1f;
                 }
                 return;
@@ -496,7 +496,7 @@ namespace Overstack {
                     if(r.invulnerability<=0&&N(r,"reflect")>0&&r.reflectClock<=0){r.reflectClock=Math.Max(3,(8-1.25f*(N(r,"reflect")-1))*(N(r,"shell")>0?.75f:1));var e=Target(r,3.44f);if(e!=null){Beam(fx,r.x,r.z,e,"reflect");CombatRules.Hit(r,e,.8f*damage,"reflect",fx,1);}
                         else fx?.Invoke(r.x,r.z,Clamp(r.x-p.vx*.12f,-3.6f,3.6f),Clamp(r.z-p.vz*.12f,-5.2f,5.2f),"reflect");
                         ServiceLoop(r,fx);}
-                    else CombatRules.Hurt(r,p.damage,fx);
+                    else CombatRules.Hurt(r,p.damage,fx,p.source??"unknown_projectile",p.bossIndex);
                 }
             }
             r.projectiles.RemoveAll(p=>p.life<=0||Math.Abs(p.x)>3.8f||Math.Abs(p.z)>5.5f);r.enemies.RemoveAll(e=>e.hp<=0);

@@ -10,7 +10,7 @@ namespace Overstack {
         static readonly string[] Rare={"storm","reflect","outpost","escort","medic","lance","rocket","relay"};
         static readonly string[] Anomaly={"hunger","fracture","inverter"};
         static string RewardRarity(string id)=>Anomaly.Contains(id)?"Аномалия":Rare.Contains(id)?"Редкий":Uncommon.Contains(id)?"Необычный":"Обычный";
-        static Color RewardTint(string id)=>new Color(Anomaly.Contains(id)?"#e4b979":Rare.Contains(id)?"#b5a2cf":Uncommon.Contains(id)?"#b3cfa9":"#d6dbd7");
+        static Color RewardTint(string id)=>new Color(Anomaly.Contains(id)?"#d5b6e4":Rare.Contains(id)?"#e5c28a":Uncommon.Contains(id)?"#acd8b7":"#f4f4f4");
         Texture2D ArtifactImage(string id){
             string root="res://Assets/OriginalArt/artifact_"+id;
             string path=ResourceLoader.Exists(root+".png")?root+".png":root+".svg";
@@ -70,54 +70,8 @@ namespace Overstack {
             bool ok=false;
             if(Commit(()=>ok=CombatRules.TakeReward(R,rewardChoice))&&ok){Cue("loot-reveal");Switch("world");if(advance)Next();}
         }
-        void RenderReward(){
-            Header("Выбери артефакт","Сектор "+R.room.ToString("00"));
-            if(rewardChoice==null||!R.offered.Contains(rewardChoice))rewardChoice=R.offered.FirstOrDefault(id=>!Anomaly.Contains(id));
-            float y=100,cardHeight=Math.Min(125,450f/Math.Max(1,R.offered.Count));
-            foreach(string id in R.offered){
-                var a=CombatRules.Artifact(id);var metric=RewardMetric(R,id);bool selected=rewardChoice==id;
-                var b=FrontButton("",16,y,448,cardHeight-8,()=>SelectReward(id));
-                if(selected){var style=new StyleBoxFlat{BgColor=new Color("#363636"),BorderColor=new Color("#d6e5bb")};style.SetBorderWidthAll(2);style.SetCornerRadiusAll(14);b.AddThemeStyleboxOverride("normal",style);}
-                MenuArt(ArtifactImage(id),25,y+8,95,cardHeight-24);
-                Text(page,a.name,130,y+9,286,30,22,Ink);
-                Text(page,metric.label+"   "+metric.before+" → "+metric.after,130,y+41,306,30,16,RewardTint(id));
-                Text(page,RewardRarity(id)+" · ×"+R.Stacks(id)+" → "+(R.Stacks(id)+1),130,y+72,295,23,14,Muted);
-                if(selected)Text(page,"✓",422,y+10,32,28,21,Accent);
-                if(id=="hunger")Text(page,metric.extra,130,y+95,315,20,12,new Color("#ed8e7c"));
-                y+=cardHeight;
-            }
-            float actionsY=568;
-            Btn(page,rewardDetails?"Свернуть":"Подробнее  ⌄",16,actionsY,213,50,()=>rewardDetails=!rewardDetails,false,rewardChoice!=null);
-            if(R.room!=16)Btn(page,"Взять и остаться",239,actionsY,225,50,()=>AcquireReward(false),false,rewardChoice!=null);
-            if(rewardChoice!=null&&rewardDetails){
-                var a=CombatRules.Artifact(rewardChoice);var m=RewardMetric(R,rewardChoice);
-                Text(page,RewardRarity(rewardChoice)+" · "+m.label+": "+m.before+" → "+m.after+". "+a.description+" "+m.extra,20,632,440,108,16,Muted);
-            }
-            Btn(page,R.room==16?"К эвакуации ↑":"Взять и продолжить ↑",16,774,448,60,()=>AcquireReward(true),true,rewardChoice!=null);
-        }
-        void RenderSupply(){
-            Header("Снабжение","Сектор "+R.room+" · Осколки "+R.shards,R.phase=="supply"?null:()=>Switch("world"));
-            float y=104;
-            foreach(var offer in R.supply){
-                var a=CombatRules.Artifact(offer.id);
-                bool enabled=!offer.bought&&R.shards>=offer.price;
-                Btn(page,"",16,y,448,130,()=>{if(Commit(()=>CombatRules.BuySupply(R,offer.id)))Cue("loot-reveal");},false,enabled);
-                MenuArt(ArtifactImage(offer.id),24,y+12,100,106);
-                Text(page,a.name,136,y+10,310,32,21);
-                Text(page,a.description,136,y+43,310,44,15,Muted);
-                Text(page,offer.bought?"Куплено":enabled?"Купить "+offer.price+" ◇ · останется "+(R.shards-offer.price):offer.price+" ◇ · не хватает "+(offer.price-R.shards),136,y+91,310,28,15,enabled?Gold:Muted);
-                y+=138;
-            }
-            int cost=CombatRules.Price(R,8);
-            float max=CombatRules.MaxHp(R),target=Math.Min(max,R.hp+max*.25f);
-            Text(page,"Корпус",20,426,205,32,17);Text(page,Mathf.CeilToInt(R.hp)+" / "+Mathf.CeilToInt(max)+" HP",245,426,215,32,17);
-            Fill(page,20,465,440,8,new Color("#2d3735"));Fill(page,20,465,440*target/max,8,new Color("#50695a"));Fill(page,20,465,440*R.hp/max,8,new Color("#b5d8c1"));
-            bool repair=!R.repaired&&R.hp<max&&R.shards>=cost;
-            Btn(page,"",16,490,448,108,()=>{if(Commit(()=>CombatRules.Repair(R)))Cue("ui-confirm");},false,repair);
-            MenuArt(ArtifactImage("patch"),26,500,83,85);Text(page,"Ремонт корпуса",120,502,330,32,21);
-            Text(page,R.repaired?"Уже выполнен":R.hp>=max?"Корпус цел":Mathf.CeilToInt(R.hp)+" → "+Mathf.CeilToInt(target)+" HP · "+cost+" ◇",120,540,330,38,16,Muted);
-            Btn(page,"Продолжить экспедицию  →",16,774,448,60,()=>{Next();},true);
-        }
+        void RenderReward()=>RenderSourceRewardSheet();
+        void RenderSupply()=>RenderSourceSupply();
         void VerifyRewardAssets(){
             foreach(var a in CombatRules.Catalog)ArtifactImage(a.id);
             var sample=new Expedition{hull="scout",hp=100};

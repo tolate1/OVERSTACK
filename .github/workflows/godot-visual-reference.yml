@@ -2,7 +2,7 @@ name: OVERSTACK original visual reference
 on:
   push:
     branches: ['godot/**']
-    paths: ['.github/workflows/godot-visual-reference.yml']
+    paths: ['.github/workflows/godot-visual-reference.yml', 'tests/visual_reference_capture.py']
   workflow_dispatch:
 permissions:
   contents: read
@@ -35,5 +35,35 @@ jobs:
         with:
           name: OVERSTACK-original-visual-reference
           path: qa-results/
+          if-no-files-found: error
+          retention-days: 90
+  matched-entry:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: migration-harness
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 838342490bbaffc9f954369a7e127081cc0262d9
+          path: sealed-reference
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pillow playwright
+      - run: python -m playwright install --with-deps firefox
+      - name: Assemble frozen web version
+        working-directory: sealed-reference
+        run: python assemble.py
+      - name: Capture matched entry and speculative preview
+        run: python migration-harness/tests/visual_reference_capture.py --source sealed-reference --out matched-reference
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: OVERSTACK-matched-visual-reference
+          path: matched-reference/
           if-no-files-found: error
           retention-days: 90

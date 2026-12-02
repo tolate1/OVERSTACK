@@ -57,6 +57,7 @@ namespace Overstack {
             {"turret",new EnemyDef(19,9,0,9,1)},{"chameleon",new EnemyDef(39,15,65,12,5)},
             {"splitter",new EnemyDef(48,8,45,15,4)},{"boss",new EnemyDef(315,22,32,24,12)}
         };
+        public static string BossName(int index)=>BossNames[Math.Clamp(index,0,BossNames.Length-1)];
         static readonly string[] BossNames={"Смотритель","Линзовик","Титан","Коронованный","Призма","Гравитон","Архитектор","Вихрь","Левиафан","Паразит","Бастион-страж","Импульсный дозор"};
         static readonly string[][] Pairs={new[]{"blast","surge"},new[]{"spark","frost"},new[]{"pulse","cooler"},new[]{"lens","needle"},new[]{"shell","patch"},new[]{"orbit","stride"},new[]{"mine","frost"},new[]{"reflect","shell"},new[]{"focus","spark"},new[]{"damper","shell"},new[]{"outpost","spring"},new[]{"escort","orbit"},
             new[]{"escort","outpost"},new[]{"medic","reflect"},new[]{"lance","needle"},new[]{"rocket","blast"},new[]{"lance","rocket"},new[]{"relay","spark"},new[]{"fracture","frost"},new[]{"inverter","medic"}};
@@ -213,8 +214,8 @@ namespace Overstack {
             if(Rules.Biome(room)==4){int j=first.IndexOf("mite");first[j<0?0:j]="mortar";}
             p.first=first.ToArray();p.reserve=reserve.ToArray();return p;
         }
-        // Original field 360x520; native +Z points toward source y=0.
-        static ArrivalPoint FromPixel(float x,float y)=>new ArrivalPoint{x=(x-180)/50,z=(260-y)/50};
+        // Source screen coordinates use the actual overhead camera convention.
+        static ArrivalPoint FromPixel(float x,float y)=>SourceArena.Point(x,y);
         // spawnOne consumes placement RNG even when a forced point overrides it.
         static ArrivalPoint RandomSpawn(Expedition r){
             ArrivalPoint p=null;
@@ -222,7 +223,7 @@ namespace Overstack {
                 p=FromPixel(24+(float)Next(ref r.spawnRng)*312,30+(float)Next(ref r.spawnRng)*450);
                 if(Distance(r.x,r.z,p.x,p.z)>2.1f)return p;
             }
-            return FromPixel(r.x<0?336:24,r.z>0?490:30);
+            return FromPixel(r.x>0?336:24,r.z>0?490:30);
         }
         public static EnemyState Spawn(Expedition r,string kind,float x,float z,int bossIndex=-1,bool mini=false,bool randomPosition=false,bool encounterModifiers=true){
             var random=RandomSpawn(r);if(randomPosition){x=random.x;z=random.z;}
@@ -236,9 +237,18 @@ namespace Overstack {
             if(mini){e.radiusOverride=19;e.attack=2.1f;}
             r.enemies.Add(e);return e;
         }
+        // Old saves have no denominator; recover the original planned total before adding reinforcements.
+        public static int PlannedEncounterTotal(Expedition r){
+            var p=Plan(r.seed,r.room,r.bonusActive,r.routeRoom==r.room?r.routeVariant:-1);
+            return p.first.Length+p.reserve.Length;
+        }
+        public static void AddEncounterUnits(Expedition r,int count){
+            if(r.encounterTotal<=0)r.encounterTotal=PlannedEncounterTotal(r);
+            r.encounterTotal+=count;
+        }
         public static void Begin(Expedition r,bool bonus){
             Initialize(r);r.bonusActive=bonus;r.roomTime=0;r.enemies.Clear();r.projectiles.Clear();r.mines.Clear();r.cells.Clear();r.outpost=null;r.rocket=null;r.fireLinkId=0;r.fireLinkRoom=0;r.fireLinkUntil=0;r.counterClock=0;r.invulnerability=.6f;r.focusId=0;r.focusHits=0;
-            var p=Plan(r.seed,r.room,bonus,r.routeRoom==r.room?r.routeVariant:-1);r.encounter=p.id;r.reserve=p.reserve.ToList();r.reserveAt=p.at;r.phase="combat";
+            var p=Plan(r.seed,r.room,bonus,r.routeRoom==r.room?r.routeVariant:-1);r.encounter=p.id;r.reserve=p.reserve.ToList();r.encounterTotal=p.first.Length+p.reserve.Length;r.reserveAt=p.at;r.phase="combat";
             r.arrivals.Clear();
             if(p.id=="boss"||p.id=="mini424"){Spawn(r,"boss",0,2.68f,p.bossIndex,p.id=="mini424");return;}
             (float x,float y)[] positions=p.id=="crossfire"?new (float,float)[]{(48,220),(312,220),(180,70),(180,480),(45,100),(315,100),(180,140)}:
@@ -293,6 +303,12 @@ namespace Overstack {
             }
             float oldHp=e.hp,dealt=Math.Min(e.hp,amount);
             e.hp-=amount;
+            // Source damage(): count actual damage, not overkill, once per
+            // successful damage call, including secondary proc events.
+            string ledgerKey=string.IsNullOrEmpty(source)||source.Length>80?"unknown":source;
+            if(!r.damageBySource.ContainsKey(ledgerKey)&&r.damageBySource.Count>=127)ledgerKey="unknown";
+            r.damageBySource.TryGetValue(ledgerKey,out double previousDamage);
+            r.damageBySource[ledgerKey]=previousDamage+dealt;
             if(e.kind=="boss"&&e.hp>0)fx?.Invoke(e.x,e.z,e.id,oldHp,"boss-armor-hit");
             bool visualCritical=source=="shot"&&amount>baseDamage*1.5f;
             fx?.Invoke(e.x,e.z,dealt,0,visualCritical?"critical-number":"hit-number");
@@ -317,6 +333,7 @@ namespace Overstack {
                         float hp=Enemies["mite"].hp*(float)Math.Pow(Difficulty(r),.95)*.48f;
                         child.hp=child.maxHp=hp;child.radiusOverride=7;child.damageScale=.65f;child.speedScale=1.12f;child.role=null;
                     }
+                    AddEncounterUnits(r,2);
                     fx?.Invoke(e.x,e.z,.5f,0,"split-release");
                 }
                 // Original relay453: eligible direct kills and selected depth-1
@@ -378,11 +395,18 @@ namespace Overstack {
                     Hit(r,o,.75f*baseDamage,"bounce",fx,depth+1,mask|4,chain,root,.45f);
                 }
         }
-        public static void Hurt(Expedition r,float amount,Effect fx=null){
+        public static void Hurt(Expedition r,float amount,Effect fx=null,string source="unknown",int bossIndex=-1){
             if(r.invulnerability>0||r.hp<=0||amount<=0||!float.IsFinite(amount))return;
             amount*=100f/(100+8*N(r,"shell"));
             if(r.damperArmed&&N(r,"damper")>0){r.damperArmed=false;amount*=1-Math.Min(.70f,Math.Min(.60f,.35f+.10f*(N(r,"damper")-1))+(Pair(r,"damper","shell")?.10f:0));fx?.Invoke(r.x,r.z,r.x,r.z,"damper-absorb");}
-            r.hp=Math.Max(0,r.hp-amount);r.invulnerability=.38f;fx?.Invoke(r.x,r.z,r.x,r.z,"player-hit");
+            r.hp=Math.Max(0,r.hp-amount);
+            // Source hurt(): post-armor damage is recorded before inverter
+            // healing, with the original 1-decimal hit readout.
+            r.hitTaken+=amount;
+            r.lastHit=new RecordedHit{source=string.IsNullOrEmpty(source)||source.Length>80?"unknown":source,
+                amount=(float)Math.Round(amount,1,MidpointRounding.AwayFromZero),room=r.room,
+                time=(float)Math.Round(r.elapsed,2,MidpointRounding.AwayFromZero),bossIndex=source=="boss"&&bossIndex>=0&&bossIndex<12?bossIndex:-1};
+            r.invulnerability=.38f;fx?.Invoke(r.x,r.z,r.x,r.z,"player-hit");
             if(r.phase=="combat"&&r.hp>0&&r.hp<=MaxHp(r)*.4f&&N(r,"inverter")>0&&r.inverterClock<=0){
                 var targets=Targets(r,r.x,r.z,1.4f,5,includeCloaked:true).ToArray();
                 if(targets.Length>0){
