@@ -52,7 +52,7 @@ namespace Overstack {
         public bool Blocked => wave&&relayDone<relays;
     }
     [Serializable] public sealed class EnemyState {
-        public string kind,attackPattern,role; public int id,bossIndex,charges=3,sequence;
+        public string kind,attackPattern,role; public int id,bossIndex,charges=3,sequence,repairTargetId;
         public bool phase2,attackPhase2;
         public float windTotal,damageScale=1,speedScale=1,radiusOverride;
         public bool cryo;

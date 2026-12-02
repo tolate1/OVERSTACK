@@ -346,8 +346,41 @@ static class Probe {
         if(r.cells.Count!=0||r.dashClock!=0||Math.Abs(r.hp-66)>.001f)throw new Exception("Clear collection");
         Console.WriteLine("GODOT_ENERGY_CELLS_OK eligibility FIFO magnet expiry elite heal clear");
     }
+    static void CheckTacticalEnemies(){
+        var r=new Expedition{hull="vector",hp=90,phase="combat",x=0,z=0};
+        CombatRules.Initialize(r);
+        var s=CombatRules.Spawn(r,"sniper",-2,0);s.attack=0;
+        CombatSimulation.TickTacticalEnemy(r,s,0,null);
+        var lane=CombatSimulation.TacticalEnemyZones(s).Single();
+        if(s.wind!=1.15f||!CombatSimulation.TacticalEnemyHit(lane,0,.39f,.16f)||CombatSimulation.TacticalEnemyHit(lane,-2.01f,0,.16f))throw new Exception("Rail lane padding");
+        r.z=1;float hp=r.hp;CombatSimulation.TickTacticalEnemy(r,s,1.16f,null);
+        if(r.hp!=hp||s.attack!=2.2f)throw new Exception("Rail locked aim");
+        s.attack=0;r.z=0;CombatSimulation.TickTacticalEnemy(r,s,0,null);s.wind=.2f;
+        r.facingX=0;r.facingZ=1;r.dashClock=0;r.invulnerability=0;CombatSimulation.Dash(r,null);
+        if(r.counterClock!=1.6f)throw new Exception("Tactical precise dodge");
+        r.enemies.Clear();r.x=r.z=0;
+        var repair=CombatRules.Spawn(r,"repair",0,2);repair.attack=0;
+        var a=CombatRules.Spawn(r,"ram",.5f,2);a.hp=a.maxHp*.5f;
+        var b=CombatRules.Spawn(r,"ram",1,2);b.hp=b.maxHp*.4f;
+        CombatSimulation.TickTacticalEnemy(r,repair,0,null);
+        if(repair.repairTargetId!=b.id||repair.wind!=.9f)throw new Exception("Repair chooses lowest HP fraction");
+        b.hp=0;CombatSimulation.TickTacticalEnemy(r,repair,.91f,null);
+        if(repair.charges!=3||a.hp!=a.maxHp*.5f)throw new Exception("Repair no retarget");
+        repair.attack=0;CombatSimulation.TickTacticalEnemy(r,repair,0,null);
+        float before=a.hp;CombatSimulation.TickTacticalEnemy(r,repair,.91f,null);
+        if(Math.Abs(a.hp-before-Math.Min(a.maxHp*.12f,16*CombatRules.Difficulty(r)))>.001f||repair.charges!=2)throw new Exception("Repair amount");
+        repair.charges=0;repair.attack=0;CombatSimulation.TickTacticalEnemy(r,repair,0,null);
+        CombatSimulation.TickTacticalEnemy(r,repair,.91f,null);
+        if(r.projectiles.Count!=1||r.projectiles[0].source!="repair"||r.projectiles[0].life!=3)throw new Exception("Repair fallback");
+        r.enemies.Clear();r.x=3;r.z=0;var i=CombatRules.Spawn(r,"interceptor",2.4f,0);i.attack=0;
+        CombatSimulation.TickTacticalEnemy(r,i,0,null);var z=CombatSimulation.TacticalEnemyZones(i).Single();
+        if(Math.Abs(z.length-.88f)>.001f||i.wind!=.8f)throw new Exception("Intercept clip");
+        r.z=1;CombatSimulation.TickTacticalEnemy(r,i,.81f,null);
+        if(Math.Abs(i.x-3.28f)>.001f||i.attack!=2)throw new Exception("Intercept finish");
+        Console.WriteLine("GODOT_TACTICAL_DOMAIN_OK rail padding dodge repair committed target charge fallback clipped intercept");
+    }
     static int Main(string[] args){
-        CheckRocket();CheckLance();CheckAuxiliary();CheckDefenseRelay();CheckProcBudget();CheckPilot();CheckEnemyCharge();CheckBasicEnemies();CheckEnergyCells();
+        CheckRocket();CheckLance();CheckAuxiliary();CheckDefenseRelay();CheckProcBudget();CheckPilot();CheckEnemyCharge();CheckBasicEnemies();CheckEnergyCells();CheckTacticalEnemies();
         var attempts=new List<Attempt>();
         foreach(int seed in new[]{12345,20261201,777})
             foreach(string hull in new[]{"scout","tank","striker","vector","frontier"}){

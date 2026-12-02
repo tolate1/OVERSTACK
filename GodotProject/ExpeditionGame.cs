@@ -163,6 +163,8 @@ namespace Overstack {
             if(kind=="dash"){OriginalDash(a,b);Cue("dash-burst");return;}
             if(kind=="ram-launch"){OriginalRamLaunch(a,b);return;}
             if(kind=="dart-launch"){OriginalDartLaunch(a,b);return;}
+            if(kind=="enemy-repair"){OriginalTacticalTrace(a,b,kind);return;}
+            if(kind=="sniper-impact"||kind=="interceptor-impact"){OriginalTacticalTrace(a,b,kind);Cue("enemy-break");return;}
             if(kind=="cell-pickup"){OriginalCellPickup(a);return;}
             if(kind=="split-release"){OriginalSplitRelease(a,tx);return;}
             if(kind=="mortar-impact"){OriginalMortarImpact(a,tx);Cue("enemy-break");return;}
@@ -863,6 +865,7 @@ namespace Overstack {
                 await VerifyEnemyCharge();
                 await VerifyBasicEnemyBehavior();
                 await VerifyEnergyCells();
+                await VerifyTacticalEnemies();
                 AdvanceNativeFX(2);
                 if(nativeFX.Count!=0)throw new Exception("Original FX cleanup");
                 await VerifyExpeditionRoute();

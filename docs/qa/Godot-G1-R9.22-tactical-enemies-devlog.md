@@ -1,0 +1,4 @@
+# R9.22 — original tactical enemy behaviors
+
+
+R9.22 candidate: R9.21 campaign 46804419319 passed; native 46804419315 compile/headless smoke passed at inspection. Reference 000.part tacticalTick/tacticalZones/tacticalHit. Sniper committed rail 1.15s wind/2.2s recovery, source transverse padding and no end padding. Interceptor .8s wind/2s recovery, 145px clipped lane and endpoint. Repair lowest health fraction non-repair ally under 92% HP within 155px, committed target ID, 12% max HP capped at 16*difficulty, three charges, no retarget on death, fallback 180px/s projectile, .9s wind/2.8s recovery. Restore original desired distances, retreat, tactical precise dodge. Preserve saved target id; old pending attacks infer fallback. Native impact/repair traces source-inspired approximations. Controlled domain/native fixtures and four captures. Engineer, turret, chameleon, original exact visual effects and whole tick ordering remain open. 46% remains; CI pending.

@@ -68,6 +68,10 @@ namespace Overstack {
         }
         static AttackZone[] EnemyZones(Expedition r,EnemyState e){
             if(e.kind=="boss")return BossTactics.Zones(r,e);
+            if(e.kind=="sniper"||e.kind=="interceptor"||e.kind=="repair"){
+                if(e.attackPattern=="repairShot")return new[]{new AttackZone{kind="lane",x=e.x,z=e.z,angle=Mathf.Atan2(e.aimZ-e.z,e.aimX-e.x),length=2.8f,half=.08f}};
+                return CombatSimulation.TacticalEnemyZones(e);
+            }
             float a=Mathf.Atan2(e.aimZ-e.z,e.aimX-e.x);
             if(e.kind=="mortar")return new[]{e.cryo?CombatSimulation.CryoZone(e):new AttackZone{kind="disk",x=e.aimX,z=e.aimZ,outer=CombatSimulation.MortarRadius}};
             if(e.kind=="ram")return new[]{new AttackZone{kind="lane",x=e.x,z=e.z,angle=a,length=CombatSimulation.RamSpeed*CombatSimulation.RamCharge,half=(CombatRules.EnemyRadius(e)+12)/50}};

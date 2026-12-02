@@ -33,6 +33,7 @@ namespace Overstack {
         }
         static void EnemyTick(Expedition r,EnemyState e,float dt,CombatRules.Effect fx){
             if(e.hp<=0)return;
+            if(e.kind=="sniper"||e.kind=="repair"||e.kind=="interceptor"){TickTacticalEnemy(r,e,dt,fx);return;}
             if(e.kind=="ram"){TickRam(r,e,dt,fx);return;}
             if(e.kind=="dart"){TickDart(r,e,dt,fx);return;}
             if(e.kind=="mite"||e.kind=="splitter"){TickContactEnemy(r,e,dt,fx);return;}
@@ -47,6 +48,69 @@ namespace Overstack {
             else if(dist<range*.60f&&e.kind!="ram"&&e.kind!="mite"&&e.kind!="interceptor"&&e.kind!="chameleon"&&dist>.001f){e.x=Clamp(e.x-dx/dist*speed*.45f*dt,-3.3f,3.3f);e.z=Clamp(e.z-dz/dist*speed*.45f*dt,-4.8f,4.8f);}
             e.attack-=dt;
             if(e.attack<=0&&dist<=range+.22f){e.aimX=r.x;e.aimZ=r.z;e.wind=e.kind=="boss"?.85f:e.kind=="mortar"?.78f:e.kind=="sniper"?.65f:e.kind=="ram"?.48f:.28f;e.windTotal=e.wind;}
+        }
+        // Source 000.part tacticalZones/tacticalTick. Share warning and impact
+        // geometry, but use source lane end tests (padding only across lane).
+        public static AttackZone[] TacticalEnemyZones(EnemyState e){
+            float a=(float)Math.Atan2(e.aimZ-e.z,e.aimX-e.x),dx=(float)Math.Cos(a),dz=(float)Math.Sin(a);
+            if(e.attackPattern=="rail")return new[]{new AttackZone{kind="lane",x=e.x,z=e.z,angle=a,length=(float)Math.Sqrt(7.2*7.2+10.4*10.4),half=.24f}};
+            if(e.attackPattern=="intercept"){
+                float lx=Math.Abs(dx)<.001f?float.PositiveInfinity:((dx>0?3.28f:-3.28f)-e.x)/dx;
+                float lz=Math.Abs(dz)<.001f?float.PositiveInfinity:((dz>0?4.88f:-4.88f)-e.z)/dz;
+                return new[]{new AttackZone{kind="lane",x=e.x,z=e.z,angle=a,length=Math.Max(0,Math.Min(2.9f,Math.Min(lx,lz))),half=.24f}};
+            }
+            return Array.Empty<AttackZone>();
+        }
+        public static bool TacticalEnemyHit(AttackZone z,float x,float pz,float padding){
+            float dx=x-z.x,dz=pz-z.z,c=(float)Math.Cos(z.angle),s=(float)Math.Sin(z.angle);
+            float along=dx*c+dz*s,across=-dx*s+dz*c;
+            return along>=0&&along<=z.length&&Math.Abs(across)<z.half+padding;
+        }
+        public static void TickTacticalEnemy(Expedition r,EnemyState e,float dt,CombatRules.Effect fx){
+            if(r.phase!="combat"||r.hp<=0||e.hp<=0||dt<0||(e.kind!="sniper"&&e.kind!="repair"&&e.kind!="interceptor"))return;
+            bool repair=e.kind=="repair",intercept=e.kind=="interceptor";
+            e.attack-=dt;e.slow=Math.Max(0,e.slow-dt);
+            if(e.wind>0){
+                e.wind=Math.Max(0,e.wind-dt);if(e.wind>0)return;
+                e.attack=repair?2.8f:intercept?2f:2.2f;
+                // Old saves lack a pattern; infer the attack, never retarget an
+                // already committed repair beam to another ally on load.
+                string pattern=e.attackPattern??(repair?"repairShot":intercept?"intercept":"rail");
+                e.attackPattern=pattern;
+                if(pattern=="repair"){
+                    var target=r.enemies.FirstOrDefault(t=>t.id==e.repairTargetId&&t.hp>0);
+                    if(target!=null&&CombatRules.Distance(e.x,e.z,target.x,target.z)<=3.1f&&e.charges>0){
+                        float healed=Math.Min(target.maxHp-target.hp,Math.Min(target.maxHp*.12f,16*CombatRules.Difficulty(r)));
+                        target.hp+=Math.Max(0,healed);e.charges--;
+                        fx?.Invoke(e.x,e.z,target.x,target.z,"enemy-repair");
+                    }
+                    e.repairTargetId=0;return;
+                }
+                if(pattern=="repairShot"){
+                    float angle=(float)Math.Atan2(e.aimZ-e.z,e.aimX-e.x);
+                    if(r.projectiles.Count<100)r.projectiles.Add(new ProjectileState{x=e.x,z=e.z,vx=(float)Math.Cos(angle)*3.6f,vz=(float)Math.Sin(angle)*3.6f,life=3,damage=EnemyDamage(r,e),source="repair"});
+                    return;
+                }
+                foreach(var zone in TacticalEnemyZones(e)){
+                    bool hit=TacticalEnemyHit(zone,r.x,r.z,.16f);
+                    float x=zone.x+(float)Math.Cos(zone.angle)*zone.length,z=zone.z+(float)Math.Sin(zone.angle)*zone.length;
+                    fx?.Invoke(zone.x,zone.z,x,z,intercept?"interceptor-impact":"sniper-impact");
+                    if(intercept){e.x=Clamp(x,-3.28f,3.28f);e.z=Clamp(z,-4.88f,4.88f);}
+                    if(hit)CombatRules.Hurt(r,EnemyDamage(r,e),fx);
+                }
+                return;
+            }
+            var ally=repair&&e.charges>0?r.enemies.Where(t=>t!=e&&t.kind!="repair"&&t.hp>0&&t.hp<t.maxHp*.92f&&CombatRules.Distance(e.x,e.z,t.x,t.z)<3.1f)
+                .OrderBy(t=>t.hp/t.maxHp).ThenBy(t=>t.id).FirstOrDefault():null;
+            float d=Dist(r,e),desired=intercept?1.96f:repair?2.2f:2.9f;
+            float speed=EnemyMoveSpeed(r,e),factor=d>desired?1:d<desired-.8f?-.65f:0;
+            e.x=Clamp(e.x+(r.x-e.x)/Math.Max(d,.02f)*speed*dt*factor,-3.24f,3.24f);
+            e.z=Clamp(e.z+(r.z-e.z)/Math.Max(d,.02f)*speed*dt*factor,-4.84f,4.84f);
+            if(e.attack<=0&&(ally!=null||d<(intercept?2.8f:4.9f))){
+                e.attackPattern=intercept?"intercept":repair?(ally!=null?"repair":"repairShot"):"rail";
+                e.wind=e.windTotal=intercept?.8f:repair?.9f:1.15f;
+                e.aimX=ally?.x??r.x;e.aimZ=ally?.z??r.z;e.repairTargetId=ally?.id??0;e.sequence++;
+            }
         }
         public const float RamWind=.8f,RamCharge=.54f,RamSpeed=5.2f;
         public const float MortarWind=1.05f,MortarRadius=.86f;
@@ -173,6 +237,8 @@ namespace Overstack {
                 float radius=(CombatRules.EnemyRadius(e)+12)/50;
                 if(Closest(ox,oz,threat,.2f)<radius&&Closest(r.x,r.z,threat,.4f)>radius+.1f)return true;
             }
+            if(r.enemies.Any(e=>e.hp>0&&e.wind>0&&e.wind<=.30f&&(e.kind=="sniper"||e.kind=="interceptor")&&
+                TacticalEnemyZones(e).Any(z=>TacticalEnemyHit(z,ox,oz,.16f))&&!TacticalEnemyZones(e).Any(z=>TacticalEnemyHit(z,r.x,r.z,.26f))))return true;
             if(r.enemies.Any(e=>e.hp>0&&e.kind=="boss"&&e.wind>0&&e.wind<=.30f&&e.attackPattern!="volley"&&BossTactics.Zones(r,e).Any(zone=>zone.Hits(ox,oz,.16f))&&!BossTactics.Zones(r,e).Any(zone=>zone.Hits(r.x,r.z,.26f))))return true;
             return r.enemies.Any(e=>e.hp>0&&e.wind>0&&e.wind<=.30f&&e.kind=="mortar"&&(e.cryo?CryoZone(e).Hits(ox,oz,.16f)&&!CryoZone(e).Hits(r.x,r.z,.26f):CombatRules.Distance(ox,oz,e.aimX,e.aimZ)<1.02f&&CombatRules.Distance(r.x,r.z,e.aimX,e.aimZ)>1.12f));
         }
@@ -388,7 +454,7 @@ namespace Overstack {
             foreach(var p in r.projectiles){
                 float oldX=p.x,oldZ=p.z;p.x+=p.vx*dt;p.z+=p.vz*dt;p.life-=dt;
                 float dx=p.x-oldX,dz=p.z-oldZ,den=Math.Max(.00001f,dx*dx+dz*dz),t=Clamp(((r.x-oldX)*dx+(r.z-oldZ)*dz)/den,0,1);
-                if(CombatRules.Distance(r.x,r.z,oldX+t*dx,oldZ+t*dz)<(p.source=="dart"?.28f:.28f+p.radius)){
+                if(CombatRules.Distance(r.x,r.z,oldX+t*dx,oldZ+t*dz)<(p.source=="dart"||p.source=="repair"?.28f:.28f+p.radius)){
                     p.life=0;
                     if(r.invulnerability<=0&&N(r,"reflect")>0&&r.reflectClock<=0){r.reflectClock=Math.Max(3,(8-1.25f*(N(r,"reflect")-1))*(N(r,"shell")>0?.75f:1));var e=Target(r,3.44f);if(e!=null){Beam(fx,r.x,r.z,e,"reflect");CombatRules.Hit(r,e,.8f*damage,"reflect",fx,1);}
                         else fx?.Invoke(r.x,r.z,Clamp(r.x-p.vx*.12f,-3.6f,3.6f),Clamp(r.z-p.vz*.12f,-5.2f,5.2f),"reflect");
